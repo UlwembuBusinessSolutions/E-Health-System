@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit Event Capture — Backend Brief — ulwembu</title>
+<style>
+  :root {
+    --paper: #f3f4f1; --paper-raised: #fbfbfa; --ink: #1b211f; --muted: #5b615a;
+    --line: #d8dbd6; --line-strong: #b9bdb6; --accent: #1f6f63; --accent-ink: #12463d;
+    --accent-soft: #dceae6; --amber: #a8641d; --amber-soft: #f1e2cd;
+    --external: #3f5e72; --external-soft: #dde6ea; --danger: #a13d2e; --danger-soft: #f2ddd7;
+    --good: #1f6f63; --good-soft: #dceae6; --warn: #a8641d; --warn-soft: #f1e2cd;
+    --bad: #a13d2e; --bad-soft: #f2ddd7;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #14181a; --paper-raised: #1a1f21; --ink: #e8ece9; --muted: #97a099;
+      --line: #2b322f; --line-strong: #3a423e; --accent: #52b8a6; --accent-ink: #bfe9df;
+      --accent-soft: #1c3733; --amber: #d89b4a; --amber-soft: #3a2e1a;
+      --external: #8db0c4; --external-soft: #22333d; --danger: #d97a63; --danger-soft: #3a221d;
+      --good: #52b8a6; --good-soft: #1c3733; --warn: #d89b4a; --warn-soft: #3a2e1a;
+      --bad: #d97a63; --bad-soft: #3a221d;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #14181a; --paper-raised: #1a1f21; --ink: #e8ece9; --muted: #97a099;
+    --line: #2b322f; --line-strong: #3a423e; --accent: #52b8a6; --accent-ink: #bfe9df;
+    --accent-soft: #1c3733; --amber: #d89b4a; --amber-soft: #3a2e1a;
+    --external: #8db0c4; --external-soft: #22333d; --danger: #d97a63; --danger-soft: #3a221d;
+    --good: #52b8a6; --good-soft: #1c3733; --warn: #d89b4a; --warn-soft: #3a2e1a;
+    --bad: #d97a63; --bad-soft: #3a221d;
+  }
+  :root[data-theme="light"] {
+    --paper: #f3f4f1; --paper-raised: #fbfbfa; --ink: #1b211f; --muted: #5b615a;
+    --line: #d8dbd6; --line-strong: #b9bdb6; --accent: #1f6f63; --accent-ink: #12463d;
+    --accent-soft: #dceae6; --amber: #a8641d; --amber-soft: #f1e2cd;
+    --external: #3f5e72; --external-soft: #dde6ea; --danger: #a13d2e; --danger-soft: #f2ddd7;
+    --good: #1f6f63; --good-soft: #dceae6; --warn: #a8641d; --warn-soft: #f1e2cd;
+    --bad: #a13d2e; --bad-soft: #f2ddd7;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font-sans); font-size: 15.5px; line-height: 1.65; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent-ink); }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .docheader { border-bottom: 1px solid var(--line); padding: 22px 24px; display: flex; align-items: baseline; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  .wordmark { font-family: var(--font-mono); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.02em; }
+  .wordmark span { color: var(--muted); font-weight: 400; }
+  .docmeta { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); display: flex; gap: 18px; flex-wrap: wrap; }
+
+  .layout { max-width: 1220px; margin: 0 auto; padding: 36px 24px 120px; display: grid; grid-template-columns: 260px 1fr; gap: 44px; align-items: start; }
+  .toc { position: sticky; top: 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper-raised); padding: 16px; max-height: calc(100vh - 48px); overflow-y: auto; }
+  .toc h4 { margin: 0 0 10px; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .toc h4.toc-part { margin: 18px 0 8px; color: var(--accent-ink); }
+  .toc h4.toc-part:first-of-type { margin-top: 10px; }
+  .toc ol { list-style: none; margin: 0 0 10px; padding: 0; counter-reset: toc; }
+  .toc li { counter-increment: toc; margin-bottom: 2px; }
+  .toc a { display: block; padding: 5px 8px; border-radius: 5px; font-size: 0.81rem; color: var(--ink); text-decoration: none; }
+  .toc a::before { content: counter(toc) ". "; color: var(--accent-ink); font-family: var(--font-mono); font-size: 0.76rem; }
+  .toc a:hover { background: var(--accent-soft); }
+  .toc .toc-sub { list-style: none; margin: 0 0 10px; padding: 0; }
+  .toc .toc-sub li { counter-increment: none; margin-bottom: 1px; }
+  .toc .toc-sub a { font-size: 0.74rem; padding: 3px 8px 3px 16px; color: var(--muted); }
+  .toc .toc-sub a::before { content: ""; }
+  .toc .toc-sub a:hover { color: var(--ink); }
+
+  article { min-width: 0; }
+  h1.title { font-size: clamp(1.5rem, 3vw, 2.05rem); line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; text-wrap: balance; }
+  p.dek { color: var(--muted); font-size: 0.95rem; max-width: 74ch; margin: 0 0 16px; }
+  .howto { border-left: 3px solid var(--accent); background: var(--paper-raised); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 4px 0 40px; font-size: 0.87rem; max-width: 74ch; }
+
+  .part-banner {
+    margin: 0 0 32px; padding: 18px 22px; background: var(--accent-ink); color: var(--paper-raised);
+    border-radius: 10px;
+  }
+  .part-banner .part-eyebrow { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; margin: 0 0 4px; }
+  .part-banner h2 { border: none; padding: 0; margin: 0 0 6px; color: var(--paper-raised); font-size: 1.4rem; }
+  .part-banner p { margin: 0; color: var(--paper-raised); opacity: 0.9; font-size: 0.9rem; max-width: 74ch; }
+
+  section.doc-section { margin-bottom: 56px; scroll-margin-top: 20px; }
+  h2 { font-size: 1.3rem; margin: 0 0 6px; padding-bottom: 12px; border-bottom: 2px solid var(--ink); display: flex; align-items: baseline; gap: 10px; }
+  h2 .num { font-family: var(--font-mono); font-size: 0.85rem; color: var(--accent-ink); font-weight: 400; }
+  h3 { font-size: 1.15rem; margin: 40px 0 6px; scroll-margin-top: 20px; }
+  h4 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 22px 0 8px; }
+
+  p { max-width: 74ch; margin: 0 0 14px; }
+  section.doc-section > p:first-of-type { margin-top: 14px; }
+  ul.plain, ol.plain { max-width: 74ch; padding-left: 22px; margin: 0 0 14px; }
+  ul.plain li, ol.plain li { margin-bottom: 6px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; margin: 10px 0 22px; }
+  .table-scroll { overflow-x: auto; margin: 10px 0 22px; }
+  .table-scroll table { margin: 0; min-width: 560px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  thead th { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line-strong); font-weight: 600; }
+  tbody tr:hover { background: var(--paper-raised); }
+  td.mono, th.mono { font-family: var(--font-mono); font-size: 0.78rem; }
+
+  .why { border-left: 3px solid var(--accent); background: var(--paper-raised); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 4px 0 22px; font-size: 0.87rem; max-width: 74ch; }
+  .why b { color: var(--accent-ink); }
+  .warn { border-left: 3px solid var(--danger); background: var(--danger-soft); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 4px 0 22px; font-size: 0.87rem; max-width: 74ch; }
+  .warn b { color: var(--danger); }
+  .concept { border-left: 3px solid var(--external); background: var(--external-soft); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 4px 0 22px; font-size: 0.87rem; max-width: 74ch; }
+  .concept b { color: var(--external); }
+  .must { border-left: 3px solid var(--amber); background: var(--amber-soft); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 4px 0 22px; font-size: 0.87rem; max-width: 74ch; }
+  .must b { color: var(--amber); }
+
+  code { font-family: var(--font-mono); font-size: 0.85em; background: var(--paper-raised); padding: 1px 5px; border-radius: 4px; }
+  pre.tree { font-family: var(--font-mono); font-size: 0.79rem; line-height: 1.6; background: var(--paper-raised); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; overflow-x: auto; margin: 10px 0 20px; }
+  pre.tree code { background: none; padding: 0; }
+
+  .pill { display: inline-block; font-family: var(--font-mono); font-size: 0.65rem; padding: 2px 7px; border-radius: 9px; white-space: nowrap; }
+  .tag-config { background: var(--paper); color: var(--muted); border: 1px solid var(--line-strong); }
+  .tag-good { background: var(--good-soft); color: var(--good); }
+  .tag-warn { background: var(--warn-soft); color: var(--warn); }
+  .tag-bad { background: var(--bad-soft); color: var(--bad); }
+
+  .snippet { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 10px 0 20px; }
+  .snippet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 12px; background: var(--paper-raised); border-bottom: 1px solid var(--line); }
+  .snippet-file { font-family: var(--font-mono); font-size: 0.74rem; color: var(--muted); }
+  .snippet pre { margin: 0; border: none; border-radius: 0; background: var(--paper-raised); }
+
+  .endpoint { border: 1px solid var(--line); border-radius: 10px; margin: 18px 0 34px; overflow: hidden; scroll-margin-top: 20px; }
+  .endpoint-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; background: var(--paper-raised); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .ep-path { font-family: var(--font-mono); font-size: 0.95rem; font-weight: 600; }
+  .endpoint-body { padding: 18px; }
+  .ep-purpose { font-size: 0.95rem; margin: 0 0 14px; max-width: 74ch; }
+
+  .ac-status { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 0.72rem; padding: 3px 9px; border-radius: 9px; white-space: nowrap; font-weight: 700; }
+  .ac-pass { background: var(--good-soft); color: var(--good); }
+  .ac-partial { background: var(--warn-soft); color: var(--warn); }
+  .ac-fail { background: var(--bad-soft); color: var(--bad); }
+
+  .glossary { border: 1px solid var(--line); border-radius: 8px; background: var(--paper-raised); padding: 16px 18px; margin: 10px 0 22px; }
+  .glossary dt { font-family: var(--font-mono); font-weight: 700; font-size: 0.83rem; color: var(--accent-ink); margin-top: 12px; }
+  .glossary dt:first-child { margin-top: 0; }
+  .glossary dd { margin: 3px 0 0; font-size: 0.88rem; color: var(--ink); max-width: 68ch; }
+
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+    .toc { position: static; max-height: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="docheader">
+  <div class="wordmark">ulwembu <span>/ engineering</span></div>
+  <div class="docmeta">
+    <span>Audit event capture — backend development brief</span>
+    <span>AUDT-US-001 + AUDT-US-002 &middot; Epic EP-02 AUDT &middot; Feature AUDT-F01</span>
+  </div>
+</div>
+
+<div class="layout">
+  <nav class="toc">
+    <h4>Contents</h4>
+    <ol>
+      <li><a href="#sec0">What is audit event capture?</a></li>
+      <li><a href="#sec1">What already exists</a></li>
+      <li><a href="#sec2">Shared foundation — build this first</a>
+        <ul class="toc-sub">
+          <li><a href="#f-schema">2.1 Schema: three new columns</a></li>
+          <li><a href="#f-entry">2.2 The AuditEntry builder</a></li>
+          <li><a href="#f-snapshot">2.3 Before/after snapshots</a></li>
+          <li><a href="#f-reason">2.4 Reason-code enforcement</a></li>
+        </ul>
+      </li>
+    </ol>
+    <h4 class="toc-part">Part A — AUDT-US-001</h4>
+    <ol start="3">
+      <li><a href="#a0">The story as given</a></li>
+      <li><a href="#a1">Reality check</a></li>
+      <li><a href="#a2">Test what's implemented</a></li>
+      <li><a href="#a3">Implement what's missing</a>
+        <ul class="toc-sub">
+          <li><a href="#a-success">A.1 Fix LOGIN_SUCCESS</a></li>
+          <li><a href="#a-failure">A.2 Build LOGIN_FAILURE</a></li>
+          <li><a href="#a-logout">A.3 Build LOGOUT_MANUAL</a></li>
+          <li><a href="#a-timeout">A.4 Build LOGOUT_TIMEOUT</a></li>
+        </ul>
+      </li>
+    </ol>
+    <h4 class="toc-part">Part B — AUDT-US-002</h4>
+    <ol start="8">
+      <li><a href="#b0">The story as given</a></li>
+      <li><a href="#b1">Reality check</a></li>
+      <li><a href="#b2">Worked example</a></li>
+    </ol>
+    <h4 class="toc-part">Closing out</h4>
+    <ol start="11">
+      <li><a href="#sec-coverage">Coverage rule</a></li>
+      <li><a href="#sec-testing">Full testing checklist</a></li>
+      <li><a href="#sec-order">Build order</a></li>
+    </ol>
+  </nav>
+
+  <article>
+    <h1 class="title">Audit Event Capture — Backend Brief</h1>
+    <p class="dek">Covers both stories in Feature AUDT-F01, because they share one mechanism and should be built as one coherent piece of work, not two unrelated tickets. Written for a developer who may be new to this codebase <i>and</i> new to audit-logging as a concept — every technical term is explained before it's used, and every claim about "what the code already does" was checked directly against the current source, not assumed.</p>
+
+    <section class="doc-section" id="sec0">
+      <h2><span class="num">0</span> What is audit event capture?</h2>
+      <p>An <b>audit event</b> is a permanent record that answers one question: <i>who did what, when, and from where.</i> It's written once, never edited, and never deleted — it exists specifically so that, weeks or months later, someone can reconstruct exactly what happened, even if every other trace of the action is gone.</p>
+      <p>For a system that holds people's health information, this isn't a nice-to-have. If an account is compromised, if someone accesses data they shouldn't have, or if a regulator asks "prove that only authorised staff touched this patient's record" — the audit trail is the only honest answer available. That's what <code>BR-AUDT-010</code> and <code>BR-AUDT-090</code> (this story's BRD trace) actually mean in practice: they're business requirements that exist because someone, at some point, needs this evidence to exist.</p>
+      <div class="glossary">
+        <dl>
+          <dt>Why capture the IP address?</dt>
+          <dd>If an account is compromised, the IP address is often the first clue — a login from an unfamiliar country, or from three different locations within a minute, is a strong signal something is wrong. It's also how an investigator confirms or rules out "was this really the account owner."</dd>
+          <dt>Why capture a device identifier?</dt>
+          <dd>The same reasoning, one layer further: even from a plausible IP, a login from a browser/device nobody has seen on this account before is worth flagging. This project captures the <code>User-Agent</code> header as a practical, zero-effort device identifier — see 2.1.</dd>
+          <dt>Why does a failed login matter as much as a successful one?</dt>
+          <dd>A single failed login is normal — everyone mistypes a password. A pattern of failed logins against one account, or one IP address failing logins against <i>many</i> accounts, is how brute-force and credential-stuffing attacks actually look in a log. You can't detect that pattern if failures are never recorded — which, see Part A, is exactly the gap that exists today.</dd>
+          <dt>How do the two stories in this doc relate?</dt>
+          <dd><b>AUDT-US-001</b> (Part A) is about the perimeter — who is trying to get in, and did they succeed. <b>AUDT-US-002</b> (Part B) is about the interior — once someone is in, what did they change. Together they're a complete trail: how someone got in, and what they did once there.</dd>
+        </dl>
+      </div>
+    </section>
+
+    <section class="doc-section" id="sec1">
+      <h2><span class="num">1</span> What already exists</h2>
+      <p>Both stories build on the same single mechanism. Don't rebuild any of this — extend it.</p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Piece</th><th>Where</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td>Single write path for every audit row</td><td class="mono">AuditLogService.append()</td><td><span class="pill tag-good">Real</span> every module already goes through this, nothing constructs an <code>AuditLog</code> row directly</td></tr>
+            <tr><td>Before/after storage</td><td class="mono">audit_log.before_value / after_value</td><td><span class="pill tag-good">Real</span> JSONB columns already exist, via Hibernate's native <code>@JdbcTypeCode(SqlTypes.JSON)</code> mapping</td></tr>
+            <tr><td>Actor, entity, timestamp capture</td><td class="mono">AuditLog entity</td><td><span class="pill tag-good">Real</span> <code>user_id, entity_type, entity_id, created_at</code> all present and populated on every call</td></tr>
+            <tr><td>7 real call sites already wired</td><td class="mono">StaffService, AuthService, PasswordResetService, OrganizationProvisioningService</td><td><span class="pill tag-good">Real</span> STAFF_CREATED, STAFF_OFFBOARDED, STAFF_COMPLIANCE_RECORDED, LOGIN, PASSWORD_RESET, ORGANIZATION_PROVISIONED all write a row today</td></tr>
+            <tr><td>Login lockout policy (not the same thing as audit logging — see below)</td><td class="mono">AuthService.login()</td><td><span class="pill tag-good">Real</span> 5 failed attempts locks the account for 30 minutes — this already works correctly, it just isn't <i>audited</i> yet</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="concept"><b>Easy mix-up for anyone new to this code: lockout and audit logging are two separate systems that happen to react to the same event.</b> <code>AuthService.login()</code> already tracks failed attempts on the <code>User</code> entity itself (<code>failed_login_count</code>, <code>locked_at</code>) purely to decide whether to lock the account — that's a real, working, and entirely separate concern from writing a row to <code>audit_log</code> so a human can review it later. Part A adds the second one; it does not touch the first.</div>
+    </section>
+
+    <section class="doc-section" id="sec2">
+      <h2><span class="num">2</span> Shared foundation — build this first</h2>
+      <p>Both parts of this brief need three new pieces of data (<code>reason_code</code>, <code>device_identifier</code>, <code>attempted_email</code>) and a cleaner way to pass an ever-growing set of optional fields into <code>AuditLogService.append()</code>. Build this once, here, before starting either Part A or Part B.</p>
+
+      <div class="endpoint" id="f-schema">
+        <div class="endpoint-head">
+          <span class="ep-path">2.1 Schema: three new columns</span>
+          <span class="pill tag-bad">Not built</span>
+        </div>
+        <div class="endpoint-body">
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">db/migration/tenant/V8__audit_log_extra_fields.sql (new file — confirm V8 is actually free before using it)</span></div>
+            <pre class="tree"><code>ALTER TABLE audit_log ADD COLUMN reason_code VARCHAR(200);
+ALTER TABLE audit_log ADD COLUMN device_identifier VARCHAR(500);
+ALTER TABLE audit_log ADD COLUMN attempted_email VARCHAR(200);</code></pre>
+          </div>
+          <p>All three nullable — every existing row, and most new rows, will leave most of these empty. That's expected: <code>reason_code</code> only applies to clinical-record changes (Part B), <code>device_identifier</code> only to login events (Part A), <code>attempted_email</code> only to failed logins where the account might not even exist (Part A).</p>
+          <div class="warn"><b>Check <code>db/migration/tenant/</code> for the real next version number before writing this file.</b> Other tenant-schema tickets may have already claimed <code>V8</code> — whoever starts this ticket checks and claims the actual next number that day.</div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="f-entry">
+        <div class="endpoint-head">
+          <span class="ep-path">2.2 The AuditEntry builder</span>
+          <span class="pill tag-bad">Not built</span>
+        </div>
+        <div class="endpoint-body">
+          <p><code>AuditLogService.append()</code> already takes 8 parameters. Adding 3 more the same way — more positional <code>String</code> arguments — means an 11-argument method where two adjacent <code>String</code> parameters are easy to swap by accident and the compiler will never catch it. Fix this now, while there are only 7 call sites to consider, not later when there are 20.</p>
+          <p><b>Replace the growing parameter list with a small builder.</b> This is a genuinely better design, not just more code — each field is named at the call site, order can't be gotten wrong, and adding a 12th optional field later never touches an existing caller.</p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">core/audit/AuditEntry.java (new file)</span></div>
+            <pre class="tree"><code>package co.ehealth.platform.core.audit;
+
+import java.util.UUID;
+
+// One audit row's worth of data, assembled field-by-field at the call
+// site instead of as a long positional argument list. Immutable once
+// built — AuditLogService.append(AuditEntry) is the only thing that ever
+// reads these fields.
+public final class AuditEntry {
+
+    private final UUID userId;
+    private final String action;
+    private final String entityType;
+    private final String entityId;
+    private UUID facilityId;
+    private String beforeValue;
+    private String afterValue;
+    private String ipAddress;
+    private String reasonCode;
+    private String deviceIdentifier;
+    private String attemptedEmail;
+
+    private AuditEntry(UUID userId, String action, String entityType, String entityId) {
+        this.userId = userId;
+        this.action = action;
+        this.entityType = entityType;
+        this.entityId = entityId;
+    }
+
+    // userId, action, entityType and entityId are required on every audit
+    // row — everything else is genuinely optional, so only these four are
+    // constructor arguments; everything else is a chained setter.
+    public static AuditEntry of(UUID userId, String action, String entityType, String entityId) {
+        return new AuditEntry(userId, action, entityType, entityId);
+    }
+
+    public AuditEntry facility(UUID facilityId) { this.facilityId = facilityId; return this; }
+    public AuditEntry before(String beforeValue) { this.beforeValue = beforeValue; return this; }
+    public AuditEntry after(String afterValue) { this.afterValue = afterValue; return this; }
+    public AuditEntry ipAddress(String ipAddress) { this.ipAddress = ipAddress; return this; }
+    public AuditEntry reasonCode(String reasonCode) { this.reasonCode = reasonCode; return this; }
+    public AuditEntry deviceIdentifier(String deviceIdentifier) { this.deviceIdentifier = deviceIdentifier; return this; }
+    public AuditEntry attemptedEmail(String attemptedEmail) { this.attemptedEmail = attemptedEmail; return this; }
+
+    // Package-private — only AuditLogService, in this same package, ever
+    // reads these back out.
+    UUID userId() { return userId; }
+    UUID facilityId() { return facilityId; }
+    String action() { return action; }
+    String entityType() { return entityType; }
+    String entityId() { return entityId; }
+    String beforeValue() { return beforeValue; }
+    String afterValue() { return afterValue; }
+    String ipAddress() { return ipAddress; }
+    String reasonCode() { return reasonCode; }
+    String deviceIdentifier() { return deviceIdentifier; }
+    String attemptedEmail() { return attemptedEmail; }
+}</code></pre>
+          </div>
+
+          <p><b>Rewrite <code>AuditLogService</code> around it, keeping the old signature working so nothing else breaks today:</b></p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">core/audit/AuditLogService.java (rewrite)</span></div>
+            <pre class="tree"><code>@Service
+public class AuditLogService {
+
+    // Entity types that require a reason code on every mutation — empty
+    // today because no clinical entity exists yet (see 2.4). Add to this
+    // set the moment PREG, or any future clinical module, lands.
+    private static final Set&lt;String&gt; REASON_REQUIRED_ENTITY_TYPES = Set.of();
+
+    private final AuditLogRepository auditLogRepository;
+    private final Clock clock;
+
+    public AuditLogService(AuditLogRepository auditLogRepository, Clock clock) {
+        this.auditLogRepository = auditLogRepository;
+        this.clock = clock;
+    }
+
+    // The one real write path, going forward. Every new call site (both
+    // parts of this brief) uses this.
+    public void append(AuditEntry entry) {
+        if (REASON_REQUIRED_ENTITY_TYPES.contains(entry.entityType())
+                && (entry.reasonCode() == null || entry.reasonCode().isBlank())) {
+            throw new MissingReasonCodeException(entry.entityType() + " changes require a reason code.");
+        }
+        auditLogRepository.save(new AuditLog(entry.userId(), entry.facilityId(), entry.action(),
+                entry.entityType(), entry.entityId(), entry.beforeValue(), entry.afterValue(),
+                entry.ipAddress(), entry.reasonCode(), entry.deviceIdentifier(), entry.attemptedEmail(),
+                clock.instant()));
+    }
+
+    // Backward-compatible shim for the 7 call sites written before this
+    // ticket — keeps them compiling and behaving exactly as before,
+    // unchanged. Migrate them to AuditEntry opportunistically, not as
+    // part of this ticket — that's real but separate cleanup work.
+    @Deprecated
+    public void append(UUID userId, UUID facilityId, String action, String entityType, String entityId,
+                        String beforeValue, String afterValue, String ipAddress) {
+        append(AuditEntry.of(userId, action, entityType, entityId)
+                .facility(facilityId).before(beforeValue).after(afterValue).ipAddress(ipAddress));
+    }
+}</code></pre>
+          </div>
+          <p>Add the matching three columns to the <code>AuditLog</code> entity (<code>reasonCode</code>, <code>deviceIdentifier</code>, <code>attemptedEmail</code> — same <code>@Column</code> style already used for every other field on that class) and to its constructor.</p>
+          <div class="why"><b>Verify before moving on:</b> confirm the project still compiles with zero changes to <code>StaffService</code>, <code>AuthService</code>, <code>PasswordResetService</code>, or <code>OrganizationProvisioningService</code> — the old 8-arg <code>append()</code> must keep working unmodified. Then write one new call using the builder directly (e.g. in a scratch test) and confirm a row lands in <code>audit_log</code> with the fields you set and <code>null</code> for the ones you didn't.</div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="f-snapshot">
+        <div class="endpoint-head">
+          <span class="ep-path">2.3 Before/after snapshots</span>
+          <span class="pill tag-bad">Not built — needed by Part B</span>
+        </div>
+        <div class="endpoint-body">
+          <p>A small reusable utility that turns any entity into a JSON string, so before/after values don't get hand-serialized at every call site.</p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">core/audit/AuditSnapshot.java (new file)</span></div>
+            <pre class="tree"><code>@Component
+public class AuditSnapshot {
+
+    private final ObjectMapper objectMapper;
+
+    public AuditSnapshot(ObjectMapper objectMapper) {
+        this.objectMapper = objectMapper; // Spring Boot's own auto-configured bean, nothing new to wire
+    }
+
+    // Full snapshot, not a computed diff — matches audit_log's existing
+    // design intent (see V3__audit_log.sql's own comment): a reviewer
+    // reads two full states side by side rather than trusting a diff
+    // algorithm to have captured every field that changed.
+    public String of(Object entity) {
+        try {
+            return objectMapper.writeValueAsString(entity);
+        } catch (JsonProcessingException e) {
+            // A real bug (non-serializable field, circular reference), not
+            // a user-facing error — let it become a loud 500 via
+            // GlobalExceptionHandler's generic handler, which already logs
+            // the full exception. Don't map this to a friendly message the
+            // way StaffPhotoService's IOException wrapping does — that
+            // would misrepresent "the audit code is broken" as "try again."
+            throw new RuntimeException("Failed to snapshot " + entity.getClass().getSimpleName() + " for audit", e);
+        }
+    }
+}</code></pre>
+          </div>
+          <div class="warn"><b>Before wiring this to any entity: check for fields that must never be captured.</b> <code>User.passwordHash</code> (bcrypt hash, but still — an audit table is meant to be broadly readable by Compliance Officers, not a second place credential material can leak from) and any other credential/secret field need <code>@JsonIgnore</code> before <code>AuditSnapshot.of()</code> is ever called against that entity. Check every entity type before enabling snapshotting for it — don't assume Jackson's default serialization is safe.</div>
+          <div class="why"><b>Verify before moving on:</b> write a unit test that calls <code>auditSnapshot.of(new TestEntity(...))</code> and asserts the returned string is valid JSON containing every field. Add a second entity with a <code>@JsonIgnore</code>-annotated secret field and assert that field is absent from the output.</div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="f-reason">
+        <div class="endpoint-head">
+          <span class="ep-path">2.4 Reason-code enforcement</span>
+          <span class="pill tag-bad">Not built — needed by Part B</span>
+        </div>
+        <div class="endpoint-body">
+          <div class="concept"><b>There is no "clinical record" in ulwembu yet.</b> That's the PREG module (patient registration), which hasn't been built. <code>REASON_REQUIRED_ENTITY_TYPES</code> (shown in 2.2) is deliberately empty today — the capability exists, ready for the moment a clinical entity does, without inventing a fake enforcement point against something that doesn't exist yet.</div>
+          <p>New exception <code>MissingReasonCodeException</code> — same one-line shape as <code>LastRemainingAdminException</code> elsewhere in this codebase, registered in <code>GlobalExceptionHandler</code> the same way, → 400 (this is a caller error — a required field was omitted — not a 409 state conflict).</p>
+          <div class="why"><b>Verify before moving on:</b> temporarily add a fake entry to <code>REASON_REQUIRED_ENTITY_TYPES</code> (e.g. <code>"TestEntity"</code>), call <code>append()</code> for that entity type with no reason code set → assert <code>MissingReasonCodeException</code> is thrown and no row is written. Call it again with a reason code set → assert the row is written with <code>reason_code</code> populated. Remove the temporary entry once both pass.</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="part-banner">
+      <p class="part-eyebrow">Part A</p>
+      <h2 id="a-heading">AUDT-US-001 — Log authentication events</h2>
+      <p>Who is trying to get into the system, and did they succeed. The perimeter half of the audit trail.</p>
+    </div>
+
+    <section class="doc-section" id="a0">
+      <h3>The story as given</h3>
+      <div class="endpoint">
+        <div class="endpoint-body">
+          <p class="ep-purpose">As a Compliance Officer, I want every login, failed login attempt and logout recorded with user, timestamp, IP and device identifier, so that unauthorised access attempts can be detected and investigated.</p>
+          <h4>Acceptance criteria</h4>
+          <ul class="plain">
+            <li>Given a user logs in successfully, then an AuditEvent of type <code>LOGIN_SUCCESS</code> is written with <code>user_id</code>, <code>tenant_id</code>, timestamp, source IP and device identifier.</li>
+            <li>Given a login fails, then an AuditEvent <code>LOGIN_FAILURE</code> is written including the attempted username but never the attempted password.</li>
+            <li>Given a user logs out or is auto-logged-out, then a <code>LOGOUT</code> event distinguishing manual from timeout is written.</li>
+          </ul>
+          <p style="margin-top:14px;"><b>5 points &middot; Must &middot; Foundation squad &middot; BRD trace BR-AUDT-010, BR-AUDT-090</b></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="doc-section" id="a1">
+      <h3>Reality check</h3>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>AC</th><th>Status</th><th>What's actually true</th></tr></thead>
+          <tbody>
+            <tr><td>LOGIN_SUCCESS event written</td><td><span class="ac-status ac-partial">PARTIAL</span></td><td>An event <i>is</i> written on every successful login — but the action string is <code>"LOGIN"</code>, not <code>LOGIN_SUCCESS</code>, and no device identifier is captured anywhere. Fix in A.1.</td></tr>
+            <tr><td>LOGIN_FAILURE event written</td><td><span class="ac-status ac-fail">MISSING</span></td><td>Zero audit calls exist on any failure path. The lockout policy already tracks failures internally (see Section 1's concept box) — it just never tells the audit log. Build in A.2.</td></tr>
+            <tr><td>LOGOUT event, manual</td><td><span class="ac-status ac-fail">MISSING</span></td><td><code>AuthService.logout()</code> only clears session activity — no audit call, and it doesn't even receive a <code>userId</code> today. Build in A.3.</td></tr>
+            <tr><td>LOGOUT event, auto (timeout)</td><td><span class="ac-status ac-fail">MISSING</span></td><td>There's no discrete "session timed out" moment in the code at all today — see A.4 for what that actually means and how this brief handles it.</td></tr>
+            <tr><td><code>tenant_id</code> on every event</td><td><span class="ac-status ac-pass">ALREADY TRUE</span></td><td>Not a literal column — see the concept box directly below. No action needed.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="concept"><b>"<code>tenant_id</code>" doesn't need a column, and adding one would be wrong.</b> Each tenant has its own Postgres schema in this system, and <code>audit_log</code> lives inside that schema — so every row in it is already, structurally, scoped to exactly one tenant, the same way every table in that schema is. Querying <i>which</i> tenant's audit log you're looking at is answered by which schema you're connected to, not by a column inside a row. This is a case where the AC's wording ("with... tenant_id...") describes the outcome the FRS's own data model achieves with an explicit column, and ulwembu achieves the identical outcome architecturally instead — both are correct, they're just different mechanisms for the same guarantee.</div>
+    </section>
+
+    <section class="doc-section" id="a2">
+      <h3>Test what's implemented</h3>
+      <div class="must"><b>Run this before writing any new code.</b> Confirm today's actual behaviour first, so you know exactly what A.1–A.4 are changing.</div>
+      <div class="snippet">
+        <div class="snippet-head"><span class="snippet-file">curl, then a database check</span></div>
+        <pre class="tree"><code>curl -s -X POST http://localhost:8081/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -H "X-Tenant-ID: cot" \
+  -d '{"email": "karabo.molefe@tshwane.example", "password": "&lt;real password&gt;"}'</code></pre>
+      </div>
+      <p>Then, against the <code>cot</code> tenant schema:</p>
+      <div class="snippet">
+        <pre class="tree"><code>SELECT action, user_id, ip_address, created_at FROM audit_log
+ORDER BY created_at DESC LIMIT 1;</code></pre>
+      </div>
+      <p><b>Expected today:</b> one row, <code>action = 'LOGIN'</code> (not <code>LOGIN_SUCCESS</code>), correct <code>user_id</code> and <code>ip_address</code>. This confirms the success path partially works before you touch it — if this doesn't match, something has regressed since this doc was written and you should report that before continuing.</p>
+    </section>
+
+    <section class="doc-section" id="a3">
+      <h3>Implement what's missing</h3>
+
+      <div class="endpoint" id="a-success">
+        <div class="endpoint-head">
+          <span class="ep-path">A.1 Fix LOGIN_SUCCESS</span>
+          <span class="pill tag-warn">Partially built — extend it</span>
+        </div>
+        <div class="endpoint-body">
+          <p><b>Capture the device identifier.</b> This project uses the standard <code>User-Agent</code> request header as the device identifier — it requires no new client-side work, and it's exactly what "was this the same browser/device this account normally uses" means in practice. Thread it through the same way <code>ipAddress</code> already is, from controller to service:</p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">identity/AuthController.java — login()</span></div>
+            <pre class="tree"><code>@PostMapping("/login")
+public ResponseEntity&lt;LoginResponse&gt; login(@Valid @RequestBody LoginRequest request,
+                                            HttpServletRequest httpRequest) {
+    JwtService.IssuedToken issued = authService.login(request.email(), request.password(),
+            httpRequest.getRemoteAddr(), httpRequest.getHeader("User-Agent"));
+    User user = userRepository.findByEmail(request.email()).orElseThrow();
+    return ResponseEntity.ok(new LoginResponse(issued.token(), issued.expiresAt().toString(),
+            new UserSummary(user.getId(), user.getEmail(), user.getFirstName(), user.getLastName())));
+}</code></pre>
+          </div>
+          <p><b>Rename the action, add the device identifier, use the new builder:</b></p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">identity/AuthService.java — login() signature and success line</span></div>
+            <pre class="tree"><code>public JwtService.IssuedToken login(String email, String rawPassword, String ipAddress, String deviceIdentifier) {
+    // ...unchanged lockout / password-check logic (see A.2 for the failure branches)...
+
+    activityStore.recordActivity(issued.jti(), now);
+    auditLogService.append(AuditEntry.of(user.getId(), "LOGIN_SUCCESS", "User", user.getId().toString())
+            .ipAddress(ipAddress)
+            .deviceIdentifier(deviceIdentifier));
+
+    return issued;
+}</code></pre>
+          </div>
+          <div class="why"><b>Verify before moving on:</b> repeat the Section A.2 login test with a real <code>User-Agent</code> header (curl sends one by default) and confirm <code>audit_log</code> now shows <code>action = 'LOGIN_SUCCESS'</code> and a non-null <code>device_identifier</code> matching what curl sent.</div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="a-failure">
+        <div class="endpoint-head">
+          <span class="ep-path">A.2 Build LOGIN_FAILURE</span>
+          <span class="pill tag-bad">Not built</span>
+        </div>
+        <div class="endpoint-body">
+          <p>Two different places in <code>login()</code> currently reject a login: the already-locked check near the top, and the wrong-password/unknown-user/inactive-status check further down. Both count as "a login fails" per the AC — both need to write <code>LOGIN_FAILURE</code>. Extract one small helper so the write happens once, correctly, not copy-pasted twice:</p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">identity/AuthService.java — new private method</span></div>
+            <pre class="tree"><code>// One audit write, called from both rejection paths below. userId is
+// null when the email doesn't match any account — that's expected and
+// fine, AuditEntry/AuditLog both allow a null user_id for exactly this
+// case. attemptedEmail is what makes the row useful even then: it's the
+// one piece of information "who were they pretending to be" that a null
+// user_id can't carry on its own.
+private void recordLoginFailure(Optional&lt;User&gt; maybeUser, String attemptedEmail,
+                                 String ipAddress, String deviceIdentifier) {
+    UUID userId = maybeUser.map(User::getId).orElse(null);
+    String entityId = maybeUser.map(u -&gt; u.getId().toString()).orElse(null);
+    auditLogService.append(AuditEntry.of(userId, "LOGIN_FAILURE", "User", entityId)
+            .ipAddress(ipAddress)
+            .deviceIdentifier(deviceIdentifier)
+            .attemptedEmail(attemptedEmail));
+}</code></pre>
+          </div>
+          <p>Call it from both places <code>login()</code> already throws a failure exception — add the call immediately before each <code>throw</code>, don't restructure the surrounding logic:</p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">identity/AuthService.java — both rejection points</span></div>
+            <pre class="tree"><code>if (maybeUser.isPresent() &amp;&amp; maybeUser.get().getStatus() == UserStatus.LOCKED) {
+    recordLoginFailure(maybeUser, email, ipAddress, deviceIdentifier);
+    throw new AccountLockedException(remainingLockoutSeconds(maybeUser.get(), now));
+}
+
+// ...password check, unchanged...
+
+if (maybeUser.isEmpty() || !passwordMatches || maybeUser.get().getStatus() != UserStatus.ACTIVE) {
+    maybeUser.filter(user -&gt; user.getStatus() != UserStatus.DISABLED)
+            .ifPresent(user -&gt; registerFailedAttempt(user, now));
+    recordLoginFailure(maybeUser, email, ipAddress, deviceIdentifier);
+    throw new InvalidCredentialsException();
+}</code></pre>
+          </div>
+          <div class="warn"><b>Never let the raw password reach this code path — it already doesn't, keep it that way.</b> <code>recordLoginFailure()</code> only ever receives <code>email</code>, never <code>rawPassword</code>. Double-check this stays true if this method is ever refactored — the AC is explicit that the attempted password must never be captured, not even to help investigate a failure.</div>
+          <div class="why"><b>Verify before moving on:</b> attempt a login with a real email and a wrong password → <code>audit_log</code> gets a <code>LOGIN_FAILURE</code> row with the real <code>user_id</code> and <code>attempted_email</code> set. Attempt a login with an email that doesn't exist at all → a <code>LOGIN_FAILURE</code> row still appears, with <code>user_id = NULL</code> and <code>attempted_email</code> set to what was typed. Lock an account (5 failed attempts), then try once more → a <code>LOGIN_FAILURE</code> row for the locked-account rejection too, not just the original 5.</div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="a-logout">
+        <div class="endpoint-head">
+          <span class="ep-path">A.3 Build LOGOUT_MANUAL</span>
+          <span class="pill tag-bad">Not built</span>
+        </div>
+        <div class="endpoint-body">
+          <p><code>AuthService.logout(String jti)</code> only receives the session's <code>jti</code> today, not the user's ID — add it, following the same pattern <code>/unlock</code> already uses:</p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">identity/AuthController.java — logout()</span></div>
+            <pre class="tree"><code>@PostMapping("/logout")
+public ResponseEntity&lt;Void&gt; logout(@AuthenticationPrincipal AuthenticatedPrincipal principal,
+                                    HttpServletRequest httpRequest) {
+    authService.logout(principal.userId(), principal.jti(), httpRequest.getRemoteAddr());
+    return ResponseEntity.noContent().build();
+}</code></pre>
+          </div>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">identity/AuthService.java — logout()</span></div>
+            <pre class="tree"><code>public void logout(UUID userId, String jti, String ipAddress) {
+    activityStore.clear(jti);
+    auditLogService.append(AuditEntry.of(userId, "LOGOUT_MANUAL", "User", userId.toString())
+            .ipAddress(ipAddress));
+}</code></pre>
+          </div>
+          <div class="why"><b>Verify before moving on:</b> log in, then call <code>POST /api/v1/auth/logout</code> with the resulting token → <code>audit_log</code> gets a <code>LOGOUT_MANUAL</code> row for the correct user. Confirm the token no longer works for a subsequent authenticated request afterward — that behaviour already exists via <code>activityStore.clear()</code>, this step just proves the audit trail now matches it.</div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="a-timeout">
+        <div class="endpoint-head">
+          <span class="ep-path">A.4 Build LOGOUT_TIMEOUT</span>
+          <span class="pill tag-bad">Not built — read this one carefully</span>
+        </div>
+        <div class="endpoint-body">
+          <p><b>This is the one piece of Part A that isn't a straightforward "add a call here."</b> Understand the actual mechanism before writing code, or the fix will be wrong in a way that's easy to miss in review.</p>
+          <div class="concept"><b>There is no moment in the code today where a session "times out."</b> Read <code>IdleLockFilter</code> (already in the codebase): when a request arrives more than <code>idleTimeout</code> after the last recorded activity, the filter returns <code>419</code> and — deliberately — does <i>not</i> update the activity timestamp, specifically so a locked-out session can't silently keep resetting its own clock. That means every single request against a stale session gets <code>419</code>, forever, until the user proves who they are again via <code>POST /api/v1/auth/unlock</code>. There's no single point where "this session just timed out" happens once — it's a standing condition, checked fresh on every request.</div>
+          <p><b>The naive fix is wrong.</b> Firing a <code>LOGOUT_TIMEOUT</code> audit event directly inside <code>IdleLockFilter</code>, at the point it returns 419, would fire <i>every time</i> a blocked request arrives — one genuine timeout could produce dozens of near-identical audit rows if the client retries or polls while locked. That's not what "an event was logged" should mean.</p>
+          <p><b>The fix used here: log it once, retrospectively, the moment the session actually resumes.</b> The only place a timed-out session provably ends is <code>/unlock</code> succeeding — that's the one deterministic, once-only moment to record it:</p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">identity/AuthController.java — unlock()</span></div>
+            <pre class="tree"><code>@PostMapping("/unlock")
+public ResponseEntity&lt;Void&gt; unlock(@AuthenticationPrincipal AuthenticatedPrincipal principal,
+                                    @Valid @RequestBody UnlockRequest request, HttpServletRequest httpRequest) {
+    authService.unlock(principal.userId(), principal.jti(), request.password(), httpRequest.getRemoteAddr());
+    return ResponseEntity.noContent().build();
+}</code></pre>
+          </div>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">identity/AuthService.java — unlock()</span></div>
+            <pre class="tree"><code>@Transactional
+public void unlock(UUID userId, String jti, String rawPassword, String ipAddress) {
+    User user = userRepository.findById(userId).orElseThrow(InvalidCredentialsException::new);
+    if (!passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
+        throw new InvalidCredentialsException();
+    }
+
+    // A non-null lastActivity here means IdleLockFilter really did block
+    // at least one request on this session — i.e. it genuinely timed out,
+    // not just "the user happened to call /unlock for no reason." This is
+    // the one deterministic point to record that the timeout happened,
+    // exactly once.
+    if (activityStore.getLastActivity(jti) != null) {
+        auditLogService.append(AuditEntry.of(userId, "LOGOUT_TIMEOUT", "User", userId.toString())
+                .ipAddress(ipAddress));
+    }
+    activityStore.recordActivity(jti, clock.instant());
+}</code></pre>
+          </div>
+          <div class="warn"><b>Accepted limitation — state this plainly if anyone asks, don't let it look like an oversight.</b> A session that idles out and is <i>never</i> resumed (the person closes their laptop and never comes back) produces no <code>LOGOUT_TIMEOUT</code> event, because there's genuinely no moment where the system observes that it happened — the same way closing a browser tab doesn't "tell" a website anything. This is a deliberate, reasoned trade-off: catching that case would mean a background job scanning for stale sessions, which is real additional infrastructure this ticket doesn't need to justify yet. If that gap ever matters in practice, it's a follow-up ticket, not a defect in this one.</div>
+          <div class="why"><b>Verify before moving on:</b> log in, wait past the idle timeout (or temporarily shorten it for testing — this project already does this, see <code>backend-auth-guide.html</code>), make a request → confirm <code>419</code>. Then call <code>/unlock</code> with the correct password → <code>204</code>, and confirm exactly one new <code>LOGOUT_TIMEOUT</code> row exists. Make a second authenticated request right after → confirm it succeeds normally and <b>no second</b> <code>LOGOUT_TIMEOUT</code> row was written for the same episode.</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="part-banner">
+      <p class="part-eyebrow">Part B</p>
+      <h2 id="b-heading">AUDT-US-002 — Log data-change actions</h2>
+      <p>Once someone is in, what did they change. The interior half of the audit trail.</p>
+    </div>
+
+    <section class="doc-section" id="b0">
+      <h3>The story as given</h3>
+      <div class="endpoint">
+        <div class="endpoint-body">
+          <p class="ep-purpose">As a Compliance Officer, I want every create, update and delete action recorded with the actor, the record affected, and before/after values, so that any change to a patient record can be reconstructed and attributed.</p>
+          <h4>Acceptance criteria</h4>
+          <ul class="plain">
+            <li>Given a user updates any record, then an AuditEvent is written capturing entity type, record ID, actor, timestamp and a before/after value diff.</li>
+            <li>Given a change is made to a clinical record, then a reason code is required and stored on the audit event.</li>
+            <li>Given the underlying business transaction rolls back, then no audit event is persisted — audit and transaction commit atomically.</li>
+          </ul>
+          <p style="margin-top:14px;"><b>8 points &middot; Must &middot; Foundation squad &middot; BRD trace BR-AUDT-020</b></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="doc-section" id="b1">
+      <h3>Reality check</h3>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>AC</th><th>Status</th><th>What's actually true</th></tr></thead>
+          <tbody>
+            <tr><td>Before/after values captured</td><td><span class="ac-status ac-fail">MISSING</span></td><td>Every one of the 7 real call sites passes <code>null, null</code>. The storage exists (2.2), nothing populates it. See the worked example below.</td></tr>
+            <tr><td>Reason code required for clinical changes</td><td><span class="ac-status ac-partial">INFRASTRUCTURE READY</span></td><td>Built in the shared foundation (2.4) — enforced, but against an empty set, since no clinical entity exists yet.</td></tr>
+            <tr><td>Atomic with the transaction</td><td><span class="ac-status ac-partial">TRUE TODAY, NOT GUARANTEED</span></td><td>Every existing call happens to sit inside an <code>@Transactional</code> method already — true by circumstance, not enforced or tested. See below.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="warn"><b>Every single existing call site passes <code>null, null</code> for before/after.</b> Checked all seven: <code>StaffService.java:177</code>, <code>:207</code>, <code>:243</code>; <code>AuthService.java:89</code>; <code>PasswordResetService.java:91</code>; <code>OrganizationProvisioningService.java:269</code> — not one populates a snapshot. Right now, every audit row in this system answers "who did what, when" but never "what changed."</div>
+    </section>
+
+    <section class="doc-section" id="b2">
+      <h3>Worked example — upgrading <code>recordComplianceDetails()</code></h3>
+      <p><code>StaffService.recordComplianceDetails()</code> is the best real candidate to upgrade first — it's a partial update to genuinely sensitive data (race, disability status, background-check result), and it's exactly the kind of change a Compliance Officer would care most about being able to reconstruct.</p>
+
+      <p><b>Step 1 — wire the dependency.</b> <code>StaffService</code> doesn't have <code>AuditSnapshot</code> yet; add it to the constructor like every other dependency in that class:</p>
+      <div class="snippet">
+        <div class="snippet-head"><span class="snippet-file">identity/StaffService.java — constructor</span></div>
+        <pre class="tree"><code>private final AuditSnapshot auditSnapshot;
+
+public StaffService(UserRepository userRepository, RoleRepository roleRepository,
+                     UserComplianceDetailsRepository complianceDetailsRepository,
+                     PasswordEncoder passwordEncoder, AuditLogService auditLogService,
+                     AuditSnapshot auditSnapshot) {
+    // ...existing assignments...
+    this.auditSnapshot = auditSnapshot;
+}</code></pre>
+      </div>
+
+      <p><b>Step 2 — snapshot around the mutation, and use the new builder while you're touching this line anyway:</b></p>
+      <div class="snippet">
+        <div class="snippet-head"><span class="snippet-file">identity/StaffService.java — current code, unmodified</span></div>
+        <pre class="tree"><code>UserComplianceDetails details = complianceDetailsRepository.findById(userId)
+        .orElseGet(() -&gt; new UserComplianceDetails(userId));
+if (cmd.race() != null) { details.setRace(cmd.race()); }
+// ...other conditional field updates...
+complianceDetailsRepository.save(details);
+auditLogService.append(recordingAdminId, null, "STAFF_COMPLIANCE_RECORDED",
+        "UserComplianceDetails", userId.toString(), null, null, ipAddress);</code></pre>
+      </div>
+      <div class="snippet">
+        <div class="snippet-head"><span class="snippet-file">identity/StaffService.java — replace with this</span></div>
+        <pre class="tree"><code>UserComplianceDetails details = complianceDetailsRepository.findById(userId)
+        .orElseGet(() -&gt; new UserComplianceDetails(userId));
+String beforeSnapshot = auditSnapshot.of(details); // capture BEFORE mutating — order matters
+if (cmd.race() != null) { details.setRace(cmd.race()); }
+// ...other conditional field updates...
+complianceDetailsRepository.save(details);
+String afterSnapshot = auditSnapshot.of(details);
+auditLogService.append(AuditEntry.of(recordingAdminId, "STAFF_COMPLIANCE_RECORDED",
+        "UserComplianceDetails", userId.toString())
+        .before(beforeSnapshot)
+        .after(afterSnapshot)
+        .ipAddress(ipAddress));</code></pre>
+      </div>
+      <p>That's the whole pattern: snapshot before the mutation, mutate, snapshot after, pass both into an <code>AuditEntry</code>. Apply the identical change to <code>STAFF_CREATED</code> (skip <code>.before(...)</code> — the entity doesn't exist yet), <code>STAFF_OFFBOARDED</code>, and <code>ORGANIZATION_PROVISIONED</code> once the shared foundation exists — same shape, every time.</p>
+      <div class="why"><b>Verify before moving on:</b> call <code>recordComplianceDetails()</code> twice against a real (or test) database with different fields set each call. Query <code>audit_log</code> directly and confirm both rows have distinct, non-null <code>before_value</code>/<code>after_value</code> JSON that actually reflects what changed. Don't mark this step done on code review alone — run it.</div>
+
+      <h4>Atomicity — prove and protect it</h4>
+      <p>This part of the story is mostly a testing and documentation task, not new production code — Spring's transaction management already provides the guarantee for every current call site.</p>
+      <ul class="plain">
+        <li>Write a real integration test: call an audited method with a forced failure injected <i>after</i> the entity save but <i>before or during</i> the <code>.append()</code> call — assert the transaction rolled back and <b>zero</b> rows exist in both the target table and <code>audit_log</code>. Do the reverse too: fail after <code>.append()</code>, before the method returns — same assertion.</li>
+        <li>Add a doc-comment on <code>AuditLogService.append()</code> making the invariant explicit as a rule for future callers: <i>"Must always be called from within the same <code>@Transactional</code> boundary as the mutation it records — this method does not open its own transaction, and calling it after a commit (or from a non-transactional context) silently breaks the all-or-nothing guarantee this story exists to provide."</i></li>
+      </ul>
+    </section>
+
+    <section class="doc-section" id="sec-coverage">
+      <h2><span class="num">11</span> Coverage rule — explicit calls, no exceptions</h2>
+      <p><b>Every new mutating method calls <code>AuditLogService.append(AuditEntry)</code> directly. No generic interceptor, no Hibernate entity listener, no AOP aspect.</b> This is the pattern already in use — <code>AuditLogService</code>'s own design states it as policy: every module calls this rather than constructing rows directly. Build on that pattern, don't replace it — applies equally to Part A and Part B.</p>
+      <p>Why this is settled, not open for debate on this ticket:</p>
+      <ul class="plain">
+        <li>A generic capture mechanism has to solve field-exclusion (the password-hash problem in 2.3) at the framework level instead of per call site, handle lazy-loaded associations correctly, and infer actor/reason-code context generically outside business logic — all real, all bigger and riskier than the explicit-call pattern already proven here.</li>
+        <li>Explicit calls are what every existing call site already does. Consistency with seven working examples beats introducing a second mechanism.</li>
+      </ul>
+      <div class="warn"><b>Fix this now, as part of this ticket:</b> <code>OrganizationBrandingService</code>'s logo update mutates data and calls <code>.append()</code> zero times — add the call. This is the one confirmed instance of the explicit-call pattern being skipped, not a hypothetical risk.</div>
+      <p><b>Going forward:</b> every PR that adds or changes a mutating endpoint must show a corresponding <code>AuditLogService.append()</code> call with real before/after values in the diff, or the PR is incomplete. Add this to the PR template / review checklist — same tier as "did you add a migration" or "did you add a test."</p>
+    </section>
+
+    <section class="doc-section" id="sec-testing">
+      <h2><span class="num">12</span> Full testing checklist</h2>
+      <p>Everything from Part A and Part B's individual "verify before moving on" boxes, in one place — treat this as the final sign-off list before either story is called done.</p>
+      <h4>Shared foundation</h4>
+      <ul class="plain">
+        <li>Old 8-arg <code>append()</code> still compiles and behaves unchanged for all 7 pre-existing call sites.</li>
+        <li>A new call via <code>AuditEntry</code> writes a row with exactly the fields set and <code>null</code> for the rest.</li>
+        <li><code>AuditSnapshot.of()</code> produces valid JSON and excludes <code>@JsonIgnore</code>-annotated fields.</li>
+        <li><code>MissingReasonCodeException</code> fires correctly against a temporary test entity type; the real production set stays empty.</li>
+      </ul>
+      <h4>Part A — authentication events</h4>
+      <ul class="plain">
+        <li>Successful login → <code>LOGIN_SUCCESS</code> row with correct <code>ip_address</code> and <code>device_identifier</code>.</li>
+        <li>Wrong password against a real account → <code>LOGIN_FAILURE</code> row with real <code>user_id</code> and <code>attempted_email</code>.</li>
+        <li>Login against a non-existent email → <code>LOGIN_FAILURE</code> row with <code>user_id = NULL</code> and <code>attempted_email</code> set.</li>
+        <li>Login against a locked account → its own <code>LOGIN_FAILURE</code> row, distinct from the 5 that caused the lock.</li>
+        <li>No row, ever, anywhere, contains the attempted password in plaintext or otherwise.</li>
+        <li>Manual logout → <code>LOGOUT_MANUAL</code> row for the correct user; token stops working immediately after.</li>
+        <li>Idle timeout → <code>419</code> on the next request; <code>/unlock</code> → exactly one <code>LOGOUT_TIMEOUT</code> row, not one per blocked request.</li>
+      </ul>
+      <h4>Part B — data-change events</h4>
+      <ul class="plain">
+        <li><code>recordComplianceDetails()</code> called twice with different fields → two rows, distinct non-null before/after JSON.</li>
+        <li>Forced mid-transaction failure on an audited method → zero rows in both the target table and <code>audit_log</code>.</li>
+        <li><code>OrganizationBrandingService</code>'s logo update now writes an audit row where it previously wrote none.</li>
+      </ul>
+    </section>
+
+    <section class="doc-section" id="sec-order">
+      <h2><span class="num">13</span> Build order</h2>
+      <ol class="plain">
+        <li><b>Shared foundation (Section 2)</b> — schema, <code>AuditEntry</code>, <code>AuditSnapshot</code>, reason-code enforcement. Nothing else in this brief can start before this lands.</li>
+        <li><b>A.1–A.2</b> (LOGIN_SUCCESS fix, LOGIN_FAILURE) — the highest-value security win in this whole brief; failed-login visibility is currently zero.</li>
+        <li><b>Worked example (B, <code>recordComplianceDetails()</code>)</b> — proves the before/after pattern end-to-end on the highest-value target.</li>
+        <li><b>A.3–A.4</b> (LOGOUT_MANUAL, LOGOUT_TIMEOUT) — smaller, no dependencies beyond the foundation.</li>
+        <li><b>Atomicity test + doc-comment (B)</b> — small, no dependencies, do whenever.</li>
+        <li><b>Remaining Part B call sites</b> (<code>STAFF_CREATED</code>, <code>STAFF_OFFBOARDED</code>, <code>ORGANIZATION_PROVISIONED</code>) plus <code>OrganizationBrandingService</code>'s missing call — mechanical repetition of the worked example once it's proven.</li>
+      </ol>
+      <div class="warn"><b>Coordination note, if running in parallel with <code>platform-management-backend.html</code>:</b> <code>GlobalExceptionHandler.java</code> is edited by <code>MissingReasonCodeException</code> here (Section 2.4) as well as two exceptions in that other document — land each as its own small, early commit. Migration numbering: this brief's tenant-schema migration (Section 2.1) is a separate sequence from that document's control-schema migrations, so no direct collision — but still confirm the real next tenant-schema version number at branch-start time.</div>
+    </section>
+
+  </article>
+</div>
+</body>
+</html>

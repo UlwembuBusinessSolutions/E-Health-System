@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Platform Management — Backend Brief — ulwembu</title>
+<style>
+  :root {
+    --paper: #f3f4f1; --paper-raised: #fbfbfa; --ink: #1b211f; --muted: #5b615a;
+    --line: #d8dbd6; --line-strong: #b9bdb6; --accent: #1f6f63; --accent-ink: #12463d;
+    --accent-soft: #dceae6; --amber: #a8641d; --amber-soft: #f1e2cd;
+    --external: #3f5e72; --external-soft: #dde6ea; --danger: #a13d2e; --danger-soft: #f2ddd7;
+    --good: #1f6f63; --good-soft: #dceae6; --warn: #a8641d; --warn-soft: #f1e2cd;
+    --bad: #a13d2e; --bad-soft: #f2ddd7;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #14181a; --paper-raised: #1a1f21; --ink: #e8ece9; --muted: #97a099;
+      --line: #2b322f; --line-strong: #3a423e; --accent: #52b8a6; --accent-ink: #bfe9df;
+      --accent-soft: #1c3733; --amber: #d89b4a; --amber-soft: #3a2e1a;
+      --external: #8db0c4; --external-soft: #22333d; --danger: #d97a63; --danger-soft: #3a221d;
+      --good: #52b8a6; --good-soft: #1c3733; --warn: #d89b4a; --warn-soft: #3a2e1a;
+      --bad: #d97a63; --bad-soft: #3a221d;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #14181a; --paper-raised: #1a1f21; --ink: #e8ece9; --muted: #97a099;
+    --line: #2b322f; --line-strong: #3a423e; --accent: #52b8a6; --accent-ink: #bfe9df;
+    --accent-soft: #1c3733; --amber: #d89b4a; --amber-soft: #3a2e1a;
+    --external: #8db0c4; --external-soft: #22333d; --danger: #d97a63; --danger-soft: #3a221d;
+    --good: #52b8a6; --good-soft: #1c3733; --warn: #d89b4a; --warn-soft: #3a2e1a;
+    --bad: #d97a63; --bad-soft: #3a221d;
+  }
+  :root[data-theme="light"] {
+    --paper: #f3f4f1; --paper-raised: #fbfbfa; --ink: #1b211f; --muted: #5b615a;
+    --line: #d8dbd6; --line-strong: #b9bdb6; --accent: #1f6f63; --accent-ink: #12463d;
+    --accent-soft: #dceae6; --amber: #a8641d; --amber-soft: #f1e2cd;
+    --external: #3f5e72; --external-soft: #dde6ea; --danger: #a13d2e; --danger-soft: #f2ddd7;
+    --good: #1f6f63; --good-soft: #dceae6; --warn: #a8641d; --warn-soft: #f1e2cd;
+    --bad: #a13d2e; --bad-soft: #f2ddd7;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font-sans); font-size: 15.5px; line-height: 1.65; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent-ink); }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .docheader {
+    border-bottom: 1px solid var(--line); padding: 22px 24px; display: flex; align-items: baseline;
+    justify-content: space-between; gap: 20px; flex-wrap: wrap;
+  }
+  .wordmark { font-family: var(--font-mono); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.02em; }
+  .wordmark span { color: var(--muted); font-weight: 400; }
+  .docmeta { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); display: flex; gap: 18px; flex-wrap: wrap; }
+
+  .layout { max-width: 1220px; margin: 0 auto; padding: 36px 24px 120px; display: grid; grid-template-columns: 250px 1fr; gap: 44px; align-items: start; }
+  .toc { position: sticky; top: 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper-raised); padding: 16px; max-height: calc(100vh - 48px); overflow-y: auto; }
+  .toc h4 { margin: 0 0 10px; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .toc ol { list-style: none; margin: 0 0 16px; padding: 0; counter-reset: toc; }
+  .toc li { counter-increment: toc; margin-bottom: 2px; }
+  .toc a { display: block; padding: 5px 8px; border-radius: 5px; font-size: 0.81rem; color: var(--ink); text-decoration: none; }
+  .toc a::before { content: counter(toc) ". "; color: var(--accent-ink); font-family: var(--font-mono); font-size: 0.76rem; }
+  .toc a:hover { background: var(--accent-soft); }
+  .toc .toc-sub { list-style: none; margin: 0 0 16px; padding: 0; }
+  .toc .toc-sub li { counter-increment: none; margin-bottom: 1px; }
+  .toc .toc-sub a { font-size: 0.74rem; padding: 3px 8px 3px 16px; color: var(--muted); }
+  .toc .toc-sub a::before { content: ""; }
+  .toc .toc-sub a:hover { color: var(--ink); }
+
+  article { min-width: 0; }
+  h1.title { font-size: clamp(1.5rem, 3vw, 2.05rem); line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; text-wrap: balance; }
+  p.dek { color: var(--muted); font-size: 0.95rem; max-width: 74ch; margin: 0 0 16px; }
+  .howto { border-left: 3px solid var(--accent); background: var(--paper-raised); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 4px 0 40px; font-size: 0.87rem; max-width: 74ch; }
+
+  section.doc-section { margin-bottom: 56px; scroll-margin-top: 20px; }
+  h2 {
+    font-size: 1.3rem; margin: 0 0 6px; padding-bottom: 12px; border-bottom: 2px solid var(--ink);
+    display: flex; align-items: baseline; gap: 10px;
+  }
+  h2 .num { font-family: var(--font-mono); font-size: 0.85rem; color: var(--accent-ink); font-weight: 400; }
+  h3 { font-size: 1.05rem; margin: 32px 0 6px; }
+  h3.module-title { font-size: 1.15rem; margin: 44px 0 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h4 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 22px 0 8px; }
+
+  p { max-width: 74ch; margin: 0 0 14px; }
+  section.doc-section > p:first-of-type { margin-top: 14px; }
+  ul.plain, ol.plain { max-width: 74ch; padding-left: 22px; margin: 0 0 14px; }
+  ul.plain li, ol.plain li { margin-bottom: 6px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; margin: 10px 0 22px; }
+  .table-scroll { overflow-x: auto; margin: 10px 0 22px; }
+  .table-scroll table { margin: 0; min-width: 560px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  thead th { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line-strong); font-weight: 600; }
+  tbody tr:hover { background: var(--paper-raised); }
+  td.mono, th.mono { font-family: var(--font-mono); font-size: 0.78rem; }
+  td.req { font-family: var(--font-mono); font-size: 0.72rem; }
+  td.req.yes { color: var(--bad); font-weight: 700; }
+  td.req.no { color: var(--muted); }
+
+  .why { border-left: 3px solid var(--accent); background: var(--paper-raised); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 4px 0 22px; font-size: 0.87rem; max-width: 74ch; }
+  .why b { color: var(--accent-ink); }
+  .warn { border-left: 3px solid var(--danger); background: var(--danger-soft); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 4px 0 22px; font-size: 0.87rem; max-width: 74ch; }
+  .warn b { color: var(--danger); }
+  .concept { border-left: 3px solid var(--external); background: var(--external-soft); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 4px 0 22px; font-size: 0.87rem; max-width: 74ch; }
+  .concept b { color: var(--external); }
+
+  code { font-family: var(--font-mono); font-size: 0.85em; background: var(--paper-raised); padding: 1px 5px; border-radius: 4px; }
+  pre.tree { font-family: var(--font-mono); font-size: 0.79rem; line-height: 1.6; background: var(--paper-raised); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; overflow-x: auto; margin: 10px 0 20px; }
+  pre.tree code { background: none; padding: 0; }
+
+  .method { font-family: var(--font-mono); font-size: 0.72rem; padding: 3px 8px; border-radius: 4px; font-weight: 700; white-space: nowrap; }
+  .method--get { background: var(--accent-soft); color: var(--accent-ink); }
+  .method--post { background: var(--amber-soft); color: var(--amber); }
+  .method--delete { background: var(--danger-soft); color: var(--danger); }
+
+  .pill { display: inline-block; font-family: var(--font-mono); font-size: 0.65rem; padding: 2px 7px; border-radius: 9px; white-space: nowrap; }
+  .tag-tenant { background: var(--accent-soft); color: var(--accent-ink); }
+  .tag-security { background: var(--external-soft); color: var(--external); }
+  .tag-identity { background: var(--amber-soft); color: var(--amber); }
+  .tag-config { background: var(--paper); color: var(--muted); border: 1px solid var(--line-strong); }
+  .tag-good { background: var(--good-soft); color: var(--good); }
+  .tag-warn { background: var(--warn-soft); color: var(--warn); }
+  .tag-bad { background: var(--bad-soft); color: var(--bad); }
+
+  .snippet { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 10px 0 20px; }
+  .snippet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 12px; background: var(--paper-raised); border-bottom: 1px solid var(--line); }
+  .snippet-file { font-family: var(--font-mono); font-size: 0.74rem; color: var(--muted); }
+  .snippet pre { margin: 0; border: none; border-radius: 0; background: var(--paper-raised); }
+
+  hr.rule { border: none; border-top: 1px solid var(--line); margin: 30px 0; }
+
+  .endpoint { border: 1px solid var(--line); border-radius: 10px; margin: 18px 0 34px; overflow: hidden; scroll-margin-top: 20px; }
+  .endpoint-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; background: var(--paper-raised); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .ep-path { font-family: var(--font-mono); font-size: 0.95rem; font-weight: 600; }
+  .endpoint-body { padding: 18px; }
+  .ep-purpose { font-size: 0.95rem; margin: 0 0 14px; max-width: 74ch; }
+  .ep-meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 20px; margin: 0 0 18px; padding: 12px 14px; background: var(--paper-raised); border-radius: 6px; border: 1px solid var(--line); }
+  .ep-meta-item dt { font-family: var(--font-mono); font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 0 0 2px; }
+  .ep-meta-item dd { margin: 0; font-size: 0.85rem; }
+  .status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; }
+  .status-good .status-dot { background: var(--good); }
+  .status-warn .status-dot { background: var(--warn); }
+  .status-bad .status-dot { background: var(--bad); }
+  .drift-note { border-left: 3px solid var(--warn); background: var(--warn-soft); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 14px 0; font-size: 0.87rem; }
+  .drift-note b { color: var(--warn); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0 22px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; }
+
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+    .toc { position: static; max-height: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="docheader">
+  <div class="wordmark">ulwembu <span>/ engineering</span></div>
+  <div class="docmeta">
+    <span>Platform Management — backend development brief</span>
+    <span>Scope: SADM (Super Admin &amp; Tenant Management)</span>
+  </div>
+</div>
+
+<div class="layout">
+  <nav class="toc">
+    <h4>Contents</h4>
+    <ol>
+      <li><a href="#sec1">How to read this</a></li>
+      <li><a href="#sec2">Already built &amp; tested</a></li>
+      <li><a href="#sec3">Needs testing or enhancement</a></li>
+      <li><a href="#sec4">To be developed</a>
+        <ul class="toc-sub">
+          <li><a href="#story-sector">4.1 Organization sector type</a></li>
+          <li><a href="#story-modules">4.2 Module entitlement</a></li>
+          <li><a href="#story-operators">4.3 Platform operator management</a></li>
+          <li><a href="#story-users">4.4 Organization user oversight</a></li>
+        </ul>
+      </li>
+      <li><a href="#sec5">Suggested ticket order</a></li>
+    </ol>
+  </nav>
+
+  <article>
+    <h1 class="title">Platform Management — Backend Development Brief</h1>
+    <p class="dek">Scope: everything under <b>SADM</b> (Super Admin &amp; Tenant Management) — the same area covered in the UI/UX handoff doc (<code>docs/user-stories/sprint-1-mvp0-user-stories.html</code>), written here for whoever picks up the engineering tickets. Backend only — no frontend/UI concerns below.</p>
+
+    <section class="doc-section" id="sec1">
+      <h2><span class="num">1</span> How to read this</h2>
+      <p>Assumes the reader knows Java/Spring but nothing about this codebase's history. Every "already built" claim was verified directly against the current source before this doc was written, not assumed from an earlier design pass — treat it as accurate as of today, not as a promise.</p>
+      <div class="legend">
+        <div class="legend-item"><span class="pill tag-good">Built &amp; tested</span> ship-ready today</div>
+        <div class="legend-item"><span class="pill tag-warn">Needs work</span> exists, has a known gap</div>
+        <div class="legend-item"><span class="pill tag-bad">Not built</span> genuinely new</div>
+      </div>
+    </section>
+
+    <section class="doc-section" id="sec2">
+      <h2><span class="num">2</span> Already built &amp; tested</h2>
+      <p>Nine real, working endpoints already cover organization provisioning and lifecycle. Nothing in Part 4 should re-implement any of these.</p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Capability</th><th>Endpoint</th><th>Service</th><th>Verified</th></tr></thead>
+          <tbody>
+            <tr><td>Platform operator login</td><td class="mono"><span class="method method--post">POST</span> /platform/auth/login</td><td class="mono">PlatformAuthService.login()</td><td>5 fails locks, 30-min auto-clear, correct password still 423 until cleared</td></tr>
+            <tr><td>Provision a new org + first admin(s)</td><td class="mono"><span class="method method--post">POST</span> /platform/organizations</td><td class="mono">OrganizationProvisioningService.provisionOrganization()</td><td>Multi-admin, duplicate-slug 409, tenant schema migration confirmed live</td></tr>
+            <tr><td>List orgs — search, filter, sort</td><td class="mono"><span class="method method--get">GET</span> /platform/organizations?q=&amp;status=&amp;sort=</td><td class="mono">.listOrganizations(query, status, oldestFirst)</td><td>All 3 params combinable, confirmed by curl against real data</td></tr>
+            <tr><td>Org detail</td><td class="mono"><span class="method method--get">GET</span> /platform/organizations/{id}</td><td class="mono">.getOrganization()</td><td>404 via OrganizationNotFoundException</td></tr>
+            <tr><td>Add admin(s) to an existing org</td><td class="mono"><span class="method method--post">POST</span> /platform/organizations/{id}/admins</td><td class="mono">.addAdmins()</td><td>409 if org suspended</td></tr>
+            <tr><td>List an org's admins</td><td class="mono"><span class="method method--get">GET</span> /platform/organizations/{id}/admins</td><td class="mono">.listAdmins()</td><td>Returns ORG_ADMIN holders only — see 4.4</td></tr>
+            <tr><td>Remove an admin</td><td class="mono"><span class="method method--delete">DELETE</span> /platform/organizations/{id}/admins/{userId}</td><td class="mono">.removeAdmin()</td><td>LastRemainingAdminException → 409; NotAnOrgAdminException → 400</td></tr>
+            <tr><td>Suspend / reactivate an org</td><td class="mono"><span class="method method--post">POST</span> .../suspend | /reactivate</td><td class="mono">.suspend() / .reactivate()</td><td>Suspended org correctly 404s every request until reactivated</td></tr>
+            <tr><td>Org branding (logo) read/write</td><td class="mono"><span class="method method--get">GET</span> /api/v1/organization</td><td class="mono">OrganizationBrandingService</td><td>Real S3 upload, tested end to end</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="why"><b>Data model already in place.</b> <code>control.organizations</code>, <code>control.platform_operators</code>, <code>control.platform_audit_log</code> (all in <code>db/migration/control/</code>). <code>Organization</code> entity: <code>id, slug, schemaName, displayName, status, createdAt, branding</code>. <code>PlatformOperator</code> entity already has full lockout/unlock domain logic implemented — <code>lock()</code>, <code>unlock()</code>, <code>incrementFailedAttempts()</code>, <code>setPasswordHash()</code> (correctly bumps <code>tokenVersion</code> to invalidate old sessions) all exist and are exercised via <code>PlatformAuthService.login()</code>. This matters for 4.3 — the hard domain logic for operator management is done; what's missing is the service/controller layer exposing it.</div>
+    </section>
+
+    <section class="doc-section" id="sec3">
+      <h2><span class="num">3</span> Needs testing or enhancement</h2>
+      <ul class="plain">
+        <li><b>Pagination</b> — <code>GET /platform/organizations</code> and <code>.../admins</code> have no page size limit. Fine at current volume; needed before either list grows past a few hundred rows.</li>
+        <li><b>Provisioning isn't atomic across multiple admins</b> — if admin 3 of 5 fails a uniqueness check, 1–2 already exist and 4–5 are never attempted, and the response doesn't distinguish partial from full success. Known, documented, not fixed.</li>
+        <li><b><code>PlatformOperatorBootstrap</code> only runs under the <code>dev</code> profile</b> — no production-safe path creates the first platform operator. Today's only operator was inserted directly into the database. Needs a real decision before this goes anywhere beyond a dev machine.</li>
+        <li><b>Docker Compose full-stack path has never been run end-to-end</b> — no Docker daemon was available when it was built. The native <code>mvn spring-boot:run</code> path is fully tested.</li>
+        <li><b>No "check slug availability" endpoint</b> — uniqueness is only enforced via a 409 on <code>POST /platform/organizations</code> itself, not a separate pre-check.</li>
+      </ul>
+    </section>
+
+    <section class="doc-section" id="sec4">
+      <h2><span class="num">4</span> To be developed</h2>
+
+      <div class="warn">
+        <b>Coordination note — read this before starting, if these tickets are running in parallel.</b>
+        <ul class="plain" style="margin:8px 0 0;">
+          <li><b><code>GlobalExceptionHandler.java</code></b> is edited by <i>three</i> separate tickets in this brief set: 4.2 (<code>FoundationModuleException</code>), 4.3 (<code>LastActiveOperatorException</code>), and <code>audit-data-change-backend.html</code>'s 4.2 (<code>MissingReasonCodeException</code>). Keep each addition as its own small, early commit — don't bundle it into a larger PR — so three people adding one method each doesn't turn into a real merge conflict.</li>
+          <li><b><code>OrganizationProvisioningService.java</code></b> is edited by 4.2 (new <code>setModuleEnabled()</code> method), 4.3 (promoting <code>generateTemporaryPassword()</code> to a shared utility), and later by <code>audit-data-change-backend.html</code>'s ticket 5 (upgrading the <code>ORGANIZATION_PROVISIONED</code> audit call). Same advice: small, separate commits.</li>
+          <li><b>Migration version numbers written anywhere in this doc are illustrative, not reserved.</b> <code>db/migration/control/</code> currently ends at <code>V2</code>, and <i>three</i> tickets each land a new migration there — 4.1 (<code>sector_type</code>), 4.2 (<code>module_entitlements</code>, shown here as <code>V3</code>), and 4.3 (the <code>target_operator_id</code> column). If picked up independently, more than one developer will reach for <code>V3</code>. Whoever starts a ticket checks the real next number in <code>db/migration/{control,tenant}/</code> that day and claims it then, not whatever's printed in this document.</li>
+          <li>If 4.2 (module entitlement) is picked up before <code>audit-data-change-backend.html</code>'s <code>AuditSnapshot</code> utility exists, its <code>MODULE_ENABLED</code>/<code>MODULE_DISABLED</code> audit calls will land with <code>null, null</code> before/after values — repeating the exact gap that other doc exists to fix. Not a conflict, but real rework if the order flips. See that doc's suggested ticket order.</li>
+        </ul>
+      </div>
+
+      <div class="endpoint" id="story-sector">
+        <div class="endpoint-head">
+          <span class="ep-path">4.1 Organization sector type</span>
+          <span class="pill tag-bad">Not built</span>
+          <span class="pill tag-config">Effort: small</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">As the platform, I need <code>Organization</code> to carry a <code>sector_type</code> (Public / Private / Occupational) so tenant defaults can vary by sector.</p>
+          <ul class="plain">
+            <li>Migration: <code>ALTER TABLE control.organizations ADD COLUMN sector_type VARCHAR(20) NOT NULL DEFAULT 'PRIVATE' CHECK (sector_type IN ('PUBLIC','PRIVATE','OCCUPATIONAL'))</code> (new file under <code>db/migration/control/</code>).</li>
+            <li>Add a <code>SectorType</code> enum — mirror how <code>OrganizationStatus</code>/<code>Gender</code> are done elsewhere.</li>
+            <li>Add field + getter to <code>Organization</code>, <code>sectorType</code> to <code>ProvisionOrganizationRequest</code> and <code>OrganizationSummary</code>.</li>
+            <li>No default-module-set logic yet — depends on 4.2 existing first. Land the field alone.</li>
+          </ul>
+          <div class="why"><b>Template to copy:</b> <code>OrganizationStatus</code> — same enum-plus-column shape, already proven in this codebase.</div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="story-modules">
+        <div class="endpoint-head">
+          <span class="ep-path">4.2 Module entitlement</span>
+          <span class="pill tag-bad">Not built</span>
+          <span class="pill tag-config">Effort: large — split into sub-tickets</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">As the platform, I need the ability to enable/disable any module per tenant, with Platform Foundation modules (SADM/AUDT/IAM) permanently locked on and unenforceable to disable.</p>
+          <p>This is the largest net-new piece in this brief — a whole subsystem, not a CRUD endpoint. Build it in this order: <b>data model → write path → read/enforcement path</b>. Each step below is independently testable before moving to the next.</p>
+
+          <h4>Step 1 — the module code itself</h4>
+          <p>Every module needs a stable identifier, and the four that exist in this project so far map directly onto the epics already in the codebase: <code>SADM</code>, <code>AUDT</code>, <code>IAM</code> are Platform Foundation (always on); <code>PREG</code> is the first real toggleable one. New modules get added to this enum as they're built — nothing else in this design changes when that happens.</p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">core/tenant/ModuleCode.java</span></div>
+            <pre class="tree"><code>package co.ehealth.platform.core.tenant;
+
+// Foundation modules can never be disabled — see ModuleEntitlementService
+// .toggle()'s guard. Add new modules here as they're built; nothing else
+// in the entitlement design needs to change when one is added.
+public enum ModuleCode {
+    SADM(true),
+    AUDT(true),
+    IAM(true),
+    PREG(false);
+
+    private final boolean foundation;
+
+    ModuleCode(boolean foundation) {
+        this.foundation = foundation;
+    }
+
+    public boolean isFoundation() {
+        return foundation;
+    }
+}</code></pre>
+          </div>
+
+          <h4>Step 2 — migration</h4>
+          <p>Follow <code>V1__organizations.sql</code>'s style exactly (same file, same schema). <code>clinic_id</code> is nullable and included for forward-compatibility with the FRS's clinic-level override rule — there is <b>no <code>Clinic</code> entity in this codebase yet</b>, so in practice this column will always be <code>NULL</code> until one exists. Don't build clinic-level override logic now; the column just needs to already be there so a later migration doesn't have to touch every existing row.</p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">db/migration/control/V3__module_entitlements.sql</span></div>
+            <pre class="tree"><code>CREATE TABLE control.module_entitlements (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id UUID NOT NULL REFERENCES control.organizations(id),
+    clinic_id UUID, -- always NULL today, no Clinic entity exists yet
+    module_code VARCHAR(20) NOT NULL,
+    enabled BOOLEAN NOT NULL DEFAULT true,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, clinic_id, module_code)
+);
+
+CREATE INDEX module_entitlements_tenant ON control.module_entitlements(tenant_id);</code></pre>
+          </div>
+
+          <h4>Step 3 — entity and repository</h4>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">core/tenant/ModuleEntitlement.java</span></div>
+            <pre class="tree"><code>@Entity
+@Table(name = "module_entitlements", schema = "control")
+public class ModuleEntitlement {
+
+    @Id @GeneratedValue
+    private UUID id;
+
+    @Column(name = "tenant_id", nullable = false)
+    private UUID tenantId;
+
+    @Column(name = "clinic_id")
+    private UUID clinicId; // always null until a Clinic entity exists
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "module_code", nullable = false, length = 20)
+    private ModuleCode moduleCode;
+
+    @Column(nullable = false)
+    private boolean enabled = true;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    protected ModuleEntitlement() {
+    }
+
+    public ModuleEntitlement(UUID tenantId, ModuleCode moduleCode, boolean enabled) {
+        this.tenantId = tenantId;
+        this.moduleCode = moduleCode;
+        this.enabled = enabled;
+        this.updatedAt = Instant.now();
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+        this.updatedAt = Instant.now();
+    }
+
+    // getters: id, tenantId, moduleCode, enabled, updatedAt
+}</code></pre>
+          </div>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">core/tenant/ModuleEntitlementRepository.java</span></div>
+            <pre class="tree"><code>public interface ModuleEntitlementRepository extends JpaRepository&lt;ModuleEntitlement, UUID&gt; {
+    Optional&lt;ModuleEntitlement&gt; findByTenantIdAndModuleCodeAndClinicIdIsNull(UUID tenantId, ModuleCode moduleCode);
+
+    List&lt;ModuleEntitlement&gt; findByTenantId(UUID tenantId);
+}</code></pre>
+          </div>
+
+          <h4>Step 4 — the exception</h4>
+          <p>Copy <code>LastRemainingAdminException</code> exactly — same shape, same reasoning ("conflicts with current state" → 409), different trigger.</p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">platform/FoundationModuleException.java</span></div>
+            <pre class="tree"><code>package co.ehealth.platform.platform;
+
+// SADM/AUDT/IAM can never be disabled — every write path in this system
+// depends on all three being reachable. Same "conflicts with current
+// state" shape as LastRemainingAdminException.
+public class FoundationModuleException extends RuntimeException {
+    public FoundationModuleException(String message) {
+        super(message);
+    }
+}</code></pre>
+          </div>
+          <p>Add to <code>GlobalExceptionHandler</code>, right next to the <code>LastRemainingAdminException</code> handler:</p>
+          <div class="snippet">
+            <pre class="tree"><code>@ExceptionHandler(FoundationModuleException.class)
+public ResponseEntity&lt;ApiErrorResponse&gt; handleFoundationModule(FoundationModuleException ex) {
+    return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponse(ex.getMessage(), null));
+}</code></pre>
+          </div>
+
+          <div class="concept"><b>Design decision: two endpoints, not one "toggle."</b> The original brief said <code>POST .../modules/{moduleCode}/toggle</code>, but this codebase already has a precedent for exactly this shape of action — <code>Organization</code>'s status isn't one <code>POST .../toggle-status</code> either, it's two explicit endpoints: <code>POST .../suspend</code> and <code>POST .../reactivate</code>. Follow that, not a single ambiguous toggle — an explicit <code>enable</code>/<code>disable</code> pair is idempotent, doesn't require the caller to know current state first, and matches what's already in this file.</div>
+
+          <h4>Step 5 — service method</h4>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">platform/OrganizationProvisioningService.java (new method)</span></div>
+            <pre class="tree"><code>@Transactional
+public void setModuleEnabled(UUID organizationId, ModuleCode moduleCode, boolean enabled, UUID actingOperatorId) {
+    if (moduleCode.isFoundation()) {
+        throw new FoundationModuleException(
+                moduleCode + " is a Platform Foundation module and cannot be disabled.");
+    }
+    if (!organizationRepository.existsById(organizationId)) {
+        throw new OrganizationNotFoundException();
+    }
+
+    ModuleEntitlement entitlement = moduleEntitlementRepository
+            .findByTenantIdAndModuleCodeAndClinicIdIsNull(organizationId, moduleCode)
+            .orElseGet(() -&gt; new ModuleEntitlement(organizationId, moduleCode, enabled));
+    entitlement.setEnabled(enabled);
+    moduleEntitlementRepository.save(entitlement);
+
+    recordPlatformAudit(actingOperatorId,
+            enabled ? "MODULE_ENABLED" : "MODULE_DISABLED", organizationId);
+}</code></pre>
+          </div>
+
+          <h4>Step 6 — controller endpoints</h4>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">platform/PlatformController.java (new methods)</span></div>
+            <pre class="tree"><code>@PostMapping("/{id}/modules/{moduleCode}/enable")
+public ResponseEntity&lt;Void&gt; enableModule(@PathVariable UUID id, @PathVariable ModuleCode moduleCode,
+                                          @AuthenticationPrincipal PlatformOperatorPrincipal operator) {
+    provisioningService.setModuleEnabled(id, moduleCode, true, operator.operatorId());
+    return ResponseEntity.noContent().build();
+}
+
+@PostMapping("/{id}/modules/{moduleCode}/disable")
+public ResponseEntity&lt;Void&gt; disableModule(@PathVariable UUID id, @PathVariable ModuleCode moduleCode,
+                                           @AuthenticationPrincipal PlatformOperatorPrincipal operator) {
+    provisioningService.setModuleEnabled(id, moduleCode, false, operator.operatorId());
+    return ResponseEntity.noContent().build();
+}</code></pre>
+          </div>
+          <p>Spring resolves <code>@PathVariable ModuleCode</code> from the enum's <code>name()</code> automatically — a request for <code>/modules/BOGUS/disable</code> 400s on its own before your method body runs, no manual validation needed.</p>
+
+          <div class="why"><b>Stop here and ship steps 1–6 as their own testable ticket.</b> At this point Super Admin can genuinely enable/disable PREG for a tenant and see the row change in <code>control.module_entitlements</code> — confirm that with a real curl call before starting enforcement below. Enforcement is a separate concern with a separate risk profile; don't let it block verifying the write path works.</div>
+
+          <h4>Step 7 — enforcement filter (the hard part)</h4>
+          <p>This is what actually makes disabling a module <i>mean</i> something — without it, steps 1–6 just toggle a database row nobody reads. Model it directly on <code>TenantFilter</code> (read that file's why-notes in full before writing this one — it documents a real, previously-shipped bug in exactly this class of filter).</p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">core/tenant/ModuleEntitlementFilter.java (skeleton)</span></div>
+            <pre class="tree"><code>public class ModuleEntitlementFilter extends OncePerRequestFilter {
+
+    // Maps a request path prefix to the module that owns it. Extend this
+    // as each module's real routes are built — PREG's aren't built yet,
+    // so this starts empty/placeholder and grows with real endpoints.
+    private static final Map&lt;String, ModuleCode&gt; ROUTE_MODULE_MAP = Map.of(
+            "/api/v1/patients", ModuleCode.PREG
+    );
+
+    private final ModuleEntitlementCache entitlementCache; // see Step 8
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        ModuleCode moduleCode = resolveModule(request.getRequestURI());
+        // No mapped module (SADM/AUDT/IAM routes, or anything not module-
+        // gated yet) — nothing to check, always allowed.
+        if (moduleCode == null || moduleCode.isFoundation()) {
+            chain.doFilter(request, response);
+            return;
+        }
+
+        String schemaName = TenantContext.getCurrentTenant(); // set by TenantFilter, which runs first
+        if (!entitlementCache.isEnabled(schemaName, moduleCode)) {
+            FilterResponses.writeJsonError(response, HttpServletResponse.SC_FORBIDDEN,
+                    moduleCode + " is not enabled for this organization");
+            return;
+        }
+        chain.doFilter(request, response);
+    }
+
+    private ModuleCode resolveModule(String uri) {
+        return ROUTE_MODULE_MAP.entrySet().stream()
+                .filter(e -&gt; uri.startsWith(e.getKey()))
+                .map(Map.Entry::getValue)
+                .findFirst().orElse(null);
+    }
+}</code></pre>
+          </div>
+          <div class="warn"><b>Where this filter goes matters, and it's not the same slot as <code>TenantFilter</code>.</b> <code>TenantFilter</code> runs at <code>Ordered.HIGHEST_PRECEDENCE</code>, <i>ahead of</i> Spring Security's whole chain — that's correct for resolving <code>X-Tenant-ID</code>, but wrong here: an entitlement check needs to run <i>after</i> authentication, so a bad token still 401s instead of leaking a 403 "module disabled" response to an unauthenticated caller. Register it inside the security chain instead, the same way <code>idleLockFilter</code> already is in <code>SecurityConfig</code>:
+            <pre class="tree" style="margin-top:8px;"><code>.addFilterAfter(moduleEntitlementFilter, JwtAuthenticationFilter.class)</code></pre>
+            right alongside the existing <code>.addFilterAfter(idleLockFilter, JwtAuthenticationFilter.class)</code> line. That exact ordering mistake — a filter running ahead of <code>CorsFilter</code> and breaking every cross-origin preflight — was found and fixed once already in <code>TenantFilter</code> itself; don't reintroduce the same class of bug in a new filter. Confirm with a real preflight (<code>OPTIONS</code>) request before calling this done, same as <code>TenantFilter</code>'s own fix was verified.</div>
+
+          <h4>Step 8 — the cache (satisfies the 60-second NFR)</h4>
+          <p>The FRS's propagation requirement (<code>NFR-PERF-030</code>, ≤ 60s) is a backend guarantee, not a UI one: whatever <code>entitlementCache.isEnabled()</code> reads from must not be stale by more than 60 seconds. Querying <code>control.module_entitlements</code> on every single request is real overhead at scale, so cache it — but don't reach for a distributed cache (Redis etc.) for this; at this project's scale (dozens of tenants, a handful of modules each) a simple in-process refresh is enough and is one less moving part to operate:</p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">core/tenant/ModuleEntitlementCache.java (recommended approach)</span></div>
+            <pre class="tree"><code>@Component
+public class ModuleEntitlementCache {
+
+    private final ModuleEntitlementRepository repository;
+    private volatile Map&lt;String, Set&lt;ModuleCode&gt;&gt; enabledByTenant = Map.of();
+
+    // 30s, not 60s — half the NFR's budget as margin for the refresh
+    // itself taking non-zero time, same reasoning as this project's other
+    // timing-sensitive choices leaving headroom rather than cutting it exactly.
+    @Scheduled(fixedRate = 30_000)
+    public void refresh() {
+        enabledByTenant = repository.findAll().stream()
+                .filter(ModuleEntitlement::isEnabled)
+                .collect(Collectors.groupingBy(
+                        e -&gt; e.getTenantId().toString(),
+                        Collectors.mapping(ModuleEntitlement::getModuleCode, Collectors.toSet())));
+    }
+
+    public boolean isEnabled(String schemaName, ModuleCode moduleCode) {
+        // Foundation modules are never in the disabled set to begin with —
+        // covered by the filter's own isFoundation() short-circuit above,
+        // this is a second, cheap safety net, not the primary guard.
+        return enabledByTenant.getOrDefault(schemaName, Set.of()).contains(moduleCode);
+    }
+}</code></pre>
+          </div>
+          <p>Needs <code>@EnableScheduling</code> on the application class if it isn't already there. On a toggle (Step 5), call <code>entitlementCache.refresh()</code> directly after the save, in addition to the scheduled refresh — an admin who just disabled a module shouldn't have to wait up to 30 seconds to see their own change take effect on the very next request.</p>
+
+          <h4>Testing checklist before calling this done</h4>
+          <ul class="plain">
+            <li>Enable/disable PREG for a real tenant, confirm the DB row and audit event.</li>
+            <li>Attempt to disable SADM/AUDT/IAM → 409 with a clear message, no DB row changes.</li>
+            <li>With PREG disabled, call a PREG-gated route → 403.</li>
+            <li>Enable PREG, call the same route immediately (not after 30s) → succeeds, confirming the direct-refresh-on-write path works, not just the scheduled one.</li>
+            <li>Real <code>OPTIONS</code> preflight against a PREG-gated route with PREG disabled → still gets a proper CORS response, not swallowed by the filter before Spring Security's CORS handling runs. This is the exact bug class <code>TenantFilter</code> had; prove it wasn't reintroduced.</li>
+            <li>An unauthenticated request to a PREG-gated route → 401, not 403 — proves the filter really is ordered after authentication.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="endpoint" id="story-operators">
+        <div class="endpoint-head">
+          <span class="ep-path">4.3 Platform operator management</span>
+          <span class="pill tag-warn">Domain logic exists — service layer missing</span>
+          <span class="pill tag-config">Effort: medium</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">As the platform, I need the ability to create, list, disable, reactivate, unlock, and reset the password of platform operators.</p>
+          <p>New: <code>PlatformOperatorController</code> (<code>/platform/operators</code>), <code>PlatformOperatorService</code>. Follow <code>PlatformController</code>/<code>OrganizationProvisioningService</code> as the template — same <code>@AuthenticationPrincipal PlatformOperatorPrincipal</code> pattern on every mutating endpoint, same platform-audit-log-on-every-write discipline.</p>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Endpoint</th><th>Notes</th></tr></thead>
+              <tbody>
+                <tr><td class="mono"><span class="method method--post">POST</span> /platform/operators</td><td><code>firstName, lastName, email</code> → generates temp password, <code>passwordEncoder.encode()</code>, saves. Duplicate email → reuse <code>DuplicateFieldException</code> (already maps to 409).</td></tr>
+                <tr><td class="mono"><span class="method method--get">GET</span> /platform/operators?q=&amp;status=&amp;sort=</td><td>Add <code>JpaSpecificationExecutor&lt;PlatformOperator&gt;</code> to <code>PlatformOperatorRepository</code> — same change already done to <code>OrganizationRepository</code>; copy that diff as the template.</td></tr>
+                <tr><td class="mono"><span class="method method--post">POST</span> /platform/operators/{id}/disable</td><td>Calls <code>operator.setStatus(DISABLED)</code>. New guard: reject if this is the last <code>ACTIVE</code> operator — add <code>countByStatus(ACTIVE)</code>, throw a new <code>LastActiveOperatorException</code> → 409 (same pattern as <code>LastRemainingAdminException</code>). Bump <code>tokenVersion</code> explicitly so existing sessions die immediately.</td></tr>
+                <tr><td class="mono"><span class="method method--post">POST</span> /platform/operators/{id}/reactivate</td><td><code>operator.setStatus(ACTIVE)</code>.</td></tr>
+                <tr><td class="mono"><span class="method method--post">POST</span> /platform/operators/{id}/unlock</td><td><b>The domain method already exists</b> — <code>operator.unlock()</code> is fully implemented and already used internally by the auto-unlock-on-expiry path in <code>PlatformAuthService</code>. This endpoint is almost pure wiring: load, call <code>unlock()</code>, save, audit.</td></tr>
+                <tr><td class="mono"><span class="method method--post">POST</span> /platform/operators/{id}/reset-password</td><td>Generate temp password — reuse <code>OrganizationProvisioningService.generateTemporaryPassword()</code> (currently <code>private</code>, promote to a shared utility rather than duplicating it), call <code>operator.setPasswordHash()</code> (already bumps <code>tokenVersion</code>).</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="drift-note"><b>Schema note.</b> <code>platform_audit_log.organization_id</code> is nullable but specifically scoped for organization-target actions. Operator-management audit events (disable, reactivate, unlock, reset) target another operator, not an organization — add a nullable <code>target_operator_id UUID REFERENCES control.platform_operators(id)</code> column via a new migration rather than overloading <code>organization_id</code> with a different meaning.</div>
+          <div class="why">Genuinely less work than it looks — <code>unlock()</code> and tokenVersion-based revocation already exist and are tested via the login path. This story is mostly the missing controller/service layer plus one new guard and one schema addition.</div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="story-users">
+        <div class="endpoint-head">
+          <span class="ep-path">4.4 Organization user oversight</span>
+          <span class="pill tag-bad">Not built</span>
+          <span class="pill tag-config">Effort: medium-large</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">As the platform, I need to see and manage every user inside a tenant, not just its admins.</p>
+          <ul class="plain">
+            <li><code>identity.UserRepository</code> currently has no <code>JpaSpecificationExecutor</code> — plain <code>JpaRepository</code> with hand-written derived queries only. Add it, same pattern as 4.3's repository change.</li>
+            <li><code>GET /platform/organizations/{id}/users?q=&amp;role=&amp;status=</code> — broadens the existing <code>.../admins</code> endpoint (ORG_ADMIN holders only) to every role. Requires <code>TenantContext.setCurrentTenant(schemaName)</code> before querying — same pattern as <code>OrganizationProvisioningService.createAdminUser()</code>, including the <code>try/finally { TenantContext.clear(); }</code> discipline.</li>
+            <li><code>POST /platform/organizations/{id}/users</code> — extends the existing add-admin flow.</li>
+            <li><code>POST /platform/organizations/{id}/users/{userId}/reset-password</code> — same shape as 4.3's operator reset, applied to <code>identity.User</code>. Check <code>AuthService</code>/<code>PasswordResetService</code> for an existing temp-password pattern before writing a third copy of that logic.</li>
+            <li><code>GET /platform/organizations/{id}/users/{userId}/activity</code> — reads existing <code>audit_log</code> (tenant schema) filtered by <code>user_id</code>, most recent first. No new capture mechanism, purely a read.</li>
+            <li>CSV export — <b>Should, not Must</b>. Lowest priority in this brief; don't start before 4.1–4.3 are done.</li>
+          </ul>
+          <div class="warn"><b>Real constraint to solve:</b> <code>StaffService.createOrgAdmin()</code> hardcodes the <code>ORG_ADMIN</code> role lookup internally. Either add a <code>roleId</code>/<code>roleCode</code> parameter and a new <code>StaffService</code> method, or extend <code>createOrgAdmin()</code> to accept a role — the latter risks the exact "reused method shaped for a different form" problem <code>createOrgAdmin()</code>'s own why-note warns against (it exists specifically because reusing <code>createStaff()</code> there would mean passing a wall of nulls). Recommend a new, explicit method rather than overloading either existing one — get a second pair of eyes on this one before writing it.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="doc-section" id="sec5">
+      <h2><span class="num">5</span> Suggested ticket order</h2>
+      <ol class="plain">
+        <li><code>PlatformOperatorRepository</code> + <code>JpaSpecificationExecutor</code> — trivial, unblocks 4.3's list endpoint.</li>
+        <li>Platform operator management (4.3) — self-contained, most of the hard logic already exists.</li>
+        <li>Organization sector type (4.1) — small, no dependencies.</li>
+        <li>Organization user oversight (4.4) — needs <code>UserRepository</code> Specification support first.</li>
+        <li>Module entitlement (4.2) — largest, most architecturally sensitive (the enforcement filter). Do last, once the team has re-familiarized itself with <code>TenantFilter</code>'s ordering lessons.</li>
+        <li>CSV export — whenever, it's a Should.</li>
+      </ol>
+    </section>
+
+  </article>
+</div>
+</body>
+</html>

@@ -1,0 +1,1970 @@
+﻿Task Name,Bucket Name,Priority,Start Date,Due Date,Assigned To,Notes,Checklist,Labels,Story ID,Module,Epic,Feature,Story Points,MoSCoW,Squad,Sprint,Phase,BRD Trace
+[SADM-US-001] Create a new tenant,Sprint 1,Urgent,2026-08-10,2026-08-21,,"As a Super Admin, I want create a new tenant organisation with its name, sector type and contact details, so that a new client can be onboarded without a code change or deployment.
+
+ACCEPTANCE CRITERIA
+- Given I am authenticated as Super Admin, When I submit a valid new-tenant form, Then a tenant record is created with a system-generated tenant_id and status = Active
+- Given I submit a tenant name that already exists, When I save, Then the system rejects it with a duplicate-name validation error
+- Given a tenant is created, When the transaction commits, Then an AUDT event of type TENANT_CREATED is written in the same transaction
+
+Story Points: 5   |   Priority: Must   |   Squad: Foundation
+Epic: EP-01 SADM   |   Feature: SADM-F01 Tenant Lifecycle Management
+Phase: MVP0
+BRD Trace: BR-SADM-010",POST /api/v1/tenants endpoint; Tenant entity + migration; Duplicate-name constraint; Super Admin UI form; Audit hook; Unit + integration tests,Must; Foundation; Security,SADM-US-001,SADM,EP-01,SADM-F01,5,Must,Foundation,Sprint 1,MVP0,BR-SADM-010
+[SADM-US-002] Configure tenant sector type,Sprint 1,Urgent,2026-08-10,2026-08-21,,"As a Super Admin, I want classify a tenant as Public, Private or Occupational, so that sector-appropriate module defaults and validation rules are applied automatically.
+
+ACCEPTANCE CRITERIA
+- Given I create a tenant, When I select sector type Public, Then the public-sector default module set is pre-selected
+- Given a tenant sector type is changed, When I save, Then existing module entitlements are preserved and the change is audit-logged
+
+Story Points: 3   |   Priority: Must   |   Squad: Foundation
+Epic: EP-01 SADM   |   Feature: SADM-F01 Tenant Lifecycle Management
+Phase: MVP0
+BRD Trace: BR-SADM-010",Sector enum + defaults config; Default entitlement seeding; UI selector; Tests,Must; Foundation; Security,SADM-US-002,SADM,EP-01,SADM-F01,3,Must,Foundation,Sprint 1,MVP0,BR-SADM-010
+[SADM-US-003] Suspend a tenant,Sprint 2,Urgent,2026-08-24,2026-09-04,,"As a Super Admin, I want suspend a tenant organisation, so that access can be withdrawn immediately for non-payment or contractual breach without deleting their data.
+
+ACCEPTANCE CRITERIA
+- Given a tenant is Active, When I suspend it, Then all users of that tenant are denied login with a clear suspended-account message
+- Given a tenant is suspended, When I view its data as Super Admin, Then all records remain intact and readable
+- Given a tenant is suspended, When the action completes, Then an AUDT event TENANT_SUSPENDED with my user ID and a reason code is recorded
+
+Story Points: 5   |   Priority: Must   |   Squad: Foundation
+Epic: EP-01 SADM   |   Feature: SADM-F01 Tenant Lifecycle Management
+Phase: MVP0
+BRD Trace: BR-SADM-020",Tenant status state machine; Login guard on tenant status; Reason-code capture; Audit hook; Tests,Must; Foundation; Security,SADM-US-003,SADM,EP-01,SADM-F01,5,Must,Foundation,Sprint 2,MVP0,BR-SADM-020
+[SADM-US-004] Reactivate a suspended tenant,Sprint 2,Urgent,2026-08-24,2026-09-04,,"As a Super Admin, I want reactivate a suspended tenant, so that service can be restored once the underlying issue is resolved.
+
+ACCEPTANCE CRITERIA
+- Given a tenant is Suspended, When I reactivate it, Then its users can log in again with their previous roles intact
+- Given reactivation completes, Then an AUDT event TENANT_REACTIVATED is recorded
+
+Story Points: 2   |   Priority: Must   |   Squad: Foundation
+Epic: EP-01 SADM   |   Feature: SADM-F01 Tenant Lifecycle Management
+Phase: MVP0
+BRD Trace: BR-SADM-020",Reactivation transition; Role restoration verification; Audit hook; Tests,Must; Foundation; Security,SADM-US-004,SADM,EP-01,SADM-F01,2,Must,Foundation,Sprint 2,MVP0,BR-SADM-020
+[SADM-US-005] View the tenant register,Sprint 2,Urgent,2026-08-24,2026-09-04,,"As a Super Admin, I want see a searchable list of all tenants with status, clinic count and active module count, so that I have a single operational view of the whole platform estate.
+
+ACCEPTANCE CRITERIA
+- Given tenants exist, When I open the tenant register, Then I see each tenant's name, sector, status, clinic count and active module count
+- Given more than 25 tenants exist, When I open the register, Then results are paginated and searchable by name
+
+Story Points: 3   |   Priority: Must   |   Squad: Foundation
+Epic: EP-01 SADM   |   Feature: SADM-F01 Tenant Lifecycle Management
+Phase: MVP0
+BRD Trace: BR-SADM-060",GET /api/v1/tenants with pagination; Aggregate count queries; Register UI + search; Tests,Must; Foundation; Security,SADM-US-005,SADM,EP-01,SADM-F01,3,Must,Foundation,Sprint 2,MVP0,BR-SADM-060
+[SADM-US-006] Add a clinic to a tenant,Sprint 2,Urgent,2026-08-24,2026-09-04,,"As a Super Admin, I want add a clinic to a tenant with its name, physical address, operating hours and contact details, so that the tenant's facility network is represented accurately in the system.
+
+ACCEPTANCE CRITERIA
+- Given a tenant is Active, When I add a clinic with valid details, Then the clinic is created with status = Active and is scoped to that tenant only
+- Given I add a clinic, When I save, Then the clinic inherits the tenant's active module entitlements by default
+- Given the clinic is created, Then an AUDT event CLINIC_CREATED is recorded
+
+Story Points: 5   |   Priority: Must   |   Squad: Foundation
+Epic: EP-01 SADM   |   Feature: SADM-F02 Clinic Lifecycle Management
+Phase: MVP0
+BRD Trace: BR-SADM-030",POST /api/v1/tenants/{id}/clinics; Clinic entity + migration; Entitlement inheritance; UI form; Audit hook; Tests,Must; Foundation; Security,SADM-US-006,SADM,EP-01,SADM-F02,5,Must,Foundation,Sprint 2,MVP0,BR-SADM-030
+[SADM-US-007] Suspend a clinic,Sprint 3,Urgent,2026-09-07,2026-09-18,,"As a Super Admin, I want suspend an individual clinic without affecting the rest of the tenant, so that a single facility can be taken offline (e.g. closure, refurbishment) while the rest of the network operates.
+
+ACCEPTANCE CRITERIA
+- Given a clinic is Active, When I suspend it, Then users assigned to that clinic cannot transact against it but can still access other clinics they are assigned to
+- Given a clinic is suspended, Then its historical records remain readable and reportable
+- Given suspension completes, Then an AUDT event CLINIC_SUSPENDED with reason code is recorded
+
+Story Points: 3   |   Priority: Must   |   Squad: Foundation
+Epic: EP-01 SADM   |   Feature: SADM-F02 Clinic Lifecycle Management
+Phase: MVP0
+BRD Trace: BR-SADM-040",Clinic status state machine; Clinic-scoped access guard; Audit hook; Tests,Must; Foundation; Security,SADM-US-007,SADM,EP-01,SADM-F02,3,Must,Foundation,Sprint 3,MVP0,BR-SADM-040
+[SADM-US-008] Remove a clinic,Sprint 3,Urgent,2026-09-07,2026-09-18,,"As a Super Admin, I want remove a clinic from a tenant, so that decommissioned facilities no longer appear in operational lists.
+
+ACCEPTANCE CRITERIA
+- Given a clinic has no clinical records, When I remove it, Then it is soft-deleted and disappears from all operational selection lists
+- Given a clinic has clinical records, When I attempt removal, Then the system blocks hard deletion and offers permanent suspension instead, preserving the records
+- Given removal completes, Then an AUDT event CLINIC_REMOVED is recorded
+
+Story Points: 5   |   Priority: Must   |   Squad: Foundation
+Epic: EP-01 SADM   |   Feature: SADM-F02 Clinic Lifecycle Management
+Phase: MVP0
+BRD Trace: BR-SADM-050",Soft-delete pattern; Referential-integrity pre-check; Blocking rule + UX message; Audit hook; Tests,Must; Foundation; Security,SADM-US-008,SADM,EP-01,SADM-F02,5,Must,Foundation,Sprint 3,MVP0,BR-SADM-050
+[SADM-US-009] Add a clinic as a Tenant Administrator,Sprint 4,Important,2026-09-21,2026-10-02,,"As a Tenant Administrator, I want add a clinic within my own organisation, so that I can expand my facility network without waiting on the platform team.
+
+ACCEPTANCE CRITERIA
+- Given I am a Tenant Administrator, When I add a clinic, Then it is created only within my own tenant and I cannot select another tenant
+- Given my tenant has reached its contracted clinic limit, When I attempt to add a clinic, Then the system blocks the action and advises me to contact the platform team
+
+Story Points: 3   |   Priority: Should   |   Squad: Foundation
+Epic: EP-01 SADM   |   Feature: SADM-F02 Clinic Lifecycle Management
+Phase: MVP0
+BRD Trace: BR-SADM-070",Tenant-scoped clinic creation; Clinic-limit configuration + enforcement; Scoped UI; Tests,Should; Foundation; Security,SADM-US-009,SADM,EP-01,SADM-F02,3,Should,Foundation,Sprint 4,MVP0,BR-SADM-070
+[SADM-US-010] Toggle a module on or off for a tenant,Sprint 1,Urgent,2026-08-10,2026-08-21,,"As a Super Admin, I want switch any module on or off for a specific tenant, so that each client only sees and pays for the functionality they have contracted.
+
+ACCEPTANCE CRITERIA
+- Given a module is off for a tenant, When I switch it on, Then it appears in that tenant's navigation for users whose role permits it, within 60 seconds
+- Given a module is on, When I switch it off, Then it disappears from navigation and its API endpoints return 403 for that tenant, while its data is retained
+- Given I attempt to switch off a Platform Foundation module (SADM, AUDT, IAM), Then the system prevents it and explains these are always-on
+- Given any toggle occurs, Then an AUDT event MODULE_TOGGLED capturing module, tenant, previous and new state is recorded
+
+Story Points: 8   |   Priority: Must   |   Squad: Foundation
+Epic: EP-01 SADM   |   Feature: SADM-F03 Module Entitlement & Feature Flagging
+Phase: MVP0
+BRD Trace: BR-SADM-060",ModuleEntitlement entity; Entitlement middleware/guard on every route; Navigation driven by entitlement; Always-on module protection; Cache + 60s invalidation; Audit hook; Tests,Must; Foundation; Security,SADM-US-010,SADM,EP-01,SADM-F03,8,Must,Foundation,Sprint 1,MVP0,BR-SADM-060
+[SADM-US-011] Override module entitlement at clinic level,Sprint 4,Important,2026-09-21,2026-10-02,,"As a Super Admin, I want enable or disable a module for an individual clinic within a tenant, so that a pilot can be run at one site before rolling a module out across the network.
+
+ACCEPTANCE CRITERIA
+- Given a module is on at tenant level, When I switch it off for one clinic, Then only that clinic loses access and other clinics are unaffected
+- Given a module is off at tenant level, When I attempt to enable it for a single clinic, Then the system blocks it and explains the tenant-level entitlement must be enabled first
+
+Story Points: 5   |   Priority: Should   |   Squad: Foundation
+Epic: EP-01 SADM   |   Feature: SADM-F03 Module Entitlement & Feature Flagging
+Phase: MVP0
+BRD Trace: BR-SADM-060",Clinic-level entitlement override; Precedence resolution logic; UI matrix; Tests,Should; Foundation; Security,SADM-US-011,SADM,EP-01,SADM-F03,5,Should,Foundation,Sprint 4,MVP0,BR-SADM-060
+[SADM-US-012] View the module entitlement matrix,Sprint 5,Important,2026-10-05,2026-10-16,,"As a Super Admin, I want see a grid of every tenant against every module showing what is enabled, so that I can audit platform-wide entitlement at a glance.
+
+ACCEPTANCE CRITERIA
+- Given multiple tenants exist, When I open the entitlement matrix, Then I see a tenant-by-module grid with clear on/off indicators
+- Given I click a cell, Then I can toggle that entitlement directly from the matrix with a confirmation step
+
+Story Points: 3   |   Priority: Should   |   Squad: Foundation
+Epic: EP-01 SADM   |   Feature: SADM-F03 Module Entitlement & Feature Flagging
+Phase: MVP0
+BRD Trace: BR-SADM-060",Matrix aggregation query; Grid UI; Inline toggle + confirm; Tests,Should; Foundation; Security,SADM-US-012,SADM,EP-01,SADM-F03,3,Should,Foundation,Sprint 5,MVP0,BR-SADM-060
+[SADM-US-013] View the platform dashboard,Sprint 5,Urgent,2026-10-05,2026-10-16,,"As a Super Admin, I want see active tenants, clinics, users, module adoption and system health on one screen, so that I can monitor the health of the whole platform without running reports.
+
+ACCEPTANCE CRITERIA
+- Given I log in as Super Admin, When the dashboard loads, Then I see counts of active tenants, clinics and users, and module adoption by tenant
+- Given the dashboard loads, Then it renders within 5 seconds under normal load
+
+Story Points: 5   |   Priority: Must   |   Squad: Foundation
+Epic: EP-01 SADM   |   Feature: SADM-F04 Platform Dashboard & Branding
+Phase: MVP0
+BRD Trace: BR-SADM-060",Dashboard aggregation endpoints; Caching strategy; Dashboard UI + charts; Performance test,Must; Foundation; Security,SADM-US-013,SADM,EP-01,SADM-F04,5,Must,Foundation,Sprint 5,MVP0,BR-SADM-060
+[SADM-US-014] Apply tenant branding,Sprint 6,Important,2026-10-19,2026-10-30,,"As a Super Admin, I want upload a logo and set primary colours per tenant, so that each client sees an interface that reflects their own identity.
+
+ACCEPTANCE CRITERIA
+- Given I upload a valid logo and colour set for a tenant, When a user of that tenant logs in, Then they see that branding applied throughout the interface
+- Given no branding is configured, Then the platform default branding is applied
+
+Story Points: 3   |   Priority: Should   |   Squad: Foundation
+Epic: EP-01 SADM   |   Feature: SADM-F04 Platform Dashboard & Branding
+Phase: MVP0
+BRD Trace: BR-SADM-080, BR-SADM-100","Branding entity + asset storage; Theme injection at runtime; Upload validation (type, size); Tests",Should; Foundation; Security,SADM-US-014,SADM,EP-01,SADM-F04,3,Should,Foundation,Sprint 6,MVP0,"BR-SADM-080, BR-SADM-100"
+[SADM-US-015] Prevent Super Admin role elevation,Sprint 1,Urgent,2026-08-10,2026-08-21,,"As a Security Architect, I want the system to structurally prevent any tenant-level user being granted the Super Admin role, so that no client-side administrator can ever gain platform-wide access to other tenants' data.
+
+ACCEPTANCE CRITERIA
+- Given I am a Tenant Administrator, When I view assignable roles, Then Super Admin is not present in the list
+- Given a crafted API request attempts to assign Super Admin from a tenant context, When it is processed, Then it is rejected with 403 and an AUDT security event is raised
+- Given a Super Admin user record exists, Then its tenant_id is null and it cannot be associated with any tenant
+
+Story Points: 5   |   Priority: Must   |   Squad: Foundation
+Epic: EP-01 SADM   |   Feature: SADM-F04 Platform Dashboard & Branding
+Phase: MVP0
+BRD Trace: BR-SADM-090",Role assignment whitelist by context; API-level authorisation guard; Security audit event; Penetration test case,Must; Foundation; Security,SADM-US-015,SADM,EP-01,SADM-F04,5,Must,Foundation,Sprint 1,MVP0,BR-SADM-090
+[AUDT-US-001] Log authentication events,Sprint 1,Urgent,2026-08-10,2026-08-21,,"As a Compliance Officer, I want every login, failed login attempt and logout recorded with user, timestamp, IP and device identifier, so that unauthorised access attempts can be detected and investigated.
+
+ACCEPTANCE CRITERIA
+- Given a user logs in successfully, Then an AuditEvent of type LOGIN_SUCCESS is written with user_id, tenant_id, timestamp, source IP and device identifier
+- Given a login fails, Then an AuditEvent LOGIN_FAILURE is written including the attempted username but never the attempted password
+- Given a user logs out or is auto-logged-out, Then a LOGOUT event distinguishing manual from timeout is written
+
+Story Points: 5   |   Priority: Must   |   Squad: Foundation
+Epic: EP-02 AUDT   |   Feature: AUDT-F01 Audit Event Capture
+Phase: MVP0
+BRD Trace: BR-AUDT-010, BR-AUDT-090",AuditEvent entity + migration; Auth event hooks; Device/IP capture; PII redaction rule; Tests,Must; Foundation; Security,AUDT-US-001,AUDT,EP-02,AUDT-F01,5,Must,Foundation,Sprint 1,MVP0,"BR-AUDT-010, BR-AUDT-090"
+[AUDT-US-002] Log data-change actions,Sprint 1,Urgent,2026-08-10,2026-08-21,,"As a Compliance Officer, I want every create, update and delete action recorded with the actor, the record affected, and before/after values, so that any change to a patient record can be reconstructed and attributed.
+
+ACCEPTANCE CRITERIA
+- Given a user updates any record, Then an AuditEvent is written capturing entity type, record ID, actor, timestamp and a before/after value diff
+- Given a change is made to a clinical record, Then a reason code is required and stored on the audit event
+- Given the underlying business transaction rolls back, Then no audit event is persisted — audit and transaction commit atomically
+
+Story Points: 8   |   Priority: Must   |   Squad: Foundation
+Epic: EP-02 AUDT   |   Feature: AUDT-F01 Audit Event Capture
+Phase: MVP0
+BRD Trace: BR-AUDT-020",Generic audit interceptor at data layer; Before/after diff serialisation; Reason-code capture UI + API; Transactional integrity test; Tests,Must; Foundation; Security,AUDT-US-002,AUDT,EP-02,AUDT-F01,8,Must,Foundation,Sprint 1,MVP0,BR-AUDT-020
+[AUDT-US-003] Log privileged and cross-tenant actions,Sprint 2,Urgent,2026-08-24,2026-09-04,,"As a Compliance Officer, I want all Super Admin actions and any cross-tenant data access explicitly flagged in the audit log, so that platform-team access to client data is fully transparent and reviewable.
+
+ACCEPTANCE CRITERIA
+- Given a Super Admin performs any action, Then the audit event is flagged privileged = true
+- Given any query returns data spanning more than one tenant, Then a CROSS_TENANT_ACCESS event is raised regardless of the querying role
+
+Story Points: 5   |   Priority: Must   |   Squad: Foundation
+Epic: EP-02 AUDT   |   Feature: AUDT-F01 Audit Event Capture
+Phase: MVP0
+BRD Trace: BR-AUDT-030",Privileged-action flag; Cross-tenant query detection at data layer; Alerting hook; Tests,Must; Foundation; Security,AUDT-US-003,AUDT,EP-02,AUDT-F01,5,Must,Foundation,Sprint 2,MVP0,BR-AUDT-030
+[AUDT-US-004] Enforce audit log immutability,Sprint 2,Urgent,2026-08-24,2026-09-04,,"As a Security Architect, I want the audit log to be append-only with no update or delete path available to any role, so that the audit trail can be relied upon as evidence and cannot be tampered with.
+
+ACCEPTANCE CRITERIA
+- Given any role including Super Admin, When an update or delete is attempted against an audit record via API, Then it is rejected with 403
+- Given database-level permissions are inspected, Then the application service account holds INSERT and SELECT on the audit table but not UPDATE or DELETE
+- Given an audit record is written, Then it carries a tamper-evident hash chained to the preceding record
+
+Story Points: 8   |   Priority: Must   |   Squad: Foundation
+Epic: EP-02 AUDT   |   Feature: AUDT-F01 Audit Event Capture
+Phase: MVP0
+BRD Trace: BR-AUDT-040",DB grant configuration; API guard; Hash-chain implementation; Chain verification job; Security test,Must; Foundation; Security,AUDT-US-004,AUDT,EP-02,AUDT-F01,8,Must,Foundation,Sprint 2,MVP0,BR-AUDT-040
+[AUDT-US-005] Search and filter the audit log,Sprint 3,Urgent,2026-09-07,2026-09-18,,"As a Compliance Officer, I want filter audit events by date range, user, action type, module and affected record, so that I can investigate a specific incident without trawling raw logs.
+
+ACCEPTANCE CRITERIA
+- Given audit events exist, When I filter by any combination of date range, user, action type and module, Then only matching events are returned
+- Given I filter a 30-day range on a tenant with high volume, Then results return within 5 seconds
+- Given I open the audit viewer, Then I can view but never edit any event
+
+Story Points: 5   |   Priority: Must   |   Squad: Foundation
+Epic: EP-02 AUDT   |   Feature: AUDT-F02 Audit Review & Reporting
+Phase: MVP0
+BRD Trace: BR-AUDT-050",Indexed query endpoints; Filter UI; Query performance tuning; Read-only enforcement; Tests,Must; Foundation; Security,AUDT-US-005,AUDT,EP-02,AUDT-F02,5,Must,Foundation,Sprint 3,MVP0,BR-AUDT-050
+[AUDT-US-006] Restrict audit visibility by tenant,Sprint 3,Urgent,2026-09-07,2026-09-18,,"As a Tenant Administrator, I want see audit events for my own organisation only, so that I can meet my own compliance obligations without seeing other clients' data.
+
+ACCEPTANCE CRITERIA
+- Given I am a Tenant Administrator, When I open the audit viewer, Then only my tenant's events are returned
+- Given I craft an API request for another tenant's audit events, Then it is rejected with 403 and that attempt is itself audited
+
+Story Points: 3   |   Priority: Must   |   Squad: Foundation
+Epic: EP-02 AUDT   |   Feature: AUDT-F02 Audit Review & Reporting
+Phase: MVP0
+BRD Trace: BR-AUDT-060",Tenant-scoped audit query; Authorisation guard; Self-auditing of denied access; Tests,Must; Foundation; Security,AUDT-US-006,AUDT,EP-02,AUDT-F02,3,Must,Foundation,Sprint 3,MVP0,BR-AUDT-060
+[AUDT-US-007] Export audit records,Sprint 4,Urgent,2026-09-21,2026-10-02,,"As a Compliance Officer, I want export a filtered set of audit records to a signed, timestamped file, so that I can provide evidence to a regulator or external auditor.
+
+ACCEPTANCE CRITERIA
+- Given I have applied filters, When I export, Then a CSV or PDF is produced containing exactly the filtered set with a generation timestamp and the exporting user
+- Given an export is produced, Then the export action is itself recorded as an audit event
+
+Story Points: 3   |   Priority: Must   |   Squad: Foundation
+Epic: EP-02 AUDT   |   Feature: AUDT-F02 Audit Review & Reporting
+Phase: MVP0
+BRD Trace: BR-AUDT-080",Export service (CSV + PDF); Export metadata stamping; Self-audit of export; Tests,Must; Foundation; Security,AUDT-US-007,AUDT,EP-02,AUDT-F02,3,Must,Foundation,Sprint 4,MVP0,BR-AUDT-080
+[AUDT-US-008] Apply audit retention policy,Blocked / Not Ready,Urgent,,,,"As a Compliance Officer, I want audit records retained for a configurable statutory period and archived rather than deleted thereafter, so that we meet legal retention obligations without unbounded storage growth.
+
+ACCEPTANCE CRITERIA
+- Given a retention period is configured, When records exceed it, Then they are moved to cold archive storage and remain retrievable on request
+- Given records are archived, Then they are never destroyed by an automated process
+
+Story Points: 5   |   Priority: Must   |   Squad: Foundation
+Epic: EP-02 AUDT   |   Feature: AUDT-F02 Audit Review & Reporting
+Phase: MVP0
+BRD Trace: BR-AUDT-070
+
+FLAGGED: Blocked pending legal input on the statutory retention period — see BRD Open Item OI-002.",RetentionPolicy entity; Archival job; Cold-storage retrieval path; Tests,Must; Foundation; Blocked; Security,AUDT-US-008,AUDT,EP-02,AUDT-F02,5,Must,Foundation,Sprint 6,MVP0,BR-AUDT-070
+[IAM-US-001] Authenticate with username and password,Sprint 1,Urgent,2026-08-10,2026-08-21,,"As a Platform User, I want log in with my username and password, so that I can access the system securely.
+
+ACCEPTANCE CRITERIA
+- Given valid credentials, When I log in, Then I am authenticated and issued a scoped session token carrying my tenant and role claims
+- Given invalid credentials, Then login fails with a generic message that does not disclose whether the username exists
+- Given credentials are stored, Then passwords are hashed with bcrypt (work factor 12 or higher) and never stored or logged in plain text
+- Given five consecutive failed attempts, Then the account is temporarily locked and the lockout is audit-logged
+
+Story Points: 5   |   Priority: Must   |   Squad: Foundation
+Epic: EP-03 IAM   |   Feature: IAM-F01 Authentication
+Phase: MVP0
+BRD Trace: BR-IAM-010",Auth service + bcrypt; JWT/session token with tenant+role claims; Lockout policy; Generic failure messaging; Audit hooks; Security tests,Must; Foundation; Security,IAM-US-001,IAM,EP-03,IAM-F01,5,Must,Foundation,Sprint 1,MVP0,BR-IAM-010
+[IAM-US-002] Authenticate via Single Sign-On,Sprint 4,Urgent,2026-09-21,2026-10-02,,"As a Sibanye-Stillwater Employee, I want log in using my employer's existing identity provider, so that I do not need to maintain a separate password for the health platform.
+
+ACCEPTANCE CRITERIA
+- Given my tenant has SSO configured via OAuth2 or SAML, When I click Sign in with SSO, Then I authenticate against my organisation's IdP and am returned to the platform authenticated
+- Given SSO is enabled for my tenant, Then I am not required to hold a native platform password
+- Given a tenant does not have SSO configured, Then native username/password login continues to work unaffected
+- Given the IdP is unreachable, Then I see a clear error and, if permitted by tenant policy, a fallback native login option
+
+Story Points: 13   |   Priority: Must   |   Squad: Foundation
+Epic: EP-03 IAM   |   Feature: IAM-F01 Authentication
+Phase: MVP0
+BRD Trace: BR-IAM-040",SSOConfiguration entity; OAuth2 + SAML integration; Per-tenant IdP resolution; JIT user provisioning decision; Fallback handling; Integration tests,Must; Foundation; Spike; Security,IAM-US-002,IAM,EP-03,IAM-F01,13,Must,Foundation,Sprint 4,MVP0,BR-IAM-040
+[IAM-US-003] Auto-logout on inactivity,Sprint 2,Urgent,2026-08-24,2026-09-04,,"As a Security Architect, I want users automatically logged out after a configurable period of inactivity, so that an unattended workstation in a busy clinic cannot be misused.
+
+ACCEPTANCE CRITERIA
+- Given a configured inactivity timeout, When a user is idle beyond it, Then their session is terminated and they must re-authenticate
+- Given a user is approaching timeout, Then a warning is displayed allowing them to extend the session
+- Given a session times out, Then a LOGOUT event with reason = timeout is audit-logged
+
+Story Points: 3   |   Priority: Must   |   Squad: Foundation
+Epic: EP-03 IAM   |   Feature: IAM-F01 Authentication
+Phase: MVP0
+BRD Trace: BR-IAM-050",Configurable timeout per tenant; Client-side warning; Server-side session invalidation; Audit hook; Tests,Must; Foundation; Security,IAM-US-003,IAM,EP-03,IAM-F01,3,Must,Foundation,Sprint 2,MVP0,BR-IAM-050
+[IAM-US-004] Enforce single active session,Sprint 5,Important,2026-10-05,2026-10-16,,"As a Security Architect, I want each credential limited to one active session at a time, so that credential sharing between staff is prevented.
+
+ACCEPTANCE CRITERIA
+- Given I am logged in on one terminal, When I log in on a second terminal, Then the first session is terminated and the displacement is audit-logged
+- Given I am an authorised user, Then I can log in from any authorised terminal on the network — the restriction is concurrency, not location
+
+Story Points: 5   |   Priority: Should   |   Squad: Foundation
+Epic: EP-03 IAM   |   Feature: IAM-F01 Authentication
+Phase: MVP0
+BRD Trace: BR-IAM-060",Session registry; Displacement logic + notification; Audit hook; Tests,Should; Foundation; Security,IAM-US-004,IAM,EP-03,IAM-F01,5,Should,Foundation,Sprint 5,MVP0,BR-IAM-060
+[IAM-US-005] Multi-factor authentication,Blocked / Not Ready,Important,,,,"As a Clinic Manager, I want a second authentication factor for administrative and clinical roles, so that a compromised password alone cannot expose patient data.
+
+ACCEPTANCE CRITERIA
+- Given MFA is enabled for my role, When I authenticate with a correct password, Then I must supply a valid time-based one-time code before access is granted
+- Given I enrol in MFA, Then I am issued recovery codes and a documented recovery path exists
+- Given MFA policy is configured per role, Then it can be set to mandatory or optional independently for each role
+
+Story Points: 8   |   Priority: Should   |   Squad: Foundation
+Epic: EP-03 IAM   |   Feature: IAM-F01 Authentication
+Phase: MVP0
+BRD Trace: BR-IAM-070
+
+FLAGGED: Mandatory-vs-optional policy per role requires Product Owner decision — BRD Open Item OI-003.",TOTP implementation; Enrolment flow + QR; Recovery codes; Per-role policy configuration; Tests,Should; Foundation; Blocked; Security,IAM-US-005,IAM,EP-03,IAM-F01,8,Should,Foundation,Sprint 6,MVP0,BR-IAM-070
+[IAM-US-006] Reset a forgotten password,Sprint 3,Urgent,2026-09-07,2026-09-18,,"As a Platform User, I want reset my password via a link sent to my verified email address, so that I can regain access without contacting an administrator.
+
+ACCEPTANCE CRITERIA
+- Given I request a reset, Then a single-use token valid for a limited period is emailed to my verified address
+- Given I submit an expired or already-used token, Then it is rejected and I am invited to request a new one
+- Given a reset completes, Then all my existing sessions are terminated and the reset is audit-logged
+
+Story Points: 5   |   Priority: Must   |   Squad: Foundation
+Epic: EP-03 IAM   |   Feature: IAM-F01 Authentication
+Phase: MVP0
+BRD Trace: BR-IAM-100",Token generation + expiry; Email delivery integration; Single-use enforcement; Session invalidation; Tests,Must; Foundation; Security,IAM-US-006,IAM,EP-03,IAM-F01,5,Must,Foundation,Sprint 3,MVP0,BR-IAM-100
+[IAM-US-007] Log in with biometrics,Product Backlog,Medium,,,,"As a Professional Nurse, I want authenticate with my fingerprint at a clinic workstation, so that I can access the system quickly between patients without typing a password.
+
+ACCEPTANCE CRITERIA
+- Given BIOM is active for my tenant and my fingerprint is enrolled, When I present my finger at an enrolled reader, Then I am authenticated
+- Given biometric authentication fails or hardware is unavailable, Then I can always fall back to username and password
+
+Story Points: 8   |   Priority: Could   |   Squad: Foundation
+Epic: EP-03 IAM   |   Feature: IAM-F01 Authentication
+Phase: MVP0
+BRD Trace: BR-IAM-080",Biometric auth integration via BIOM abstraction; Fallback path; Tests,Could; Foundation; Security,IAM-US-007,IAM,EP-03,IAM-F01,8,Could,Foundation,Backlog,MVP0,BR-IAM-080
+[IAM-US-008] Enforce tenant-scoped role assignment,Sprint 1,Urgent,2026-08-10,2026-08-21,,"As a Security Architect, I want roles always evaluated within the user's tenant boundary, so that a Pharmacist at one client can never see another client's data.
+
+ACCEPTANCE CRITERIA
+- Given a user holds a role in Tenant A, When they request any resource belonging to Tenant B, Then the request is denied with 403 and the attempt is audit-logged
+- Given identical role names exist across tenants, Then permissions resolve identically within each tenant but grant no cross-tenant visibility
+- Given a user is provisioned in Tenant A, Then they do not appear in any user lookup performed within Tenant B
+
+Story Points: 8   |   Priority: Must   |   Squad: Foundation
+Epic: EP-03 IAM   |   Feature: IAM-F02 Role-Based Access Control
+Phase: MVP0
+BRD Trace: BR-IAM-020",Tenant claim in session token; Data-layer tenant filter (not UI-only); Authorisation guard on every endpoint; Cross-tenant test suite,Must; Foundation; Security,IAM-US-008,IAM,EP-03,IAM-F02,8,Must,Foundation,Sprint 1,MVP0,BR-IAM-020
+[IAM-US-009] Provision the 13 baseline roles,Sprint 2,Urgent,2026-08-24,2026-09-04,,"As a Super Admin, I want the 13 baseline roles available for assignment with their default permission sets, so that new tenants can be configured quickly against a known standard.
+
+ACCEPTANCE CRITERIA
+- Given a new tenant is created, Then all 13 baseline roles are seeded with the permission sets defined in the BRD RBAC matrix
+- Given I inspect any role, Then its module-by-module permissions match the published matrix
+- Given a role/module combination is marked no-access, When a user of that role calls the endpoint, Then they receive an explicit 403 rather than an empty result set
+
+Story Points: 8   |   Priority: Must   |   Squad: Foundation
+Epic: EP-03 IAM   |   Feature: IAM-F02 Role-Based Access Control
+Phase: MVP0
+BRD Trace: BR-IAM-030",Role + Permission entities; Matrix seed data from BRD §8; Permission evaluation service; Explicit-denial behaviour; Matrix conformance test,Must; Foundation; Security,IAM-US-009,IAM,EP-03,IAM-F02,8,Must,Foundation,Sprint 2,MVP0,BR-IAM-030
+[IAM-US-010] Customise a role's permissions for a tenant,Sprint 6,Important,2026-10-19,2026-10-30,,"As a Super Admin, I want adjust a specific role's permissions for an individual tenant, so that a client with an unusual operating model can be accommodated without a code change.
+
+ACCEPTANCE CRITERIA
+- Given I customise a role for one tenant, Then other tenants using the same role name are unaffected
+- Given any permission customisation, Then it is audit-logged with before and after permission sets
+
+Story Points: 5   |   Priority: Should   |   Squad: Foundation
+Epic: EP-03 IAM   |   Feature: IAM-F02 Role-Based Access Control
+Phase: MVP0
+BRD Trace: BR-IAM-020",Tenant role override model; Precedence resolution; Admin UI; Audit hook; Tests,Should; Foundation; Security,IAM-US-010,IAM,EP-03,IAM-F02,5,Should,Foundation,Sprint 6,MVP0,BR-IAM-020
+[IAM-US-011] Scope a user to specific clinics,Sprint 3,Urgent,2026-09-07,2026-09-18,,"As a Tenant Administrator, I want restrict a user's access to named clinics within my organisation, so that staff only see the facilities they actually work at.
+
+ACCEPTANCE CRITERIA
+- Given a user is assigned to Clinic A only, When they query patient lists, Then only Clinic A data is returned
+- Given a user is assigned to multiple clinics, Then they can switch active clinic context and the audit log records which clinic context each action occurred in
+
+Story Points: 5   |   Priority: Must   |   Squad: Foundation
+Epic: EP-03 IAM   |   Feature: IAM-F02 Role-Based Access Control
+Phase: MVP0
+BRD Trace: BR-IAM-020",UserRoleAssignment with clinic scope; Clinic context switcher; Clinic filter at data layer; Audit context; Tests,Must; Foundation; Security,IAM-US-011,IAM,EP-03,IAM-F02,5,Must,Foundation,Sprint 3,MVP0,BR-IAM-020
+[IAM-US-012] Provision a new user,Sprint 2,Urgent,2026-08-24,2026-09-04,,"As a Tenant Administrator, I want create a user profile, assign roles and clinics, and have credentials emailed to them, so that new staff can start work without a manual credential handover.
+
+ACCEPTANCE CRITERIA
+- Given I create a user with a valid email, Then an account is created in my tenant only and a credential-setup email is sent
+- Given the new user opens the emailed link, Then they are required to set their own password before first use
+- Given I attempt to assign the Super Admin role, Then it is not available to me
+
+Story Points: 5   |   Priority: Must   |   Squad: Foundation
+Epic: EP-03 IAM   |   Feature: IAM-F03 User Administration
+Phase: MVP0
+BRD Trace: BR-IAM-090",User provisioning endpoint; Email integration; First-login password set flow; Role whitelist; Tests,Must; Foundation; Security,IAM-US-012,IAM,EP-03,IAM-F03,5,Must,Foundation,Sprint 2,MVP0,BR-IAM-090
+[IAM-US-013] Manage user employment status,Sprint 3,Urgent,2026-09-07,2026-09-18,,"As a Tenant Administrator, I want deactivate or reactivate a user when their employment changes, so that departed staff immediately lose access while their historical actions remain attributable.
+
+ACCEPTANCE CRITERIA
+- Given I deactivate a user, Then they can no longer authenticate but all their historical audit entries and clinical records remain attributed to them
+- Given a user is deactivated, Then any active session is terminated immediately
+
+Story Points: 3   |   Priority: Must   |   Squad: Foundation
+Epic: EP-03 IAM   |   Feature: IAM-F03 User Administration
+Phase: MVP0
+BRD Trace: BR-IAM-090",User status lifecycle; Session termination on deactivation; Attribution preservation; Tests,Must; Foundation; Security,IAM-US-013,IAM,EP-03,IAM-F03,3,Must,Foundation,Sprint 3,MVP0,BR-IAM-090
+[IAM-US-014] Self-register as a patient or employee,Sprint 5,Important,2026-10-05,2026-10-16,,"As a Patient / Employee, I want create my own self-service account, so that I can use the mobile app without visiting a clinic to be registered.
+
+ACCEPTANCE CRITERIA
+- Given I self-register and verify my identity, Then a Self-Service account is created linked to my MPI where one exists
+- Given I hold a Self-Service account, Then I can only ever access my own records and no staff functionality
+- Given self-registration is the only role permitted to self-register, Then all other role accounts must be administrator-provisioned
+
+Story Points: 5   |   Priority: Should   |   Squad: Foundation
+Epic: EP-03 IAM   |   Feature: IAM-F03 User Administration
+Phase: MVP0
+BRD Trace: BR-IAM-030",Patient account model separate from staff User; Identity verification on registration; MPI linkage; Own-records-only enforcement; Tests,Should; Foundation; Security,IAM-US-014,IAM,EP-03,IAM-F03,5,Should,Foundation,Sprint 5,MVP0,BR-IAM-030
+[PREG-US-001] Register a new patient,Sprint 1,Urgent,2026-08-10,2026-08-21,,"As a Admin / Reception Officer, I want register a new patient and create their Electronic Patient Record, so that the person has a permanent clinical record from their first visit.
+
+ACCEPTANCE CRITERIA
+- Given a person is not already registered, When I complete the registration form with all mandatory fields, Then an EPR is created and a unique MPI number is generated
+- Given a mandatory field is missing, When I attempt to save, Then the field is highlighted with a specific validation message and the record is not created
+- Given registration succeeds, Then the patient is immediately available in search and an AUDT PATIENT_REGISTERED event is recorded
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-04 PREG   |   Feature: PREG-F01 Patient Registration & MPI
+Phase: MVP0
+BRD Trace: BR-PREG-010",PatientEmployee entity + migration; POST /api/v1/patients; Field-level validation rules; Registration UI; Audit hook; Tests,Must; Module,PREG-US-001,PREG,EP-04,PREG-F01,8,Must,Module,Sprint 1,MVP0,BR-PREG-010
+[PREG-US-002] Generate a unique MPI number,Sprint 1,Urgent,2026-08-10,2026-08-21,,"As a System, I want a unique Master Patient Index number generated automatically on registration, so that every patient has one durable identifier that never collides across the tenant.
+
+ACCEPTANCE CRITERIA
+- Given a new patient is registered, Then an MPI number unique within the tenant is generated and cannot be edited by any user
+- Given concurrent registrations occur, Then no two patients receive the same MPI number
+- Given a patient is registered in Tenant A, Then their MPI is not visible or resolvable within Tenant B
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-04 PREG   |   Feature: PREG-F01 Patient Registration & MPI
+Phase: MVP0
+BRD Trace: BR-PREG-030",MPI generation strategy + format spec; Concurrency-safe sequence; Immutability enforcement; Concurrency test,Must; Module,PREG-US-002,PREG,EP-04,PREG-F01,5,Must,Module,Sprint 1,MVP0,BR-PREG-030
+[PREG-US-003] Capture core patient data fields,Sprint 1,Urgent,2026-08-10,2026-08-21,,"As a Admin / Reception Officer, I want capture name, surname, date of birth, gender, citizenship, ID or passport number, address, contact details and medical aid information, so that the record holds everything downstream clinical and administrative processes need.
+
+ACCEPTANCE CRITERIA
+- Given I capture a South African ID number, Then it is validated using the standard check-digit algorithm and rejected if invalid
+- Given the ID number is valid, Then date of birth and gender are auto-derived and presented for confirmation
+- Given I capture a contact number, Then it is validated against South African numbering format
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-04 PREG   |   Feature: PREG-F01 Patient Registration & MPI
+Phase: MVP0
+BRD Trace: BR-PREG-040",SA ID check-digit validator; DOB/gender derivation; Phone/email format validation; Field-level spec implementation; Tests,Must; Module,PREG-US-003,PREG,EP-04,PREG-F01,5,Must,Module,Sprint 1,MVP0,BR-PREG-040
+[PREG-US-004] Register a foreign national,Blocked / Not Ready,Urgent,,,,"As a Admin / Reception Officer, I want register a patient using a passport number where they have no South African ID, so that foreign nationals can receive care and be tracked correctly.
+
+ACCEPTANCE CRITERIA
+- Given citizenship is set to non-South African, Then passport number becomes mandatory and ID number becomes optional
+- Given a passport number is captured, Then passport expiry date is captured and the record is flagged where the passport has expired
+
+Story Points: 3   |   Priority: Must   |   Squad: Module
+Epic: EP-04 PREG   |   Feature: PREG-F01 Patient Registration & MPI
+Phase: MVP0
+BRD Trace: BR-PREG-070
+
+FLAGGED: Handling rule for expired passports at point of care is BRD Open Item OI-009.",Conditional field requirement logic; Passport validation; Expiry flagging; Tests,Must; Module; Blocked,PREG-US-004,PREG,EP-04,PREG-F01,3,Must,Module,Sprint 2,MVP0,BR-PREG-070
+[PREG-US-005] Capture next-of-kin details,Sprint 2,Urgent,2026-08-24,2026-09-04,,"As a Admin / Reception Officer, I want record next-of-kin name, relationship and contact details, so that we can contact a responsible person in an emergency.
+
+ACCEPTANCE CRITERIA
+- Given I register a patient, Then I can capture at least one next-of-kin with name, relationship and contact number
+- Given a patient is a minor, Then at least one next-of-kin or guardian is mandatory
+
+Story Points: 3   |   Priority: Must   |   Squad: Module
+Epic: EP-04 PREG   |   Feature: PREG-F01 Patient Registration & MPI
+Phase: MVP0
+BRD Trace: BR-PREG-040",NextOfKin entity; Minor-detection rule from DOB; Conditional mandatory logic; Tests,Must; Module,PREG-US-005,PREG,EP-04,PREG-F01,3,Must,Module,Sprint 2,MVP0,BR-PREG-040
+[PREG-US-006] Register dependants,Sprint 3,Urgent,2026-09-07,2026-09-18,,"As a Admin / Reception Officer, I want link dependants to a principal member and attach supporting documents, so that families are correctly associated, particularly for occupational and medical aid contexts.
+
+ACCEPTANCE CRITERIA
+- Given a registered principal, When I add a dependant, Then the dependant receives their own MPI and is linked to the principal
+- Given I add a dependant, Then I can attach supporting documentation (e.g. birth certificate) to the relationship record
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-04 PREG   |   Feature: PREG-F01 Patient Registration & MPI
+Phase: MVP0
+BRD Trace: BR-PREG-080",Dependant relationship model; Document attachment service; File type/size validation; Tests,Must; Module,PREG-US-006,PREG,EP-04,PREG-F01,5,Must,Module,Sprint 3,MVP0,BR-PREG-080
+[PREG-US-007] Capture employment information,Sprint 3,Urgent,2026-09-07,2026-09-18,,"As a Admin / Reception Officer, I want record the patient's employer, employee number and occupational details, so that occupational health tenants can link clinical records to workforce data.
+
+ACCEPTANCE CRITERIA
+- Given the tenant is an occupational health tenant, Then employer and employee number are mandatory fields
+- Given the tenant is a public-sector clinic, Then employment fields are optional
+
+Story Points: 3   |   Priority: Must   |   Squad: Module
+Epic: EP-04 PREG   |   Feature: PREG-F01 Patient Registration & MPI
+Phase: MVP0
+BRD Trace: BR-PREG-040",Tenant-conditional field requirements; Employment fields; Tests,Must; Module,PREG-US-007,PREG,EP-04,PREG-F01,3,Must,Module,Sprint 3,MVP0,BR-PREG-040
+[PREG-US-008] Search for a patient by multiple identifiers,Sprint 1,Urgent,2026-08-10,2026-08-21,,"As a Admin / Reception Officer, I want search using ID number, passport number, name and surname, date of birth or MPI number, so that I can find an existing record quickly and avoid creating a duplicate file.
+
+ACCEPTANCE CRITERIA
+- Given a patient exists, When I search by any supported identifier, Then matching results are returned within 3 seconds
+- Given I search by partial name, Then fuzzy matching returns plausible candidates ranked by relevance
+- Given no match is found, Then I am offered a direct path to register a new patient carrying over what I already typed
+- Given results are returned, Then only patients within my tenant and permitted clinics are shown
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-04 PREG   |   Feature: PREG-F02 Patient Search & Identification
+Phase: MVP0
+BRD Trace: BR-PREG-020",Search indexing strategy; Multi-field + fuzzy search; GET /api/v1/patients/search; Performance test at 3s; Tenant/clinic scoping; Tests,Must; Module,PREG-US-008,PREG,EP-04,PREG-F02,8,Must,Module,Sprint 1,MVP0,BR-PREG-020
+[PREG-US-009] Pre-populate the visit form on a search match,Sprint 2,Urgent,2026-08-24,2026-09-04,,"As a Admin / Reception Officer, I want the patient's existing details automatically loaded when I select them from search results, so that I do not re-key information that is already on file.
+
+ACCEPTANCE CRITERIA
+- Given I select a patient from search results, Then all stored demographic fields are pre-populated and shown read-only until I explicitly choose to edit
+- Given I edit a pre-populated field, Then the change follows the audited-update rules
+
+Story Points: 3   |   Priority: Must   |   Squad: Module
+Epic: EP-04 PREG   |   Feature: PREG-F02 Patient Search & Identification
+Phase: MVP0
+BRD Trace: BR-PREG-060",Patient detail fetch; Read-only-by-default UI pattern; Edit-mode transition; Tests,Must; Module,PREG-US-009,PREG,EP-04,PREG-F02,3,Must,Module,Sprint 2,MVP0,BR-PREG-060
+[PREG-US-010] Search for a patient by biometric,Sprint 4,Urgent,2026-09-21,2026-10-02,,"As a Admin / Reception Officer, I want identify a returning patient by fingerprint, so that patients who have lost their documentation can still be matched to their record.
+
+ACCEPTANCE CRITERIA
+- Given a patient has an enrolled fingerprint, When I capture their print, Then their record is returned within 3 seconds
+- Given no biometric match is found, Then I am routed to the standard search and manual verification path
+- Given a biometric search is performed, Then the attempt and its outcome are audit-logged
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-04 PREG   |   Feature: PREG-F02 Patient Search & Identification
+Phase: MVP0
+BRD Trace: BR-PREG-020, BR-PREG-130, BR-PREG-140",BIOM match API integration; Fallback routing; Audit hook; Performance test; Tests,Must; Module,PREG-US-010,PREG,EP-04,PREG-F02,8,Must,Module,Sprint 4,MVP0,"BR-PREG-020, BR-PREG-130, BR-PREG-140"
+[PREG-US-011] Capture patient biometrics at registration,Sprint 3,Urgent,2026-09-07,2026-09-18,,"As a Admin / Reception Officer, I want capture fingerprint and facial images during registration, so that the patient can be reliably identified on every future visit.
+
+ACCEPTANCE CRITERIA
+- Given a biometric device is connected, When I capture a fingerprint, Then a quality score is assessed and low-quality captures are rejected with a prompt to retry
+- Given capture succeeds, Then the biometric template is encrypted at rest and is not retrievable in raw form by any user role
+- Given no biometric device is available, Then registration can still be completed without biometrics
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-04 PREG   |   Feature: PREG-F03 Biometric & Document Capture
+Phase: MVP0
+BRD Trace: BR-PREG-050",BIOM capture integration; Quality threshold enforcement; Encryption at rest; Optional-capture path; Tests,Must; Module,PREG-US-011,PREG,EP-04,PREG-F03,8,Must,Module,Sprint 3,MVP0,BR-PREG-050
+[PREG-US-012] Capture signature and photograph,Sprint 4,Urgent,2026-09-21,2026-10-02,,"As a Admin / Reception Officer, I want capture the patient's electronic signature and photograph, so that consent is evidenced and the patient is visually identifiable.
+
+ACCEPTANCE CRITERIA
+- Given a signature pad is connected, When the patient signs, Then the signature is stored against the consent record with a timestamp
+- Given a photograph is captured, Then it is stored against the EPR and displayed on the patient header
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-04 PREG   |   Feature: PREG-F03 Biometric & Document Capture
+Phase: MVP0
+BRD Trace: BR-PREG-090",Signature pad integration; Photo capture; Consent record linkage; Tests,Must; Module,PREG-US-012,PREG,EP-04,PREG-F03,5,Must,Module,Sprint 4,MVP0,BR-PREG-090
+[PREG-US-013] Scan and attach identity documents,Sprint 4,Important,2026-09-21,2026-10-02,,"As a Admin / Reception Officer, I want scan an ID barcode or passport and attach the scanned image to the record, so that identity documentation is captured accurately and quickly.
+
+ACCEPTANCE CRITERIA
+- Given I scan an SA ID barcode, Then the encoded fields are parsed and pre-populate the registration form for confirmation
+- Given I attach a scanned document, Then it is converted to PDF and stored against the record
+
+Story Points: 5   |   Priority: Should   |   Squad: Module
+Epic: EP-04 PREG   |   Feature: PREG-F03 Biometric & Document Capture
+Phase: MVP0
+BRD Trace: BR-PREG-100",Barcode parsing; PDF conversion service; Document storage; Tests,Should; Module,PREG-US-013,PREG,EP-04,PREG-F03,5,Should,Module,Sprint 4,MVP0,BR-PREG-100
+[PREG-US-014] Print a patient label or card,Sprint 5,Important,2026-10-05,2026-10-16,,"As a Admin / Reception Officer, I want print a label or card carrying the patient's MPI and key identifiers, so that physical files and specimens can be matched to the correct patient.
+
+ACCEPTANCE CRITERIA
+- Given a registered patient, When I print a label, Then it contains name, MPI number and a scannable barcode
+- Given no label printer is configured, Then the label can be produced as a PDF for standard printing
+
+Story Points: 3   |   Priority: Should   |   Squad: Module
+Epic: EP-04 PREG   |   Feature: PREG-F03 Biometric & Document Capture
+Phase: MVP0
+BRD Trace: BR-PREG-100",Label template; Barcode generation; Printer + PDF fallback; Tests,Should; Module,PREG-US-014,PREG,EP-04,PREG-F03,3,Should,Module,Sprint 5,MVP0,BR-PREG-100
+[PREG-US-015] View the longitudinal patient record,Sprint 2,Urgent,2026-08-24,2026-09-04,,"As a Professional Nurse, I want see the patient's full visit and clinical history in chronological order, so that I have complete context before making a clinical decision.
+
+ACCEPTANCE CRITERIA
+- Given a patient has prior visits, When I open their record, Then all visits across all clinics within the tenant are listed newest first
+- Given I open a historical visit, Then I see the clinical detail captured at that visit in read-only form
+- Given I lack permission for a module that produced a record, Then that record's existence is shown but its detail is withheld
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-04 PREG   |   Feature: PREG-F04 Record Maintenance & Longitudinal History
+Phase: MVP0
+BRD Trace: BR-PREG-110",Longitudinal query across modules; Chronological timeline UI; Permission-aware detail masking; Performance test; Tests,Must; Module,PREG-US-015,PREG,EP-04,PREG-F04,8,Must,Module,Sprint 2,MVP0,BR-PREG-110
+[PREG-US-016] Update patient demographic information,Sprint 2,Urgent,2026-08-24,2026-09-04,,"As a Admin / Reception Officer, I want update a patient's contact and demographic details, so that the record stays current as the patient's circumstances change.
+
+ACCEPTANCE CRITERIA
+- Given I update any field, Then the previous value is retained in history and the change is audit-logged with my user ID and timestamp
+- Given I attempt to edit the MPI number, Then the field is not editable by any role
+- Given I save an update, Then a reason for change is captured where the field is clinically significant
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-04 PREG   |   Feature: PREG-F04 Record Maintenance & Longitudinal History
+Phase: MVP0
+BRD Trace: BR-PREG-120",Append-only update pattern; Field-history storage; Immutable field enforcement; Reason capture; Audit hook; Tests,Must; Module,PREG-US-016,PREG,EP-04,PREG-F04,5,Must,Module,Sprint 2,MVP0,BR-PREG-120
+[PREG-US-017] Prevent deletion of patient records,Sprint 1,Urgent,2026-08-10,2026-08-21,,"As a Compliance Officer, I want patient records to be impossible to delete through any interface, so that the clinical and legal record is preserved in full.
+
+ACCEPTANCE CRITERIA
+- Given any role including Super Admin, When deletion is attempted via UI or API, Then it is rejected with 403 and the attempt is audit-logged
+- Given a record must be withdrawn from active use, Then only archiving is available — never deletion
+
+Story Points: 3   |   Priority: Must   |   Squad: Module
+Epic: EP-04 PREG   |   Feature: PREG-F04 Record Maintenance & Longitudinal History
+Phase: MVP0
+BRD Trace: BR-PREG-150",Delete-path removal; API guard; Audit hook; Security test,Must; Module,PREG-US-017,PREG,EP-04,PREG-F04,3,Must,Module,Sprint 1,MVP0,BR-PREG-150
+[PREG-US-018] Archive a deceased patient record,Sprint 3,Urgent,2026-09-07,2026-09-18,,"As a Admin / Reception Officer, I want mark a patient as deceased and archive their record, so that deceased patients no longer appear in active operational lists while their history is preserved.
+
+ACCEPTANCE CRITERIA
+- Given I mark a patient deceased with a date, Then the record is archived, locked from further clinical editing and removed from active queues and appointment lists
+- Given an archived record, When I open it, Then it is fully readable but every edit control is disabled
+- Given archiving occurs, Then it is audit-logged with the actioning user
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-04 PREG   |   Feature: PREG-F04 Record Maintenance & Longitudinal History
+Phase: MVP0
+BRD Trace: BR-PREG-140",Archive state + lock enforcement; Exclusion from active lists; Read-only rendering; Audit hook; Tests,Must; Module,PREG-US-018,PREG,EP-04,PREG-F04,5,Must,Module,Sprint 3,MVP0,BR-PREG-140
+[PREG-US-019] Start a new visit for an existing patient,Sprint 2,Urgent,2026-08-24,2026-09-04,,"As a Admin / Reception Officer, I want record a new visit against an existing patient and have them routed to the correct service stream, so that the patient moves straight into the clinical workflow without re-registration.
+
+ACCEPTANCE CRITERIA
+- Given an existing patient, When I create a visit and select a visit type, Then they are allocated to the corresponding service stream and appear in the relevant queue
+- Given a visit is created, Then visit date, time and capturing user are recorded automatically
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-04 PREG   |   Feature: PREG-F04 Record Maintenance & Longitudinal History
+Phase: MVP0
+BRD Trace: BR-CSAC-080",Visit entity; Visit type to service stream mapping; RECQ queue hand-off; Tests,Must; Module,PREG-US-019,PREG,EP-04,PREG-F04,5,Must,Module,Sprint 2,MVP0,BR-CSAC-080
+[PREG-US-020] Capture registration offline,Sprint 6,Urgent,2026-10-19,2026-10-30,,"As a Occupational Health Nurse, I want register patients while disconnected and have records sync automatically when connectivity returns, so that remote mine sites without reliable connectivity can still operate.
+
+ACCEPTANCE CRITERIA
+- Given I have no connectivity, When I register a patient, Then the record is stored locally and I am clearly shown it is pending sync
+- Given connectivity is restored, Then pending records sync automatically and I am notified of the outcome
+- Given a sync conflict arises, Then it is surfaced for manual resolution and never silently overwritten
+- Given records are held locally, Then they are encrypted on the device
+
+Story Points: 13   |   Priority: Must   |   Squad: Module
+Epic: EP-04 PREG   |   Feature: PREG-F04 Record Maintenance & Longitudinal History
+Phase: MVP0
+BRD Trace: BR-PREG NFR",Offline storage layer; Sync engine + conflict detection; Conflict resolution UI; Local encryption; Sync integration tests,Must; Module; Spike,PREG-US-020,PREG,EP-04,PREG-F04,13,Must,Module,Sprint 6,MVP0,BR-PREG NFR
+[RECQ-US-001] Generate a queue token automatically,Sprint 2,Urgent,2026-08-24,2026-09-04,,"As a Admin / Reception Officer, I want a queue token generated automatically when a patient visit is created, so that the patient enters the queue without a separate manual step.
+
+ACCEPTANCE CRITERIA
+- Given a visit is created for a patient with a valid MPI, Then a token is issued carrying token number, service station, counter, date/time and priority level
+- Given a patient has no valid MPI, When token issue is attempted, Then it is blocked with a prompt to complete registration first
+- Given tokens are issued, Then numbering restarts daily per service station
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-05 RECQ   |   Feature: RECQ-F01 Queue Token Management
+Phase: MVP0
+BRD Trace: BR-RECQ-010",QueueToken entity; Auto-issue on visit creation; MPI precondition guard; Daily numbering reset job; Tests,Must; Module,RECQ-US-001,RECQ,EP-05,RECQ-F01,5,Must,Module,Sprint 2,MVP0,BR-RECQ-010
+[RECQ-US-002] Generate a queue token manually,Sprint 2,Urgent,2026-08-24,2026-09-04,,"As a Queue Marshall, I want issue a token manually, so that walk-ins and exceptions can be handled at the door.
+
+ACCEPTANCE CRITERIA
+- Given I have queue management permission, When I issue a manual token, Then it enters the queue with the same structure as an automatic token and is flagged manual for reporting
+
+Story Points: 3   |   Priority: Must   |   Squad: Module
+Epic: EP-05 RECQ   |   Feature: RECQ-F01 Queue Token Management
+Phase: MVP0
+BRD Trace: BR-RECQ-010",Manual issue endpoint + UI; Manual flag; Tests,Must; Module,RECQ-US-002,RECQ,EP-05,RECQ-F01,3,Must,Module,Sprint 2,MVP0,BR-RECQ-010
+[RECQ-US-003] Print a queue ticket,Sprint 3,Urgent,2026-09-07,2026-09-18,,"As a Queue Marshall, I want print a physical ticket for the patient, so that the patient knows their number and place in the queue.
+
+ACCEPTANCE CRITERIA
+- Given a token is issued, When I print, Then the ticket shows token number, service station, estimated wait and issue time
+
+Story Points: 3   |   Priority: Must   |   Squad: Module
+Epic: EP-05 RECQ   |   Feature: RECQ-F01 Queue Token Management
+Phase: MVP0
+BRD Trace: BR-RECQ-030",Ticket template; Thermal printer integration; PDF fallback; Tests,Must; Module,RECQ-US-003,RECQ,EP-05,RECQ-F01,3,Must,Module,Sprint 3,MVP0,BR-RECQ-030
+[RECQ-US-004] Call the next patient,Sprint 2,Urgent,2026-08-24,2026-09-04,,"As a Professional Nurse, I want call the next patient in the queue for my station, so that patients are seen in the correct clinical priority order.
+
+ACCEPTANCE CRITERIA
+- Given tokens are waiting, When I call next, Then the highest-priority longest-waiting token for my station is selected and its status becomes Called
+- Given a token is called, Then the call time is recorded for waiting-time reporting
+- Given two tokens share a priority, Then the earlier issue time is called first
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-05 RECQ   |   Feature: RECQ-F01 Queue Token Management
+Phase: MVP0
+BRD Trace: BR-RECQ-020",Priority queue algorithm; Status transition; Timestamp capture; Tests,Must; Module,RECQ-US-004,RECQ,EP-05,RECQ-F01,5,Must,Module,Sprint 2,MVP0,BR-RECQ-020
+"[RECQ-US-005] Complete, stop or cancel a token",Sprint 3,Urgent,2026-09-07,2026-09-18,,"As a Professional Nurse, I want mark a token complete, stop it, or cancel it with a reason, so that the queue reflects reality and abandoned visits are recorded accurately.
+
+ACCEPTANCE CRITERIA
+- Given a token is Called, When I complete it, Then completion time is recorded and the token leaves the active queue
+- Given I cancel a token, Then a reason code is mandatory and the cancellation is audit-logged
+- Given a token is stopped, Then it can be resumed and returned to the queue at its original priority
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-05 RECQ   |   Feature: RECQ-F01 Queue Token Management
+Phase: MVP0
+BRD Trace: BR-RECQ-020",Token state machine (Issued→Called→InService→Completed/Cancelled/Stopped); Reason codes; Resume logic; Audit hook; Tests,Must; Module,RECQ-US-005,RECQ,EP-05,RECQ-F01,5,Must,Module,Sprint 3,MVP0,BR-RECQ-020
+[RECQ-US-006] Transfer a token to another station,Sprint 3,Urgent,2026-09-07,2026-09-18,,"As a Professional Nurse, I want transfer a patient's token to a different service station, so that patients requiring a different service are routed without re-queuing from scratch.
+
+ACCEPTANCE CRITERIA
+- Given a token is active, When I transfer it, Then it joins the target station's queue retaining its original issue time for waiting-time purposes
+- Given a transfer occurs, Then it is audit-logged with source and target station
+
+Story Points: 3   |   Priority: Must   |   Squad: Module
+Epic: EP-05 RECQ   |   Feature: RECQ-F01 Queue Token Management
+Phase: MVP0
+BRD Trace: BR-RECQ-020",Transfer endpoint; Original-issue-time retention; Audit hook; Tests,Must; Module,RECQ-US-006,RECQ,EP-05,RECQ-F01,3,Must,Module,Sprint 3,MVP0,BR-RECQ-020
+[RECQ-US-007] Search the queue,Sprint 4,Important,2026-09-21,2026-10-02,,"As a Queue Marshall, I want search the active queue by token number, patient name or MPI, so that I can locate a specific patient in a busy waiting area.
+
+ACCEPTANCE CRITERIA
+- Given tokens are active, When I search by any supported identifier, Then matching tokens and their current status are returned
+
+Story Points: 3   |   Priority: Should   |   Squad: Module
+Epic: EP-05 RECQ   |   Feature: RECQ-F01 Queue Token Management
+Phase: MVP0
+BRD Trace: BR-RECQ-040",Queue search endpoint; Search UI; Tests,Should; Module,RECQ-US-007,RECQ,EP-05,RECQ-F01,3,Should,Module,Sprint 4,MVP0,BR-RECQ-040
+[RECQ-US-008] Capture triage vital signs,Sprint 3,Urgent,2026-09-07,2026-09-18,,"As a Professional Nurse, I want record blood pressure, heart rate, temperature, respiratory rate and AVPU, so that clinical urgency can be assessed objectively.
+
+ACCEPTANCE CRITERIA
+- Given I capture vitals, Then each value is validated against clinically plausible ranges and out-of-range values require confirmation
+- Given vitals are saved, Then capture time and capturing clinician are recorded
+- Given a patient has previous vitals, Then the prior reading is displayed alongside for comparison
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-05 RECQ   |   Feature: RECQ-F02 Triage Assessment
+Phase: MVP0
+BRD Trace: BR-RECQ-060",TriageAssessment entity; Clinical range validation; Prior-reading retrieval; Tests,Must; Module,RECQ-US-008,RECQ,EP-05,RECQ-F02,5,Must,Module,Sprint 3,MVP0,BR-RECQ-060
+[RECQ-US-009] Capture mobility and urine test results,Sprint 4,Urgent,2026-09-21,2026-10-02,,"As a Professional Nurse, I want record mobility assessment and urine test findings as part of triage, so that the triage picture is complete.
+
+ACCEPTANCE CRITERIA
+- Given I complete triage, Then mobility assessment and urine test fields are available and stored against the assessment
+
+Story Points: 3   |   Priority: Must   |   Squad: Module
+Epic: EP-05 RECQ   |   Feature: RECQ-F02 Triage Assessment
+Phase: MVP0
+BRD Trace: BR-RECQ-060",Additional triage fields; UI; Tests,Must; Module,RECQ-US-009,RECQ,EP-05,RECQ-F02,3,Must,Module,Sprint 4,MVP0,BR-RECQ-060
+[RECQ-US-010] Calculate the TEWS score and assign triage colour,Sprint 3,Urgent,2026-09-07,2026-09-18,,"As a System, I want the TEWS score calculated automatically and a triage colour assigned, so that prioritisation is consistent and not left to individual judgement.
+
+ACCEPTANCE CRITERIA
+- Given vitals are captured, Then the TEWS score is calculated automatically using the standard algorithm and displayed immediately
+- Given a TEWS score is produced, Then the triage colour and its SLA are assigned per the published table (Red immediate, Orange 10 min, Yellow 60 min, Green 4 hours, Blue deceased)
+- Given a clinician overrides the calculated colour, Then a reason is mandatory and the override is audit-logged
+- Given a Red or Orange colour is assigned, Then the token is promoted to the front of the queue immediately
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-05 RECQ   |   Feature: RECQ-F02 Triage Assessment
+Phase: MVP0
+BRD Trace: BR-RECQ-070",TEWS algorithm implementation; Triage colour + SLA mapping; Override with reason; Queue priority promotion; Algorithm unit tests; Clinical validation sign-off,Must; Module,RECQ-US-010,RECQ,EP-05,RECQ-F02,8,Must,Module,Sprint 3,MVP0,BR-RECQ-070
+[RECQ-US-011] Display the live queue,Sprint 4,Urgent,2026-09-21,2026-10-02,,"As a Queue Marshall, I want a live queue display showing waiting and in-service tokens, so that patients and staff can see queue status at a glance.
+
+ACCEPTANCE CRITERIA
+- Given tokens are active, Then the display refreshes at least every 5 seconds without a manual page reload
+- Given a token is called, Then the display updates and highlights the called number
+- Given the display is public-facing, Then patient names are not shown — token numbers only
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-05 RECQ   |   Feature: RECQ-F03 Queue Display, Configuration & Waiting Time
+Phase: MVP0
+BRD Trace: BR-RECQ-050",Real-time push (WebSocket/SSE); Public display mode; PII suppression; 5s refresh test; Tests,Must; Module,RECQ-US-011,RECQ,EP-05,RECQ-F03,5,Must,Module,Sprint 4,MVP0,BR-RECQ-050
+"[RECQ-US-012] Configure departments, stations and counters",Sprint 4,Urgent,2026-09-21,2026-10-02,,"As a Clinic Manager, I want configure the departments, service stations and counters at my clinic, so that the queue reflects how my facility is actually laid out.
+
+ACCEPTANCE CRITERIA
+- Given I am a Clinic Manager, When I configure a station, Then it becomes selectable for token issue at my clinic only
+- Given a station has active tokens, When I attempt to remove it, Then the action is blocked until those tokens are resolved
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-05 RECQ   |   Feature: RECQ-F03 Queue Display, Configuration & Waiting Time
+Phase: MVP0
+BRD Trace: BR-RECQ-050",Department/Station/Counter entities; Config UI; In-use protection; Tests,Must; Module,RECQ-US-012,RECQ,EP-05,RECQ-F03,5,Must,Module,Sprint 4,MVP0,BR-RECQ-050
+[RECQ-US-013] Capture waiting-time timestamps across the patient journey,Sprint 5,Urgent,2026-10-05,2026-10-16,,"As a Clinic Manager, I want timestamps captured at registration, triage, consultation and pharmacy, so that total patient waiting time can be measured against the 120-minute target.
+
+ACCEPTANCE CRITERIA
+- Given a patient moves through the clinic, Then start and end timestamps are captured automatically at each stage without extra staff effort
+- Given a patient journey completes, Then total waiting time is calculated and flagged where it exceeds 120 minutes
+- Given timestamps exist, Then they are exposed to RPTA for waiting-time reporting
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-05 RECQ   |   Feature: RECQ-F03 Queue Display, Configuration & Waiting Time
+Phase: MVP0
+BRD Trace: BR-RECQ-080",WaitingTimeLog entity; Automatic stage instrumentation across modules; 120-minute KPI flag; RPTA data feed; Tests,Must; Module,RECQ-US-013,RECQ,EP-05,RECQ-F03,5,Must,Module,Sprint 5,MVP0,BR-RECQ-080
+[RECQ-US-014] Notify a patient by SMS when their turn approaches,Sprint 6,Important,2026-10-19,2026-10-30,,"As a Patient, I want an SMS when my turn is approaching, so that I do not have to sit in a crowded waiting room the whole time.
+
+ACCEPTANCE CRITERIA
+- Given a patient has a valid mobile number and a configurable threshold of tokens remain ahead of them, Then an SMS is sent
+- Given SMS delivery fails, Then the failure is logged and does not affect their queue position
+
+Story Points: 5   |   Priority: Should   |   Squad: Module
+Epic: EP-05 RECQ   |   Feature: RECQ-F03 Queue Display, Configuration & Waiting Time
+Phase: MVP0
+BRD Trace: BR-RECQ-090, BR-RECQ-100",SMS gateway integration; Threshold configuration; Delivery failure handling; Tests,Should; Module,RECQ-US-014,RECQ,EP-05,RECQ-F03,5,Should,Module,Sprint 6,MVP0,"BR-RECQ-090, BR-RECQ-100"
+[APPT-US-001] Configure clinic operating hours,Product Backlog,Urgent,,,,"As a Clinic Manager, I want set my clinic's operating hours per day of the week, including public holidays, so that appointments can never be booked when the clinic is closed.
+
+ACCEPTANCE CRITERIA
+- Given I configure operating hours, When a booking is attempted outside them, Then it is rejected with a clear message
+- Given a public holiday is configured as closed, Then no bookings are permitted on that date
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-06 APPT   |   Feature: APPT-F01 Clinic Schedule Configuration
+Phase: Phase 2
+BRD Trace: BR-APPT-010",ClinicSchedule entity; Holiday calendar; Booking guard; Tests,Must; Module,APPT-US-001,APPT,EP-06,APPT-F01,5,Must,Module,Backlog,Phase 2,BR-APPT-010
+[APPT-US-002] Configure appointment duration,Product Backlog,Urgent,,,,"As a Clinic Manager, I want set default appointment durations per service type, so that the diary reflects how long each type of appointment actually takes.
+
+ACCEPTANCE CRITERIA
+- Given durations are configured per service type, When an appointment is booked, Then the correct slot length is reserved
+
+Story Points: 3   |   Priority: Must   |   Squad: Module
+Epic: EP-06 APPT   |   Feature: APPT-F01 Clinic Schedule Configuration
+Phase: Phase 2
+BRD Trace: BR-APPT-020",Duration config; Slot calculation; Tests,Must; Module,APPT-US-002,APPT,EP-06,APPT-F01,3,Must,Module,Backlog,Phase 2,BR-APPT-020
+[APPT-US-003] Configure treatment stations,Product Backlog,Urgent,,,,"As a Clinic Manager, I want define treatment stations and their individual operating hours, so that capacity is modelled per station rather than for the clinic as a whole.
+
+ACCEPTANCE CRITERIA
+- Given a station has no specific hours, Then it inherits the clinic's operating hours by default
+- Given a station has its own hours, Then those take precedence over the clinic default
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-06 APPT   |   Feature: APPT-F01 Clinic Schedule Configuration
+Phase: Phase 2
+BRD Trace: BR-APPT-030",TreatmentStation entity; Hours inheritance + override; Tests,Must; Module,APPT-US-003,APPT,EP-06,APPT-F01,5,Must,Module,Backlog,Phase 2,BR-APPT-030
+[APPT-US-004] Book an appointment for a registered patient,Product Backlog,Urgent,,,,"As a Admin / Reception Officer, I want book an appointment for an existing patient into an available slot, so that the patient has a confirmed time and the clinic can plan its day.
+
+ACCEPTANCE CRITERIA
+- Given a registered patient and an available slot, When I book, Then the appointment is confirmed and the slot is no longer offered to anyone else
+- Given the patient is not registered, Then booking is blocked with a prompt to register them first
+- Given two users attempt the same slot simultaneously, Then exactly one booking succeeds and the other receives a clear slot-taken message
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-06 APPT   |   Feature: APPT-F02 Booking & Appointment Lifecycle
+Phase: Phase 2
+BRD Trace: BR-APPT-040, BR-APPT-090",Appointment entity; Optimistic locking / slot reservation; Concurrency test; Booking UI; Tests,Must; Module,APPT-US-004,APPT,EP-06,APPT-F02,8,Must,Module,Backlog,Phase 2,"BR-APPT-040, BR-APPT-090"
+[APPT-US-005] Book an appointment online,Product Backlog,Urgent,,,,"As a Patient / Employee, I want book my own appointment through the mobile app, so that I do not need to call or visit the clinic to secure a time.
+
+ACCEPTANCE CRITERIA
+- Given I am an authenticated self-service user, When I view availability, Then I see only genuinely open slots at clinics I am permitted to attend
+- Given I book a slot, Then I receive immediate confirmation and the appointment appears in the clinic's diary
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-06 APPT   |   Feature: APPT-F02 Booking & Appointment Lifecycle
+Phase: Phase 2
+BRD Trace: BR-APPT-040",Public availability endpoint; MHWA booking flow; Confirmation notification; Tests,Must; Module,APPT-US-005,APPT,EP-06,APPT-F02,8,Must,Module,Backlog,Phase 2,BR-APPT-040
+"[APPT-US-006] Approve, reschedule or cancel an appointment",Product Backlog,Urgent,,,,"As a Admin / Reception Officer, I want approve pending requests, reschedule and cancel appointments, so that the diary stays accurate as circumstances change.
+
+ACCEPTANCE CRITERIA
+- Given an appointment request is pending, When I approve it, Then the patient is notified and the slot is confirmed
+- Given I reschedule, Then the original slot is released and the patient is notified of the new time
+- Given I cancel, Then a reason code is captured and the slot is released
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-06 APPT   |   Feature: APPT-F02 Booking & Appointment Lifecycle
+Phase: Phase 2
+BRD Trace: BR-APPT-050
+
+FLAGGED: Whether approval is required at all, or bookings auto-confirm, is BRD Open Item OI-008.",Appointment state machine; Notification triggers; Reason codes; Tests,Must; Module,APPT-US-006,APPT,EP-06,APPT-F02,5,Must,Module,Backlog,Phase 2,BR-APPT-050
+[APPT-US-007] Enforce capacity and operating-hours limits,Product Backlog,Urgent,,,,"As a Clinic Manager, I want the system to hard-block bookings beyond clinic capacity or outside operating hours, so that we never commit to more patients than we can physically see.
+
+ACCEPTANCE CRITERIA
+- Given a station is at capacity for a period, When a booking is attempted, Then it is rejected with the next available alternative offered
+- Given a booking is attempted outside operating hours, Then it is rejected regardless of user role
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-06 APPT   |   Feature: APPT-F02 Booking & Appointment Lifecycle
+Phase: Phase 2
+BRD Trace: BR-APPT-080",Capacity calculation; Hard-block enforcement; Alternative slot suggestion; Tests,Must; Module,APPT-US-007,APPT,EP-06,APPT-F02,5,Must,Module,Backlog,Phase 2,BR-APPT-080
+[APPT-US-008] Enforce the chronic follow-up booking window,Product Backlog,Urgent,,,,"As a Professional Nurse, I want chronic follow-up appointments constrained to 25–28 days after the preceding consultation, so that chronic patients are reviewed at clinically appropriate intervals.
+
+ACCEPTANCE CRITERIA
+- Given a chronic patient's last consultation date, When a follow-up is booked, Then only dates 25 to 28 days later are offered by default
+- Given a clinician books outside that window, Then an override reason is mandatory and the override is audit-logged
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-06 APPT   |   Feature: APPT-F02 Booking & Appointment Lifecycle
+Phase: Phase 2
+BRD Trace: BR-APPT-100",Follow-up window calculation; Default date offering; Override with reason; Audit hook; Tests,Must; Module,APPT-US-008,APPT,EP-06,APPT-F02,5,Must,Module,Backlog,Phase 2,BR-APPT-100
+[APPT-US-009] Send appointment reminders,Product Backlog,Urgent,,,,"As a Patient / Employee, I want an SMS and email reminder ahead of my appointment, so that I am less likely to forget and miss my slot.
+
+ACCEPTANCE CRITERIA
+- Given an appointment is confirmed, Then reminders are sent at configurable intervals before the appointment
+- Given a patient has opted out of SMS, Then only email is sent
+- Given delivery fails, Then the failure is logged and visible to clinic staff
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-06 APPT   |   Feature: APPT-F03 Reminders & Diary Views
+Phase: Phase 2
+BRD Trace: BR-APPT-060",Reminder scheduling job; SMS + email integration; Opt-out handling; Delivery logging; Tests,Must; Module,APPT-US-009,APPT,EP-06,APPT-F03,5,Must,Module,Backlog,Phase 2,BR-APPT-060
+[APPT-US-010] View the appointment diary,Product Backlog,Urgent,,,,"As a Admin / Reception Officer, I want view appointments by day, week, clinician and station, so that I can manage the clinic's day and see capacity at a glance.
+
+ACCEPTANCE CRITERIA
+- Given appointments exist, Then I can filter the diary by date range, clinician and station
+- Given a patient arrives, Then I can convert their appointment into a queue token in one action
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-06 APPT   |   Feature: APPT-F03 Reminders & Diary Views
+Phase: Phase 2
+BRD Trace: BR-APPT-070",Diary query endpoints; Calendar UI; Appointment-to-token conversion; Tests,Must; Module,APPT-US-010,APPT,EP-06,APPT-F03,5,Must,Module,Backlog,Phase 2,BR-APPT-070
+[APPT-US-011] Report on appointment defaulters,Product Backlog,Important,,,,"As a Clinic Manager, I want a report of patients who did not attend booked appointments, so that we can follow up defaulters, particularly chronic patients.
+
+ACCEPTANCE CRITERIA
+- Given appointments have passed without a linked visit, Then those patients appear on the defaulter report
+- Given the report is generated, Then it can be filtered by service type and date range
+
+Story Points: 3   |   Priority: Should   |   Squad: Module
+Epic: EP-06 APPT   |   Feature: APPT-F03 Reminders & Diary Views
+Phase: Phase 2
+BRD Trace: BR-APPT-070",Defaulter detection logic; Report endpoint; RPTA integration; Tests,Should; Module,APPT-US-011,APPT,EP-06,APPT-F03,3,Should,Module,Backlog,Phase 2,BR-APPT-070
+[CSAC-US-001] Capture SOAP consultation notes,Product Backlog,Urgent,,,,"As a Professional Nurse, I want record Subjective, Objective, Assessment and Plan notes during a consultation, so that the clinical reasoning behind every decision is documented.
+
+ACCEPTANCE CRITERIA
+- Given I open a consultation, Then I can capture each SOAP section independently and save progressively without losing work
+- Given I have unsaved notes and navigate away, Then I am warned before losing them
+- Given a consultation is saved, Then the capturing clinician and timestamp are recorded automatically
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-07 CSAC   |   Feature: CSAC-F01 Consultation & Clinical Notes
+Phase: Phase 2
+BRD Trace: BR-CSAC-010",Consultation entity; SOAP capture UI with autosave; Navigation guard; Audit hook; Tests,Must; Module,CSAC-US-001,CSAC,EP-07,CSAC-F01,8,Must,Module,Backlog,Phase 2,BR-CSAC-010
+[CSAC-US-002] Record allergies and vital signs on the consultation,Product Backlog,Urgent,,,,"As a Professional Nurse, I want record the patient's allergies and vital signs as part of the medical record, so that prescribing decisions are safe and the clinical picture is complete.
+
+ACCEPTANCE CRITERIA
+- Given a patient has recorded allergies, Then they are displayed prominently on the consultation header at all times
+- Given I add a new allergy, Then it persists to the longitudinal record and is visible at every future consultation
+- Given vitals were captured at triage, Then they are carried into the consultation without re-keying
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-07 CSAC   |   Feature: CSAC-F01 Consultation & Clinical Notes
+Phase: Phase 2
+BRD Trace: BR-CSAC-040",Allergy entity + persistent display; Vitals carry-forward from RECQ; Tests,Must; Module,CSAC-US-002,CSAC,EP-07,CSAC-F01,5,Must,Module,Backlog,Phase 2,BR-CSAC-040
+[CSAC-US-003] Upload supporting clinical documents,Product Backlog,Urgent,,,,"As a Professional Nurse, I want attach X-ray images and other supporting documents to the medical record, so that diagnostic evidence sits with the clinical record.
+
+ACCEPTANCE CRITERIA
+- Given I upload a file, Then permitted formats and a maximum size are enforced with a clear message on rejection
+- Given a file is uploaded, Then it is virus-scanned before being stored and linked to the consultation
+- Given an attachment exists, Then it is viewable in-browser without download where the format permits
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-07 CSAC   |   Feature: CSAC-F01 Consultation & Clinical Notes
+Phase: Phase 2
+BRD Trace: BR-CSAC-050",Attachment service + storage; Format/size validation; Virus scanning; In-browser viewer; Tests,Must; Module,CSAC-US-003,CSAC,EP-07,CSAC-F01,5,Must,Module,Backlog,Phase 2,BR-CSAC-050
+[CSAC-US-004] Lock a closed consultation from editing,Product Backlog,Urgent,,,,"As a Compliance Officer, I want consultations locked once closed, amendable only through an audited amendment process, so that the clinical record meets governance standards and cannot be quietly rewritten.
+
+ACCEPTANCE CRITERIA
+- Given a consultation is closed, When editing is attempted, Then it is blocked and an Amend option is offered instead
+- Given an amendment is made, Then the original content is preserved, the amendment is separately visible, and both are attributed and timestamped
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-07 CSAC   |   Feature: CSAC-F01 Consultation & Clinical Notes
+Phase: Phase 2
+BRD Trace: BR-CSAC NFR",Consultation lock state; Amendment model (never overwrite); Amendment display UI; Audit hook; Tests,Must; Module,CSAC-US-004,CSAC,EP-07,CSAC-F01,5,Must,Module,Backlog,Phase 2,BR-CSAC NFR
+[CSAC-US-005] Capture an ICD-10 coded diagnosis,Product Backlog,Urgent,,,,"As a Professional Nurse, I want record the diagnosis using validated ICD-10 codes, so that diagnoses are standardised for reporting, billing and clinical continuity.
+
+ACCEPTANCE CRITERIA
+- Given I search for a diagnosis, Then I can find codes by code or by description with type-ahead
+- Given I enter an invalid or non-existent ICD-10 code, When I attempt to save, Then the consultation is blocked with a clear validation message
+- Given a consultation has no diagnosis, Then it cannot be closed
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-07 CSAC   |   Feature: CSAC-F02 Diagnosis & Prescribing
+Phase: Phase 2
+BRD Trace: BR-CSAC-020",ICD-10 reference data load; Type-ahead search; Validation on save + close; Tests,Must; Module,CSAC-US-005,CSAC,EP-07,CSAC-F02,8,Must,Module,Backlog,Phase 2,BR-CSAC-020
+[CSAC-US-006] Prescribe medication from the consultation,Product Backlog,Urgent,,,,"As a Professional Nurse, I want prescribe medication that is immediately visible to the pharmacy, so that the patient can collect their medication without carrying a paper script.
+
+ACCEPTANCE CRITERIA
+- Given I prescribe an item, Then it is checked against the patient's recorded allergies and I am warned before saving if there is a conflict
+- Given a prescription is saved, Then it appears in the pharmacy dispensing queue within 5 seconds
+- Given I prescribe an item not on the formulary, Then I am blocked or required to record a justification per tenant policy
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-07 CSAC   |   Feature: CSAC-F02 Diagnosis & Prescribing
+Phase: Phase 2
+BRD Trace: BR-CSAC-030",Prescription entity; Allergy cross-check; PHRM queue hand-off; Formulary validation; Tests,Must; Module,CSAC-US-006,CSAC,EP-07,CSAC-F02,8,Must,Module,Backlog,Phase 2,BR-CSAC-030
+[CSAC-US-007] Classify visit type and service stream,Product Backlog,Urgent,,,,"As a Professional Nurse, I want classify the visit as Emergency, Follow-up, Routine outpatient, Special outpatient or Medication collection, so that activity is correctly categorised for reporting and routing.
+
+ACCEPTANCE CRITERIA
+- Given I classify a visit, Then it is allocated to the corresponding service stream (Acute Episodic, Chronic, Preventive & Promotive, Health Support)
+- Given a classification is set, Then it flows through to DHIS-aligned reporting
+
+Story Points: 3   |   Priority: Must   |   Squad: Module
+Epic: EP-07 CSAC   |   Feature: CSAC-F02 Diagnosis & Prescribing
+Phase: Phase 2
+BRD Trace: BR-CSAC-070",Visit type + service stream mapping; RPTA feed; Tests,Must; Module,CSAC-US-007,CSAC,EP-07,CSAC-F02,3,Must,Module,Backlog,Phase 2,BR-CSAC-070
+[CSAC-US-008] Transfer a patient to another facility,Product Backlog,Urgent,,,,"As a Professional Nurse, I want transfer a patient to another health facility with a completed referral form, so that the receiving facility has the clinical context they need.
+
+ACCEPTANCE CRITERIA
+- Given I initiate a transfer, Then a referral form pre-populated with the patient's relevant clinical detail is generated
+- Given the referral form is incomplete, When I attempt to set status to Transferred, Then it is blocked until the form is complete
+- Given a transfer completes, Then it is recorded on the longitudinal record and audit-logged
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-07 CSAC   |   Feature: CSAC-F03 Referral & Transfer
+Phase: Phase 2
+BRD Trace: BR-CSAC-060",TransferReferral entity; Referral form generation (PDF); Completeness validation; Audit hook; Tests,Must; Module,CSAC-US-008,CSAC,EP-07,CSAC-F03,5,Must,Module,Backlog,Phase 2,BR-CSAC-060
+[CSAC-US-009] Record consultation start and end times,Product Backlog,Urgent,,,,"As a Clinic Manager, I want consultation start and end times captured automatically, so that consultation duration feeds the waiting-time report without extra staff effort.
+
+ACCEPTANCE CRITERIA
+- Given a consultation is opened and closed, Then start and end timestamps are recorded automatically and passed to the RECQ waiting-time log
+
+Story Points: 3   |   Priority: Must   |   Squad: Module
+Epic: EP-07 CSAC   |   Feature: CSAC-F03 Referral & Transfer
+Phase: Phase 2
+BRD Trace: BR-CSAC-090",Automatic timestamping; RECQ waiting-time integration; Tests,Must; Module,CSAC-US-009,CSAC,EP-07,CSAC-F03,3,Must,Module,Backlog,Phase 2,BR-CSAC-090
+[CSAC-US-010] Auto-route a new visit into the consultation workflow,Product Backlog,Urgent,,,,"As a Professional Nurse, I want patients automatically routed into the patient care workflow when a visit is created, so that no patient is registered and then lost before being seen.
+
+ACCEPTANCE CRITERIA
+- Given a visit is saved in PREG, Then the patient appears in the appropriate clinical work list without any further manual step
+
+Story Points: 3   |   Priority: Must   |   Squad: Module
+Epic: EP-07 CSAC   |   Feature: CSAC-F03 Referral & Transfer
+Phase: Phase 2
+BRD Trace: BR-CSAC-080",PREG visit event subscription; Work list population; Tests,Must; Module,CSAC-US-010,CSAC,EP-07,CSAC-F03,3,Must,Module,Backlog,Phase 2,BR-CSAC-080
+[CSCC-US-001] Create a chronic care treatment plan,Product Backlog,Urgent,,,,"As a Professional Nurse, I want create a treatment plan with the condition, medication regimen and next review date, so that the patient's chronic condition is managed to a plan rather than visit by visit.
+
+ACCEPTANCE CRITERIA
+- Given a patient has a chronic diagnosis, When I create a care plan, Then condition, regimen and next review date are captured and visible on their record
+- Given a care plan exists, Then the next review date drives the follow-up appointment default
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-08 CSCC   |   Feature: CSCC-F01 Chronic Care Planning
+Phase: Phase 2
+BRD Trace: BR-CSCC-010",ChronicCarePlan entity; APPT integration for review date; Tests,Must; Module,CSCC-US-001,CSCC,EP-08,CSCC-F01,8,Must,Module,Backlog,Phase 2,BR-CSCC-010
+[CSCC-US-002] Track chronic condition history over time,Product Backlog,Urgent,,,,"As a Professional Nurse, I want see how the patient's chronic condition and treatment have changed over time, so that I can judge whether the current regimen is working.
+
+ACCEPTANCE CRITERIA
+- Given multiple chronic consultations exist, Then I see a chronological view of condition status, regimen changes and key readings
+- Given readings exist over time, Then they are presented as a trend rather than only as individual values
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-08 CSCC   |   Feature: CSCC-F01 Chronic Care Planning
+Phase: Phase 2
+BRD Trace: BR-CSCC-040",Longitudinal chronic view; Trend visualisation; Tests,Must; Module,CSCC-US-002,CSCC,EP-08,CSCC-F01,5,Must,Module,Backlog,Phase 2,BR-CSCC-040
+"[CSCC-US-003] Scan, list and print chronic care documentation",Product Backlog,Important,,,,"As a Admin / Reception Officer, I want scan, list and print chronic care documents, so that paper-based chronic programme documentation is captured against the record.
+
+ACCEPTANCE CRITERIA
+- Given I scan a document, Then it is attached to the chronic care plan and listed with a date and document type
+- Given documents are attached, Then I can print any of them individually
+
+Story Points: 3   |   Priority: Should   |   Squad: Module
+Epic: EP-08 CSCC   |   Feature: CSCC-F01 Chronic Care Planning
+Phase: Phase 2
+BRD Trace: BR-CSCC-050",Document capture + typing; Print service; Tests,Should; Module,CSCC-US-003,CSCC,EP-08,CSCC-F01,3,Should,Module,Backlog,Phase 2,BR-CSCC-050
+[CSCC-US-004] Enrol a patient in the CCMDD programme,Blocked / Not Ready,Urgent,,,,"As a Professional Nurse, I want enrol a stable chronic patient in CCMDD and nominate their pick-up point, so that they can collect medication near home instead of queueing at the clinic.
+
+ACCEPTANCE CRITERIA
+- Given a patient meets the eligibility criteria, When I enrol them, Then their nominated pick-up point is recorded from the SYNCH master list
+- Given a patient does not meet eligibility, Then enrolment is blocked with the specific unmet criterion shown
+- Given enrolment succeeds, Then it is visible to PHRM for dispensing purposes
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-08 CSCC   |   Feature: CSCC-F02 CCMDD Repeat Dispensing
+Phase: Phase 2
+BRD Trace: BR-CSCC-020
+
+FLAGGED: Eligibility rule detail (definition of compliant and stable) is BRD Open Item OI-010 — requires clinical sign-off before build.",CCMDD enrolment model; Eligibility rule engine; SYNCH pick-up point lookup; PHRM integration; Tests,Must; Module; Blocked,CSCC-US-004,CSCC,EP-08,CSCC-F02,8,Must,Module,Backlog,Phase 2,BR-CSCC-020
+[CSCC-US-005] Export a repeat prescription to a pick-up point,Product Backlog,Urgent,,,,"As a Pharmacist, I want export an eligible repeat prescription to the patient's nominated pick-up point, so that the patient can collect without an in-clinic visit.
+
+ACCEPTANCE CRITERIA
+- Given an enrolled patient has a valid unexpired prescription, When I export it, Then it is transmitted to the nominated pick-up point and the export is recorded
+- Given the underlying diagnosis or prescription has expired, Then export is blocked and a clinical review is required
+- Given a patient is enrolled, Then they can only collect from their authorised pick-up point
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-08 CSCC   |   Feature: CSCC-F02 CCMDD Repeat Dispensing
+Phase: Phase 2
+BRD Trace: BR-CSCC-020, BR-PHRM-140",CCMDD export interface; Validity checks; Pick-up point restriction; Audit hook; Tests,Must; Module,CSCC-US-005,CSCC,EP-08,CSCC-F02,8,Must,Module,Backlog,Phase 2,"BR-CSCC-020, BR-PHRM-140"
+[CSCC-US-006] Enforce the chronic follow-up review window,Product Backlog,Urgent,,,,"As a Professional Nurse, I want chronic reviews scheduled within the 25–28 day window, so that chronic patients are reviewed at clinically appropriate intervals.
+
+ACCEPTANCE CRITERIA
+- Given a chronic consultation is completed, Then the next review is defaulted to 25–28 days later
+- Given a clinician schedules outside the window, Then an override reason is mandatory and audit-logged
+
+Story Points: 3   |   Priority: Must   |   Squad: Module
+Epic: EP-08 CSCC   |   Feature: CSCC-F02 CCMDD Repeat Dispensing
+Phase: Phase 2
+BRD Trace: BR-CSCC-030",Window calculation (shared with APPT); Override with reason; Tests,Must; Module,CSCC-US-006,CSCC,EP-08,CSCC-F02,3,Must,Module,Backlog,Phase 2,BR-CSCC-030
+[CSCC-US-007] Send medication refill reminders,Product Backlog,Important,,,,"As a Patient, I want a reminder before my chronic medication runs out, so that I do not default on my treatment.
+
+ACCEPTANCE CRITERIA
+- Given a refill is due within a configurable lead time, Then a reminder is sent via the patient's preferred channel
+- Given a patient has the mobile app, Then the reminder is delivered as a push notification via MHWA
+
+Story Points: 5   |   Priority: Should   |   Squad: Module
+Epic: EP-08 CSCC   |   Feature: CSCC-F02 CCMDD Repeat Dispensing
+Phase: Phase 2
+BRD Trace: BR-CSCC-060",MedicationRefillSchedule entity; Reminder job; MHWA push integration; Tests,Should; Module,CSCC-US-007,CSCC,EP-08,CSCC-F02,5,Should,Module,Backlog,Phase 2,BR-CSCC-060
+[CSMC-US-001] Capture an antenatal visit,Product Backlog,Urgent,,,,"As a Professional Nurse, I want record antenatal assessment data including gestation, weight, blood pressure and foetal observations, so that the pregnancy is monitored against expected progress.
+
+ACCEPTANCE CRITERIA
+- Given a maternal patient, When I capture an antenatal visit, Then gestational age is calculated from the recorded last menstrual period or scan date
+- Given readings fall outside expected ranges for the gestational age, Then a clinical alert is displayed
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-09 CSMC   |   Feature: CSMC-F01 Maternal Health
+Phase: Phase 2
+BRD Trace: BR-CSMC-010",MaternalHealthRecord entity; Gestational age calculation; Range-based alerting; Tests,Must; Module,CSMC-US-001,CSMC,EP-09,CSMC-F01,8,Must,Module,Backlog,Phase 2,BR-CSMC-010
+[CSMC-US-002] Capture a postnatal visit,Product Backlog,Urgent,,,,"As a Professional Nurse, I want record postnatal assessments for mother and baby, so that post-delivery complications are detected early.
+
+ACCEPTANCE CRITERIA
+- Given a delivery is recorded, Then postnatal visits can be captured against both mother and infant records and are linked to each other
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-09 CSMC   |   Feature: CSMC-F01 Maternal Health
+Phase: Phase 2
+BRD Trace: BR-CSMC-010",Postnatal record; Mother-infant record linkage; Tests,Must; Module,CSMC-US-002,CSMC,EP-09,CSMC-F01,5,Must,Module,Backlog,Phase 2,BR-CSMC-010
+[CSMC-US-003] Risk-profile a maternal or child case,Product Backlog,Important,,,,"As a Professional Nurse, I want the system to risk-profile the case and escalate high-risk cases automatically, so that high-risk pregnancies get case-managed rather than being missed.
+
+ACCEPTANCE CRITERIA
+- Given captured clinical data meets configured high-risk criteria, Then a CASE record is created automatically and linked to the triggering assessment
+- Given a case is auto-created, Then the responsible clinician is notified
+
+Story Points: 8   |   Priority: Should   |   Squad: Module
+Epic: EP-09 CSMC   |   Feature: CSMC-F01 Maternal Health
+Phase: Phase 2
+BRD Trace: BR-CSMC-080",Risk criteria configuration; ASMT/CASE integration; Notification; Tests,Should; Module,CSMC-US-003,CSMC,EP-09,CSMC-F01,8,Should,Module,Backlog,Phase 2,BR-CSMC-080
+[CSMC-US-004] Record child growth monitoring,Product Backlog,Urgent,,,,"As a Community Health Nurse, I want record weight, height and head circumference and see them plotted on a growth chart, so that faltering growth is identified early.
+
+ACCEPTANCE CRITERIA
+- Given measurements are captured, Then they are plotted against standard growth reference curves for the child's age and sex
+- Given a measurement crosses below a defined centile, Then a nutritional alert is raised
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-09 CSMC   |   Feature: CSMC-F02 Child Health
+Phase: Phase 2
+BRD Trace: BR-CSMC-020",ChildHealthRecord entity; Growth reference data; Chart rendering; Centile alerting; Tests,Must; Module,CSMC-US-004,CSMC,EP-09,CSMC-F02,8,Must,Module,Backlog,Phase 2,BR-CSMC-020
+[CSMC-US-005] Track immunisation status,Product Backlog,Urgent,,,,"As a Community Health Nurse, I want record immunisations given and see which are outstanding against the schedule, so that no child misses a scheduled vaccination.
+
+ACCEPTANCE CRITERIA
+- Given a child record, Then the immunisation schedule is displayed showing given, due and overdue vaccinations
+- Given an immunisation is recorded, Then batch number, site and administering clinician are captured
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-09 CSMC   |   Feature: CSMC-F02 Child Health
+Phase: Phase 2
+BRD Trace: BR-CSMC-020",Immunisation schedule reference; Status calculation; Batch traceability fields; Tests,Must; Module,CSMC-US-005,CSMC,EP-09,CSMC-F02,5,Must,Module,Backlog,Phase 2,BR-CSMC-020
+[CSMC-US-006] Send vaccination reminders,Product Backlog,Important,,,,"As a Parent / Guardian, I want a reminder when my child's vaccination is due, so that I do not miss the immunisation window.
+
+ACCEPTANCE CRITERIA
+- Given a vaccination becomes due within a configurable lead time, Then a reminder is dispatched to the guardian via MHWA or SMS
+
+Story Points: 3   |   Priority: Should   |   Squad: Module
+Epic: EP-09 CSMC   |   Feature: CSMC-F02 Child Health
+Phase: Phase 2
+BRD Trace: BR-CSMC-070",Reminder job; MHWA/SMS dispatch; Tests,Should; Module,CSMC-US-006,CSMC,EP-09,CSMC-F02,3,Should,Module,Backlog,Phase 2,BR-CSMC-070
+[CSMC-US-007] Capture sexual and reproductive health services,Product Backlog,Urgent,,,,"As a Professional Nurse, I want record family planning and other SRH services provided, so that reproductive health activity is documented and reportable.
+
+ACCEPTANCE CRITERIA
+- Given an SRH consultation, Then the service type, method provided and follow-up date are captured
+- Given SRH records are captured, Then they follow the same confidentiality and access rules as all clinical data
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-09 CSMC   |   Feature: CSMC-F03 SRH & National Reporting
+Phase: Phase 2
+BRD Trace: BR-CSMC-030",SRHRecord entity; Service type reference data; Tests,Must; Module,CSMC-US-007,CSMC,EP-09,CSMC-F03,5,Must,Module,Backlog,Phase 2,BR-CSMC-030
+[CSMC-US-008] Classify MC&SRH cases for national reporting,Blocked / Not Ready,Urgent,,,,"As a Reporting Analyst, I want each MC&SRH case classified against national reporting categories, so that DHIS submissions are accurate and complete.
+
+ACCEPTANCE CRITERIA
+- Given a MC&SRH record is saved, Then a national reporting classification is assigned and validated against the reference list
+- Given classifications exist, Then they aggregate correctly into the DHIS export produced by RPTA
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-09 CSMC   |   Feature: CSMC-F03 SRH & National Reporting
+Phase: Phase 2
+BRD Trace: BR-CSMC-060
+
+FLAGGED: Exact DHIS field mapping is BRD Open Item OI-011 — confirm with DoH before build.",Classification reference data; Validation; RPTA aggregation feed; Tests,Must; Module; Blocked,CSMC-US-008,CSMC,EP-09,CSMC-F03,5,Must,Module,Backlog,Phase 2,BR-CSMC-060
+[CSMC-US-009] Generate and authenticate MC&SRH documentation,Product Backlog,Important,,,,"As a Professional Nurse, I want generate growth charts, referral letters and other MC&SRH documents, so that patients leave with the documentation they need.
+
+ACCEPTANCE CRITERIA
+- Given a document is generated, Then it carries the clinician's details, the clinic and a generation timestamp
+
+Story Points: 3   |   Priority: Should   |   Squad: Module
+Epic: EP-09 CSMC   |   Feature: CSMC-F03 SRH & National Reporting
+Phase: Phase 2
+BRD Trace: BR-CSMC-040, BR-CSMC-050",Document templates; PDF generation; Tests,Should; Module,CSMC-US-009,CSMC,EP-09,CSMC-F03,3,Should,Module,Backlog,Phase 2,"BR-CSMC-040, BR-CSMC-050"
+[PHRM-US-001] View the dispensing queue,Sprint 2,Urgent,2026-08-24,2026-09-04,,"As a Pharmacist, I want see prescriptions awaiting dispensing in priority order, so that I work through the queue efficiently and patients are not left waiting.
+
+ACCEPTANCE CRITERIA
+- Given prescriptions are issued, Then they appear in my dispensing queue within 5 seconds ordered by triage priority then time issued
+- Given I open a prescription, Then I see the patient, prescriber, items, and the clinical context needed to dispense safely
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-10 PHRM   |   Feature: PHRM-F01 Prescription Review & Dispensing
+Phase: MVP0
+BRD Trace: BR-PHRM-010",Dispensing queue endpoint; Real-time update; Priority ordering; Tests,Must; Module,PHRM-US-001,PHRM,EP-10,PHRM-F01,5,Must,Module,Sprint 2,MVP0,BR-PHRM-010
+[PHRM-US-002] Query a prescription with the prescriber in real time,Sprint 3,Urgent,2026-09-07,2026-09-18,,"As a Assistant Pharmacist, I want raise a query on a prescription and send it back to the prescriber for ratification, so that prescribing errors are corrected before the patient is harmed.
+
+ACCEPTANCE CRITERIA
+- Given I identify a problem, When I raise a query, Then the prescriber is notified in real time and the prescription is held
+- Given a prescription is out of standard treatment guidelines, Then it is flagged with an early-warning indicator before I even open it
+- Given the prescriber responds, Then I am notified and the prescription returns to my queue with the response visible
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-10 PHRM   |   Feature: PHRM-F01 Prescription Review & Dispensing
+Phase: MVP0
+BRD Trace: BR-PHRM-010, BR-PHRM-030",Query/collaboration model; Real-time notification; Guideline deviation flagging; Hold state; Tests,Must; Module,PHRM-US-002,PHRM,EP-10,PHRM-F01,8,Must,Module,Sprint 3,MVP0,"BR-PHRM-010, BR-PHRM-030"
+[PHRM-US-003] Alert on drug interactions and contra-indications,Sprint 3,Urgent,2026-09-07,2026-09-18,,"As a Pharmacist, I want be alerted to drug-drug and drug-disease interactions and contra-indications before dispensing, so that I do not dispense a combination that will harm the patient.
+
+ACCEPTANCE CRITERIA
+- Given a prescription contains an interacting combination, Then a severity-ranked alert is displayed before dispensing can proceed
+- Given a high-severity alert, Then dispensing requires an explicit override with a recorded clinical reason
+- Given the patient has a recorded condition or allergy that contra-indicates an item, Then the alert fires at both prescribing and dispensing
+- Given an override is recorded, Then it is audit-logged and reportable
+
+Story Points: 13   |   Priority: Must   |   Squad: Module
+Epic: EP-10 PHRM   |   Feature: PHRM-F01 Prescription Review & Dispensing
+Phase: MVP0
+BRD Trace: BR-PHRM-040, BR-PHRM-170",Interaction reference data source; Severity ranking; Blocking override workflow; Prescribe-side + dispense-side hooks; Audit hook; Clinical validation; Tests,Must; Module; Spike,PHRM-US-003,PHRM,EP-10,PHRM-F01,13,Must,Module,Sprint 3,MVP0,"BR-PHRM-040, BR-PHRM-170"
+[PHRM-US-004] Enforce standard treatment guidelines,Sprint 4,Urgent,2026-09-21,2026-10-02,,"As a Pharmacist, I want the system to prevent dispensing outside standard treatment guidelines without authorised override, so that prescribing quality is maintained across all facilities.
+
+ACCEPTANCE CRITERIA
+- Given an item falls outside the applicable guideline, When dispensing is attempted, Then it is blocked pending an authorised override
+- Given an override is applied, Then the authorising user, reason and timestamp are recorded
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-10 PHRM   |   Feature: PHRM-F01 Prescription Review & Dispensing
+Phase: MVP0
+BRD Trace: BR-PHRM-020",Guideline reference data; Guideline evaluation engine; Authorised override role check; Audit hook; Tests,Must; Module,PHRM-US-004,PHRM,EP-10,PHRM-F01,8,Must,Module,Sprint 4,MVP0,BR-PHRM-020
+[PHRM-US-005] Decline to dispense with a recorded reason,Sprint 4,Urgent,2026-09-21,2026-10-02,,"As a Pharmacist, I want decline to dispense where clinically inappropriate and record why, so that a patient who already holds sufficient medication is not given more.
+
+ACCEPTANCE CRITERIA
+- Given a patient has an unexpired prior dispensing of the same item, Then I am warned of the potential duplication with the prior dispensing date and facility
+- Given I decline to dispense, Then a reason code is mandatory, the prescriber is notified and the decision is audit-logged
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-10 PHRM   |   Feature: PHRM-F01 Prescription Review & Dispensing
+Phase: MVP0
+BRD Trace: BR-PHRM-060",Duplicate-dispensing detection across clinics; Decline workflow + reason codes; Prescriber notification; Audit hook; Tests,Must; Module,PHRM-US-005,PHRM,EP-10,PHRM-F01,5,Must,Module,Sprint 4,MVP0,BR-PHRM-060
+[PHRM-US-006] Dispense flexible or partial quantities,Sprint 5,Urgent,2026-10-05,2026-10-16,,"As a Pharmacist, I want dispense a partial quantity of a pre-packed item and have stock update accordingly, so that stock records stay accurate when full packs are not dispensed.
+
+ACCEPTANCE CRITERIA
+- Given a pre-packed item, When I dispense a partial quantity, Then the stock ledger is decremented by the exact quantity dispensed
+- Given concurrent dispensing at the same clinic, Then no stock update is lost and the ledger remains consistent
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-10 PHRM   |   Feature: PHRM-F01 Prescription Review & Dispensing
+Phase: MVP0
+BRD Trace: BR-PHRM-180",Partial quantity handling; Transactional stock decrement; Concurrency test; Tests,Must; Module,PHRM-US-006,PHRM,EP-10,PHRM-F01,5,Must,Module,Sprint 5,MVP0,BR-PHRM-180
+[PHRM-US-007] Dispense to a designated representative,Sprint 5,Urgent,2026-10-05,2026-10-16,,"As a Pharmacist, I want capture the details of a person collecting on the patient's behalf, so that collection by a family member is traceable.
+
+ACCEPTANCE CRITERIA
+- Given medication is collected by someone other than the patient, Then the representative's name, ID number and relationship are mandatory before dispensing completes
+
+Story Points: 3   |   Priority: Must   |   Squad: Module
+Epic: EP-10 PHRM   |   Feature: PHRM-F01 Prescription Review & Dispensing
+Phase: MVP0
+BRD Trace: BR-PHRM-080",Representative capture fields; Mandatory validation; Tests,Must; Module,PHRM-US-007,PHRM,EP-10,PHRM-F01,3,Must,Module,Sprint 5,MVP0,BR-PHRM-080
+[PHRM-US-008] Allow a prescriber to dispense directly,Sprint 6,Important,2026-10-19,2026-10-30,,"As a Medical Officer, I want dispense directly where no post-basic pharmacist assistant is available, so that patients at small facilities still receive their medication.
+
+ACCEPTANCE CRITERIA
+- Given I hold a licensed prescriber role and no dispenser is on duty, Then I can complete dispensing myself and the action is flagged as prescriber-dispensed for reporting
+
+Story Points: 5   |   Priority: Should   |   Squad: Module
+Epic: EP-10 PHRM   |   Feature: PHRM-F01 Prescription Review & Dispensing
+Phase: MVP0
+BRD Trace: BR-PHRM-050",Role-conditional dispensing path; Prescriber-dispensed flag; Tests,Should; Module,PHRM-US-008,PHRM,EP-10,PHRM-F01,5,Should,Module,Sprint 6,MVP0,BR-PHRM-050
+[PHRM-US-018] Support Patient Named prescribing and dispensing,Sprint 2,Urgent,2026-08-24,2026-09-04,,"As a Pharmacist, I want every prescription and dispensing event bound to a named, identified patient, so that medication is never issued against an anonymous or generic record, which is what makes duplication and fraud detectable.
+
+ACCEPTANCE CRITERIA
+- Given a prescription is created, Then it must be bound to a valid MPI number and cannot be saved against an unidentified patient
+- Given a dispensing event occurs, Then the patient identity is carried through to the dispensing record and the stock movement
+- Given a patient's identity cannot be established, Then dispensing is blocked and routed to the manual verification path rather than proceeding anonymously
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-10 PHRM   |   Feature: PHRM-F01 Prescription Review & Dispensing
+Phase: MVP0
+BRD Trace: BR-PHRM-090",MPI binding constraint on Prescription and DispensingRecord; Identity precondition guard at dispensing; Manual verification routing; Tests,Must; Module,PHRM-US-018,PHRM,EP-10,PHRM-F01,5,Must,Module,Sprint 2,MVP0,BR-PHRM-090
+[PHRM-US-009] Restrict prescribing and dispensing to licensed users,Sprint 2,Urgent,2026-08-24,2026-09-04,,"As a Compliance Officer, I want only licensed prescribers and dispensers able to perform those actions, so that we remain compliant with pharmacy legislation.
+
+ACCEPTANCE CRITERIA
+- Given a user does not hold a licensed prescriber or dispenser role, Then the relevant functions are neither visible nor callable via API
+- Given a licence expiry date is recorded and passes, Then the user's prescribing or dispensing capability is automatically suspended
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-10 PHRM   |   Feature: PHRM-F02 Licensing, Formulary & Access Control
+Phase: MVP0
+BRD Trace: BR-PHRM-100",Licence fields on user profile; Expiry monitoring job; Automatic capability suspension; API guards; Tests,Must; Module,PHRM-US-009,PHRM,EP-10,PHRM-F02,5,Must,Module,Sprint 2,MVP0,BR-PHRM-100
+[PHRM-US-010] Restrict prescribing to the approved formulary,Blocked / Not Ready,Urgent,,,,"As a Pharmacist, I want prescribing and dispensing limited to formulary medication, so that clinical and cost governance is enforced by the system rather than by memory.
+
+ACCEPTANCE CRITERIA
+- Given an item is not on the tenant's formulary, Then it cannot be selected when prescribing
+- Given the formulary is updated, Then changes take effect without a code deployment
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-10 PHRM   |   Feature: PHRM-F02 Licensing, Formulary & Access Control
+Phase: MVP0
+BRD Trace: BR-PHRM-130
+
+FLAGGED: Local-vs-national formulary source of truth is BRD Open Item OI-012 — architecture decision needed before build.",Formulary entity + admin maintenance; Prescribing selection restriction; Tests,Must; Module; Blocked,PHRM-US-010,PHRM,EP-10,PHRM-F02,8,Must,Module,Sprint 3,MVP0,BR-PHRM-130
+[PHRM-US-011] Restrict PBPAs to their scheduled clinics,Sprint 5,Urgent,2026-10-05,2026-10-16,,"As a Dispensary Manager, I want post-basic pharmacist assistants restricted to their scheduled range of clinics, so that dispensing supervision arrangements are respected.
+
+ACCEPTANCE CRITERIA
+- Given a PBPA is scheduled to specific clinics, When they attempt to dispense at another clinic, Then it is blocked
+- Given a presiding manager authorises an exception, Then dispensing is permitted and the override is audit-logged
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-10 PHRM   |   Feature: PHRM-F02 Licensing, Formulary & Access Control
+Phase: MVP0
+BRD Trace: BR-PHRM-160",PBPA schedule model; Clinic restriction enforcement; Manager override workflow; Audit hook; Tests,Must; Module,PHRM-US-011,PHRM,EP-10,PHRM-F02,5,Must,Module,Sprint 5,MVP0,BR-PHRM-160
+[PHRM-US-012] Prevent dispensing of expired medication,Sprint 3,Urgent,2026-09-07,2026-09-18,,"As a Pharmacist, I want the system to hard-block dispensing of expired stock at the point of scan, so that no patient ever receives expired medication.
+
+ACCEPTANCE CRITERIA
+- Given an item's expiry date has passed, When it is scanned at dispensing, Then it is blocked with no override available to any role
+- Given stock is approaching expiry within a configurable window, Then it appears on an expiry-warning report
+- Given expired stock is identified, Then it can be written off through an audited adjustment
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-10 PHRM   |   Feature: PHRM-F03 Stock Control & Expiry Management
+Phase: MVP0
+BRD Trace: BR-PHRM-110",Expiry tracking on StockItem; Point-of-scan hard block; Expiry warning report; Write-off workflow; Tests,Must; Module,PHRM-US-012,PHRM,EP-10,PHRM-F03,8,Must,Module,Sprint 3,MVP0,BR-PHRM-110
+[PHRM-US-013] Assign unique item numbering,Sprint 5,Important,2026-10-05,2026-10-16,,"As a Pharmacist, I want every prescribed and dispensed item to carry a unique incrementing serial number, so that individual items and their repeats are traceable end to end.
+
+ACCEPTANCE CRITERIA
+- Given an item is prescribed, Then it receives a unique serial number, with repeats numbered sequentially against the original
+
+Story Points: 5   |   Priority: Should   |   Squad: Module
+Epic: EP-10 PHRM   |   Feature: PHRM-F03 Stock Control & Expiry Management
+Phase: MVP0
+BRD Trace: BR-PHRM-120",Serial number generation scheme; Repeat sequencing; Tests,Should; Module,PHRM-US-013,PHRM,EP-10,PHRM-F03,5,Should,Module,Sprint 5,MVP0,BR-PHRM-120
+[PHRM-US-014] Maintain the stock ledger,Sprint 4,Urgent,2026-09-21,2026-10-02,,"As a Stock Control Manager, I want an accurate real-time view of stock on hand per item per clinic, so that I can see what we have and what we are about to run out of.
+
+ACCEPTANCE CRITERIA
+- Given dispensing or receipting occurs, Then the ledger reflects the movement immediately and transactionally
+- Given stock falls below a configured reorder level, Then a reorder alert is raised
+- Given a stock count is performed, Then variances are recorded through an audited adjustment rather than a silent overwrite
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-10 PHRM   |   Feature: PHRM-F03 Stock Control & Expiry Management
+Phase: MVP0
+BRD Trace: BR-PHRM-180",StockItem + StockMovement entities; Transactional consistency; Reorder level alerting; Audited adjustment workflow; Tests,Must; Module,PHRM-US-014,PHRM,EP-10,PHRM-F03,8,Must,Module,Sprint 4,MVP0,BR-PHRM-180
+[PHRM-US-015] Order stock with facility-manager authorisation,Sprint 5,Urgent,2026-10-05,2026-10-16,,"As a Stock Control Manager, I want raise a stock order that requires facility-manager authorisation before submission, so that procurement governance is enforced.
+
+ACCEPTANCE CRITERIA
+- Given I raise an order, Then it cannot be submitted until a facility manager authorises it
+- Given an order is authorised, Then the authorising user and timestamp are recorded
+- Given an order is submitted, Then it is transmitted against the Master Procurement Catalogue
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-10 PHRM   |   Feature: PHRM-F03 Stock Control & Expiry Management
+Phase: MVP0
+BRD Trace: BR-PHRM-190, BR-PHRM-200",StockOrder entity + approval workflow; Authorisation role check; Master Procurement Catalogue integration; Audit hook; Tests,Must; Module,PHRM-US-015,PHRM,EP-10,PHRM-F03,5,Must,Module,Sprint 5,MVP0,"BR-PHRM-190, BR-PHRM-200"
+[PHRM-US-016] Link to national pick-up points via SYNCH,Sprint 6,Urgent,2026-10-19,2026-10-30,,"As a Pharmacist, I want access the national master list of CCMDD pick-up points, so that patients can be assigned to a valid collection location.
+
+ACCEPTANCE CRITERIA
+- Given I search pick-up points, Then results come from the SYNCH master list and can be filtered by area
+- Given SYNCH is unavailable, Then a cached list is used and the staleness is clearly indicated
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-10 PHRM   |   Feature: PHRM-F03 Stock Control & Expiry Management
+Phase: MVP0
+BRD Trace: BR-PHRM-150",SYNCH integration; Local cache + staleness indicator; Tests,Must; Module,PHRM-US-016,PHRM,EP-10,PHRM-F03,5,Must,Module,Sprint 6,MVP0,BR-PHRM-150
+[PHRM-US-017] Communicate with pick-up points and trace patients,Sprint 6,Urgent,2026-10-19,2026-10-30,,"As a Pharmacist, I want communicate parcel readiness to pick-up points and trace patients who have not collected, so that chronic patients do not silently default on their medication.
+
+ACCEPTANCE CRITERIA
+- Given a parcel is dispatched, Then the pick-up point is notified and collection status is tracked
+- Given a parcel is uncollected beyond a configured period, Then the patient appears on a tracing work list
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-10 PHRM   |   Feature: PHRM-F03 Stock Control & Expiry Management
+Phase: MVP0
+BRD Trace: BR-PHRM-070",Parcel status tracking; Pick-up point notification; Uncollected tracing list; Tests,Must; Module,PHRM-US-017,PHRM,EP-10,PHRM-F03,5,Must,Module,Sprint 6,MVP0,BR-PHRM-070
+[CASE-US-001] Create a case,Product Backlog,Urgent,,,,"As a Case Manager, I want create a case linked to one or more consultations with a responsible owner, so that coordinated follow-up has a named owner and a record.
+
+ACCEPTANCE CRITERIA
+- Given a patient requires coordinated follow-up, When I create a case, Then it is linked to the triggering consultation(s) and assigned a responsible case manager
+- Given a case is created, Then it appears on the assigned case manager's work list
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-11 CASE   |   Feature: CASE-F01 Case Lifecycle
+Phase: Phase 3
+BRD Trace: BR-CASE-010",Case entity; Consultation linkage; Work list; Tests,Must; Module,CASE-US-001,CASE,EP-11,CASE-F01,5,Must,Module,Backlog,Phase 3,BR-CASE-010
+[CASE-US-002] Progress a case through its status lifecycle,Product Backlog,Urgent,,,,"As a Case Manager, I want move a case through Open, In Progress, Escalated and Closed with timestamped transitions, so that case progress is visible and measurable.
+
+ACCEPTANCE CRITERIA
+- Given a case exists, Then status transitions follow the defined lifecycle and invalid transitions are rejected
+- Given a status changes, Then the transition, actor and timestamp are recorded
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-11 CASE   |   Feature: CASE-F01 Case Lifecycle
+Phase: Phase 3
+BRD Trace: BR-CASE-020",Case state machine; Transition validation; Audit hook; Tests,Must; Module,CASE-US-002,CASE,EP-11,CASE-F01,5,Must,Module,Backlog,Phase 3,BR-CASE-020
+[CASE-US-003] Close a case with a recorded outcome,Product Backlog,Urgent,,,,"As a Case Manager, I want close a case only when an outcome is recorded, so that we can report on what case management actually achieved.
+
+ACCEPTANCE CRITERIA
+- Given I attempt to close a case without an outcome, Then closure is blocked with a clear message
+- Given an outcome is recorded, Then the case closes and becomes read-only except through audited amendment
+
+Story Points: 3   |   Priority: Must   |   Squad: Module
+Epic: EP-11 CASE   |   Feature: CASE-F01 Case Lifecycle
+Phase: Phase 3
+BRD Trace: BR-CASE-070",Outcome reference data; Closure validation; Tests,Must; Module,CASE-US-003,CASE,EP-11,CASE-F01,3,Must,Module,Backlog,Phase 3,BR-CASE-070
+[CASE-US-004] Record append-only case notes,Product Backlog,Urgent,,,,"As a Case Manager, I want add case notes that cannot be edited or deleted after saving, so that the case narrative is trustworthy.
+
+ACCEPTANCE CRITERIA
+- Given I save a case note, Then it is attributed and timestamped and cannot subsequently be altered or removed
+- Given a correction is needed, Then a new note referencing the original is added instead
+
+Story Points: 3   |   Priority: Must   |   Squad: Module
+Epic: EP-11 CASE   |   Feature: CASE-F01 Case Lifecycle
+Phase: Phase 3
+BRD Trace: BR-CASE-060",Append-only note model; Correction pattern; Tests,Must; Module,CASE-US-004,CASE,EP-11,CASE-F01,3,Must,Module,Backlog,Phase 3,BR-CASE-060
+[CASE-US-005] Escalate a case from a clinical module,Product Backlog,Urgent,,,,"As a Professional Nurse, I want escalate directly from a consultation or assessment into a case, so that high-risk findings are acted on immediately.
+
+ACCEPTANCE CRITERIA
+- Given I am in a consultation or assessment, When I escalate, Then a case is created retaining full traceability to the triggering record
+- Given an assessment breaches a configured risk threshold, Then a case is created automatically without manual action
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-11 CASE   |   Feature: CASE-F02 Escalation & Collaboration
+Phase: Phase 3
+BRD Trace: BR-CASE-040",Escalation endpoints from CSAC/CSCC/CSMC/ASMT; Traceability linkage; Threshold automation; Tests,Must; Module,CASE-US-005,CASE,EP-11,CASE-F02,5,Must,Module,Backlog,Phase 3,BR-CASE-040
+[CASE-US-006] Collaborate on a case across disciplines,Product Backlog,Important,,,,"As a Social Worker, I want multiple assigned providers able to view and update the same case within their permitted scope, so that multi-disciplinary care is genuinely coordinated.
+
+ACCEPTANCE CRITERIA
+- Given multiple providers are assigned, Then each can view and contribute within their role permissions
+- Given a user is not assigned to a case and is not in the supervisory chain, Then the case is not visible to them
+
+Story Points: 5   |   Priority: Should   |   Squad: Module
+Epic: EP-11 CASE   |   Feature: CASE-F02 Escalation & Collaboration
+Phase: Phase 3
+BRD Trace: BR-CASE-050",Multi-assignee model; Visibility rules incl. supervisory chain; Tests,Should; Module,CASE-US-006,CASE,EP-11,CASE-F02,5,Should,Module,Backlog,Phase 3,BR-CASE-050
+[CASE-US-007] Attach an intervention plan to a case,Product Backlog,Urgent,,,,"As a Case Manager, I want record an intervention plan with target dates and outcomes, so that the case has a plan, not just a history.
+
+ACCEPTANCE CRITERIA
+- Given a case exists, Then I can record intervention actions with owners and target dates, and mark each complete with an outcome
+- Given a target date passes without completion, Then the action is flagged overdue on the case manager's work list
+
+Story Points: 3   |   Priority: Must   |   Squad: Module
+Epic: EP-11 CASE   |   Feature: CASE-F02 Escalation & Collaboration
+Phase: Phase 3
+BRD Trace: BR-CASE-030",CaseInterventionPlan entity; Overdue detection; Tests,Must; Module,CASE-US-007,CASE,EP-11,CASE-F02,3,Must,Module,Backlog,Phase 3,BR-CASE-030
+[ASMT-US-001] Configure an assessment template,Blocked / Not Ready,Urgent,,,,"As a Clinic Manager, I want build an assessment form with questions, response types and scoring rules without a code change, so that new screening tools can be introduced quickly.
+
+ACCEPTANCE CRITERIA
+- Given I build a template, Then I can define questions, response types (numeric, single-select, multi-select, free text) and per-response scores
+- Given a template is published, Then it becomes available to clinicians for the modules it is assigned to
+- Given a template is in use, Then editing it creates a new version rather than mutating the published one
+
+Story Points: 13   |   Priority: Must   |   Squad: Module
+Epic: EP-12 ASMT   |   Feature: ASMT-F01 Assessment Templates
+Phase: Phase 3
+BRD Trace: BR-ASMT-010, BR-ASMT-050
+
+FLAGGED: Build-vs-configure approach for the template builder is BRD Open Item OI-013.",AssessmentTemplate entity + versioning; Template builder UI; Response type library; Scoring rule engine; Tests,Must; Module; Blocked; Spike,ASMT-US-001,ASMT,EP-12,ASMT-F01,13,Must,Module,Backlog,Phase 3,"BR-ASMT-010, BR-ASMT-050"
+[ASMT-US-002] Version assessment templates,Product Backlog,Urgent,,,,"As a Reporting Analyst, I want completed assessments to retain the template version they were answered against, so that historical results remain interpretable after the template changes.
+
+ACCEPTANCE CRITERIA
+- Given a template is revised, Then previously completed assessments retain and display their original version and scoring
+- Given I report across versions, Then version differences are visible rather than silently aggregated
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-12 ASMT   |   Feature: ASMT-F01 Assessment Templates
+Phase: Phase 3
+BRD Trace: BR-ASMT-010",Version pinning on response; Version-aware reporting; Tests,Must; Module,ASMT-US-002,ASMT,EP-12,ASMT-F01,5,Must,Module,Backlog,Phase 3,BR-ASMT-010
+[ASMT-US-003] Complete an assessment and calculate a score,Product Backlog,Urgent,,,,"As a Professional Nurse, I want complete an assessment and see the calculated score and risk category immediately, so that I can act on the result during the consultation.
+
+ACCEPTANCE CRITERIA
+- Given I complete all required questions, Then the score and risk category are calculated and displayed immediately
+- Given required questions are unanswered, Then submission is blocked with the outstanding items highlighted
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-12 ASMT   |   Feature: ASMT-F02 Assessment Completion & Scoring
+Phase: Phase 3
+BRD Trace: BR-ASMT-020",Scoring engine execution; Completion validation; Result display; Tests,Must; Module,ASMT-US-003,ASMT,EP-12,ASMT-F02,8,Must,Module,Backlog,Phase 3,BR-ASMT-020
+[ASMT-US-004] Auto-escalate a high-risk assessment result,Product Backlog,Urgent,,,,"As a Case Manager, I want assessments meeting a high-risk threshold to automatically generate a referral or case, so that high-risk patients are never dependent on someone remembering to escalate.
+
+ACCEPTANCE CRITERIA
+- Given a result meets the configured high-risk threshold, Then a CASE record is created in the same transaction and linked to the assessment
+- Given an auto-escalation occurs, Then it cannot be dismissed without a recorded clinical rationale
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-12 ASMT   |   Feature: ASMT-F02 Assessment Completion & Scoring
+Phase: Phase 3
+BRD Trace: BR-ASMT-030",Threshold configuration; Transactional CASE creation; Dismissal-with-rationale workflow; Tests,Must; Module,ASMT-US-004,ASMT,EP-12,ASMT-F02,8,Must,Module,Backlog,Phase 3,BR-ASMT-030
+[ASMT-US-005] View assessment history,Product Backlog,Urgent,,,,"As a Professional Nurse, I want see all previous assessments for a patient with their scores over time, so that I can see whether the patient's risk is improving or worsening.
+
+ACCEPTANCE CRITERIA
+- Given prior assessments exist, Then they are listed chronologically with scores trended where the template is comparable
+
+Story Points: 3   |   Priority: Must   |   Squad: Module
+Epic: EP-12 ASMT   |   Feature: ASMT-F02 Assessment Completion & Scoring
+Phase: Phase 3
+BRD Trace: BR-ASMT-040",Assessment history query; Trend display; Tests,Must; Module,ASMT-US-005,ASMT,EP-12,ASMT-F02,3,Must,Module,Backlog,Phase 3,BR-ASMT-040
+[ASMT-US-006] Complete a self-administered assessment,Product Backlog,Medium,,,,"As a Patient / Employee, I want complete an assessment myself on the mobile app, so that screening can happen before I even reach the clinic.
+
+ACCEPTANCE CRITERIA
+- Given a template is flagged self-administrable, Then it is available to me in MHWA and results flow to the clinic on submission
+
+Story Points: 5   |   Priority: Could   |   Squad: Module
+Epic: EP-12 ASMT   |   Feature: ASMT-F02 Assessment Completion & Scoring
+Phase: Phase 3
+BRD Trace: BR-ASMT-010, BR-MHWA-060",Self-administrable flag; MHWA rendering; Result routing; Tests,Could; Module,ASMT-US-006,ASMT,EP-12,ASMT-F02,5,Could,Module,Backlog,Phase 3,"BR-ASMT-010, BR-MHWA-060"
+[RPTA-US-001] View the clinic operational dashboard,Product Backlog,Urgent,,,,"As a Clinic Manager, I want see patient volumes, waiting times and consultation throughput for my clinic, so that I can manage my clinic's performance daily rather than monthly.
+
+ACCEPTANCE CRITERIA
+- Given I open the dashboard, Then I see today's headcount, average waiting time, throughput by station and current queue depth
+- Given the 120-minute waiting-time target is breached, Then that indicator is visually flagged
+- Given the dashboard is scoped to me, Then I see only clinics I am assigned to
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-13 RPTA   |   Feature: RPTA-F01 Operational Dashboards
+Phase: Phase 2
+BRD Trace: BR-RPTA-010",Dashboard aggregation endpoints; Chart components; KPI threshold flagging; Scoping; Tests,Must; Module,RPTA-US-001,RPTA,EP-13,RPTA-F01,8,Must,Module,Backlog,Phase 2,BR-RPTA-010
+[RPTA-US-002] Report on waiting times,Product Backlog,Urgent,,,,"As a Clinic Manager, I want a waiting-time report broken down by stage of the patient journey, so that I can find where the bottleneck actually is.
+
+ACCEPTANCE CRITERIA
+- Given waiting-time timestamps exist, Then the report shows time spent at registration, triage, consultation and pharmacy separately
+- Given I filter by date range and station, Then results recalculate accordingly
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-13 RPTA   |   Feature: RPTA-F01 Operational Dashboards
+Phase: Phase 2
+BRD Trace: BR-RPTA-010",Stage-level aggregation from RECQ log; Report UI + filters; Tests,Must; Module,RPTA-US-002,RPTA,EP-13,RPTA-F01,5,Must,Module,Backlog,Phase 2,BR-RPTA-010
+[RPTA-US-003] Report headcount and visit statistics,Product Backlog,Urgent,,,,"As a Reporting Analyst, I want headcount and visit statistics by clinic, service stream and visit type, so that activity levels can be tracked and compared.
+
+ACCEPTANCE CRITERIA
+- Given visits exist, Then headcount is reported by clinic, date, service stream and visit type
+- Given I export the report, Then the export matches exactly what is displayed on screen
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-13 RPTA   |   Feature: RPTA-F01 Operational Dashboards
+Phase: Phase 2
+BRD Trace: BR-RPTA-010",Headcount aggregation; Export parity test; Tests,Must; Module,RPTA-US-003,RPTA,EP-13,RPTA-F01,5,Must,Module,Backlog,Phase 2,BR-RPTA-010
+[RPTA-US-004] Produce the DHIS monthly submission,Blocked / Not Ready,Urgent,,,,"As a Reporting Analyst, I want generate the DHIS monthly report in the required national format, so that statutory submission does not require manual collation.
+
+ACCEPTANCE CRITERIA
+- Given a reporting month closes, Then the DHIS submission file is generated in the prescribed format from classified clinical data
+- Given source data is incomplete, Then the report flags gaps rather than silently reporting zeroes
+- Given the file is generated, Then generation is audit-logged with the generating user
+
+Story Points: 13   |   Priority: Must   |   Squad: Module
+Epic: EP-13 RPTA   |   Feature: RPTA-F02 Statutory & Platform Reporting
+Phase: Phase 2
+BRD Trace: BR-RPTA-020
+
+FLAGGED: Field mapping and submission transport (file vs API) is BRD Open Item OI-011 — must be confirmed with DoH before this story is sprint-ready.",DHIS format mapping; Aggregation from CSMC/CSAC classifications; Completeness validation; Export service; Tests,Must; Module; Blocked; Spike,RPTA-US-004,RPTA,EP-13,RPTA-F02,13,Must,Module,Backlog,Phase 2,BR-RPTA-020
+[RPTA-US-005] View the platform-wide Super Admin dashboard,Product Backlog,Urgent,,,,"As a Super Admin, I want a cross-tenant view of tenant activity, module adoption and system health, so that I can oversee the entire platform estate.
+
+ACCEPTANCE CRITERIA
+- Given multiple tenants exist, Then I see activity, adoption and health metrics across all of them
+- Given I am the only role permitted cross-tenant visibility, Then every cross-tenant query I run is audit-logged
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-13 RPTA   |   Feature: RPTA-F02 Statutory & Platform Reporting
+Phase: Phase 2
+BRD Trace: BR-RPTA-030",Cross-tenant aggregation; Privileged access audit; Dashboard UI; Tests,Must; Module,RPTA-US-005,RPTA,EP-13,RPTA-F02,8,Must,Module,Backlog,Phase 2,BR-RPTA-030
+[RPTA-US-006] Enforce tenant isolation in all reporting,Product Backlog,Urgent,,,,"As a Security Architect, I want tenant-scoped reports to be structurally incapable of returning another tenant's data, so that reporting cannot become a data-leak path.
+
+ACCEPTANCE CRITERIA
+- Given any tenant-scoped report, Then the tenant filter is applied at the data layer and cannot be removed by parameter manipulation
+- Given a crafted request attempts cross-tenant reporting from a tenant role, Then it is rejected with 403 and audit-logged
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-13 RPTA   |   Feature: RPTA-F02 Statutory & Platform Reporting
+Phase: Phase 2
+BRD Trace: BR-RPTA-060",Data-layer enforced filtering; Parameter tampering tests; Security test suite,Must; Module,RPTA-US-006,RPTA,EP-13,RPTA-F02,8,Must,Module,Backlog,Phase 2,BR-RPTA-060
+[RPTA-US-007] Schedule automated report distribution,Product Backlog,Important,,,,"As a Clinic Manager, I want standard reports generated and emailed automatically on a schedule, so that I receive my weekly summary without requesting it.
+
+ACCEPTANCE CRITERIA
+- Given I configure a schedule and recipients, Then the report is generated and distributed at the configured cadence
+- Given distribution fails, Then the failure is logged and surfaced to the configuring user
+
+Story Points: 5   |   Priority: Should   |   Squad: Module
+Epic: EP-13 RPTA   |   Feature: RPTA-F02 Statutory & Platform Reporting
+Phase: Phase 2
+BRD Trace: BR-RPTA-040",ReportSchedule entity; Scheduler job; Email distribution; Failure surfacing; Tests,Should; Module,RPTA-US-007,RPTA,EP-13,RPTA-F02,5,Should,Module,Backlog,Phase 2,BR-RPTA-040
+[RPTA-US-008] Build an ad-hoc report,Product Backlog,Medium,,,,"As a Reporting Analyst, I want build my own report against data I am permitted to see, so that I can answer questions that standard reports do not cover.
+
+ACCEPTANCE CRITERIA
+- Given I build an ad-hoc query, Then available fields are limited to those my role and tenant permit
+- Given I run an expensive query, Then it is throttled or queued rather than degrading system performance for clinical users
+
+Story Points: 13   |   Priority: Could   |   Squad: Module
+Epic: EP-13 RPTA   |   Feature: RPTA-F02 Statutory & Platform Reporting
+Phase: Phase 2
+BRD Trace: BR-RPTA-050",Query builder UI; Permission-aware field catalogue; Query governor/throttling; Tests,Could; Module; Spike,RPTA-US-008,RPTA,EP-13,RPTA-F02,13,Could,Module,Backlog,Phase 2,BR-RPTA-050
+[MHWA-US-001] Authenticate as a self-service user,Product Backlog,Urgent,,,,"As a Patient / Employee, I want log into the mobile app with credentials appropriate to a patient rather than staff, so that I can access my own information securely.
+
+ACCEPTANCE CRITERIA
+- Given I hold a self-service account, When I authenticate, Then I receive a token scoped strictly to my own MPI
+- Given I attempt to access any other patient's record, Then it is denied and audit-logged
+- Given I have no staff role, Then no staff functionality is reachable via the app or its API
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-14 MHWA   |   Feature: MHWA-F01 Self-Service Core
+Phase: Phase 2
+BRD Trace: BR-MHWA-070",Patient auth flow separate from staff IAM; MPI-scoped token; Own-records-only enforcement; Security tests,Must; Module,MHWA-US-001,MHWA,EP-14,MHWA-F01,8,Must,Module,Backlog,Phase 2,BR-MHWA-070
+[MHWA-US-002] Surface only entitled modules in the app,Product Backlog,Urgent,,,,"As a Patient / Employee, I want the app to show only the self-service features my clinic actually offers, so that I am not shown functions that do not exist for me.
+
+ACCEPTANCE CRITERIA
+- Given my tenant has APPT disabled, Then no appointment booking features appear in my app
+- Given a module is enabled mid-session, Then the app reflects the change on next launch without requiring an app update
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-14 MHWA   |   Feature: MHWA-F01 Self-Service Core
+Phase: Phase 2
+BRD Trace: BR-MHWA business rule",Entitlement-driven feature manifest; Client-side dynamic navigation; Tests,Must; Module,MHWA-US-002,MHWA,EP-14,MHWA-F01,5,Must,Module,Backlog,Phase 2,BR-MHWA business rule
+[MHWA-US-003] Check queue status remotely,Product Backlog,Urgent,,,,"As a Patient / Employee, I want see my current queue position and estimated wait from my phone, so that I do not have to wait inside a crowded clinic.
+
+ACCEPTANCE CRITERIA
+- Given I hold an active queue token, Then my position and estimated wait are shown and refresh automatically
+- Given my turn is approaching, Then I receive a push notification
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-14 MHWA   |   Feature: MHWA-F01 Self-Service Core
+Phase: Phase 2
+BRD Trace: BR-MHWA-010",Queue status endpoint (patient-scoped); Push notification integration; Tests,Must; Module,MHWA-US-003,MHWA,EP-14,MHWA-F01,5,Must,Module,Backlog,Phase 2,BR-MHWA-010
+[MHWA-US-004] View my own health record summary,Product Backlog,Important,,,,"As a Patient / Employee, I want view a summary of my visits, medications and upcoming appointments, so that I can keep track of my own care.
+
+ACCEPTANCE CRITERIA
+- Given tenant policy defines what is exposed to patients, Then only those fields are visible in the app
+- Given clinically sensitive information is withheld by policy, Then its absence is handled gracefully without implying a data error
+
+Story Points: 8   |   Priority: Should   |   Squad: Module
+Epic: EP-14 MHWA   |   Feature: MHWA-F01 Self-Service Core
+Phase: Phase 2
+BRD Trace: BR-MHWA-050",Patient-facing record projection; Tenant exposure policy config; Tests,Should; Module,MHWA-US-004,MHWA,EP-14,MHWA-F01,8,Should,Module,Backlog,Phase 2,BR-MHWA-050
+[MHWA-US-005] Book and manage my appointments,Product Backlog,Urgent,,,,"As a Patient / Employee, I want book, view and request rescheduling of appointments in the app, so that I can arrange my care without calling the clinic.
+
+ACCEPTANCE CRITERIA
+- Given APPT is active for my tenant, Then I can see genuine availability and book a slot
+- Given I request a reschedule, Then the clinic is notified and I am told whether approval is required
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-14 MHWA   |   Feature: MHWA-F02 Self-Service Transactions
+Phase: Phase 2
+BRD Trace: BR-MHWA-020",APPT integration from mobile; Reschedule request flow; Tests,Must; Module,MHWA-US-005,MHWA,EP-14,MHWA-F02,8,Must,Module,Backlog,Phase 2,BR-MHWA-020
+[MHWA-US-006] Receive health reminders,Product Backlog,Important,,,,"As a Patient / Employee, I want push reminders for vaccinations and chronic medication refills, so that I do not miss important treatment milestones.
+
+ACCEPTANCE CRITERIA
+- Given CSMC is active and my child's vaccination is due, Then I receive a push reminder
+- Given CSCC is active and my refill is due, Then I receive a push reminder
+- Given I disable notifications, Then no push messages are sent but in-app reminders remain visible
+
+Story Points: 5   |   Priority: Should   |   Squad: Module
+Epic: EP-14 MHWA   |   Feature: MHWA-F02 Self-Service Transactions
+Phase: Phase 2
+BRD Trace: BR-MHWA-030, BR-MHWA-040",Push notification service; Per-type opt-out preferences; Tests,Should; Module,MHWA-US-006,MHWA,EP-14,MHWA-F02,5,Should,Module,Backlog,Phase 2,"BR-MHWA-030, BR-MHWA-040"
+[MHWA-US-007] Use the app on a low-end device with poor connectivity,Product Backlog,Urgent,,,,"As a Patient / Employee, I want the app to work on an entry-level Android phone with intermittent signal, so that the service is usable by the population it is meant to serve.
+
+ACCEPTANCE CRITERIA
+- Given a low-end Android device on the supported minimum specification, Then core screens load and function acceptably
+- Given connectivity drops, Then the app degrades gracefully with cached data and a clear offline indicator rather than failing
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-14 MHWA   |   Feature: MHWA-F02 Self-Service Transactions
+Phase: Phase 2
+BRD Trace: BR-MHWA NFR",Minimum device spec definition; Offline caching strategy; Graceful degradation UX; Device lab testing,Must; Module,MHWA-US-007,MHWA,EP-14,MHWA-F02,8,Must,Module,Backlog,Phase 2,BR-MHWA NFR
+[TELE-US-001] Initiate a video consultation,Blocked / Not Ready,Important,,,,"As a Professional Nurse, I want start a scheduled or ad-hoc video consultation with a patient, so that patients who cannot travel can still be seen.
+
+ACCEPTANCE CRITERIA
+- Given a scheduled telehealth appointment, When I start the session, Then the patient is notified and can join from MHWA or a secure link
+- Given the session starts, Then both parties' identities are verified before clinical discussion begins
+
+Story Points: 13   |   Priority: Should   |   Squad: Module
+Epic: EP-15 TELE   |   Feature: TELE-F01 Virtual Consultation
+Phase: Phase 3 (Requirements Pending)
+BRD Trace: BR-TELE-010
+
+NOT SPRINT-READY: This entire module is blocked pending a dedicated requirements-gathering exercise with clinical and legal stakeholders (BRD Open Item OI-015). Stories below are placeholders for planning and sizing only — they are NOT ready for sprint.",Video platform selection (architecture decision); Session initiation; Identity verification step; Tests,Should; Module; Blocked; Spike,TELE-US-001,TELE,EP-15,TELE-F01,13,Should,Module,Backlog,Phase 3 (Requirements Pending),BR-TELE-010
+[TELE-US-002] Capture clinical notes during a telehealth session,Blocked / Not Ready,Important,,,,"As a Professional Nurse, I want capture SOAP notes and diagnosis using the same structure as an in-person consultation, so that the clinical record is consistent regardless of channel.
+
+ACCEPTANCE CRITERIA
+- Given a telehealth session, Then the consultation record uses the same entity as in-person with a visit_channel flag set to telehealth
+
+Story Points: 5   |   Priority: Should   |   Squad: Module
+Epic: EP-15 TELE   |   Feature: TELE-F01 Virtual Consultation
+Phase: Phase 3 (Requirements Pending)
+BRD Trace: BR-TELE-020
+
+NOT SPRINT-READY: This entire module is blocked pending a dedicated requirements-gathering exercise with clinical and legal stakeholders (BRD Open Item OI-015). Stories below are placeholders for planning and sizing only — they are NOT ready for sprint.",Consultation entity extension; Channel flag; Tests,Should; Module; Blocked,TELE-US-002,TELE,EP-15,TELE-F01,5,Should,Module,Backlog,Phase 3 (Requirements Pending),BR-TELE-020
+[TELE-US-003] Prescribe during a telehealth consultation,Blocked / Not Ready,Important,,,,"As a Medical Officer, I want issue a prescription that the patient can collect at a physical point, so that remote consultation results in actual treatment.
+
+ACCEPTANCE CRITERIA
+- Given I prescribe remotely, Then the prescription routes to PHRM with a nominated collection point
+
+Story Points: 5   |   Priority: Should   |   Squad: Module
+Epic: EP-15 TELE   |   Feature: TELE-F01 Virtual Consultation
+Phase: Phase 3 (Requirements Pending)
+BRD Trace: BR-TELE-030
+
+NOT SPRINT-READY: This entire module is blocked pending a dedicated requirements-gathering exercise with clinical and legal stakeholders (BRD Open Item OI-015). Stories below are placeholders for planning and sizing only — they are NOT ready for sprint.",PHRM hand-off from telehealth; Collection point selection; Tests,Should; Module; Blocked,TELE-US-003,TELE,EP-15,TELE-F01,5,Should,Module,Backlog,Phase 3 (Requirements Pending),BR-TELE-030
+[TELE-US-004] Audit telehealth sessions,Blocked / Not Ready,Urgent,,,,"As a Compliance Officer, I want session start, end and participants recorded, so that remote consultations are as auditable as in-person ones.
+
+ACCEPTANCE CRITERIA
+- Given a session occurs, Then start time, end time and all participants are recorded in the audit log
+- Given video is not recorded by default, Then any recording requires explicit captured consent from the patient
+
+Story Points: 3   |   Priority: Must   |   Squad: Module
+Epic: EP-15 TELE   |   Feature: TELE-F01 Virtual Consultation
+Phase: Phase 3 (Requirements Pending)
+BRD Trace: BR-TELE-040
+
+NOT SPRINT-READY: This entire module is blocked pending a dedicated requirements-gathering exercise with clinical and legal stakeholders (BRD Open Item OI-015). Stories below are placeholders for planning and sizing only — they are NOT ready for sprint.",TelehealthSession entity; Consent capture; Encryption verification; Tests,Must; Module; Blocked,TELE-US-004,TELE,EP-15,TELE-F01,3,Must,Module,Backlog,Phase 3 (Requirements Pending),BR-TELE-040
+[OCCH-US-001] Capture a medical surveillance examination,Product Backlog,Urgent,,,,"As a Occupational Health Practitioner, I want record periodic, entry and exit medical examinations against the employee record, so that statutory occupational health surveillance obligations are met.
+
+ACCEPTANCE CRITERIA
+- Given an employee record exists, When I record a surveillance examination, Then examination type, date, findings and next-due date are captured
+- Given a surveillance examination becomes overdue, Then the employee appears on an overdue surveillance work list
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-16 OCCH   |   Feature: OCCH-F01 Medical Surveillance
+Phase: Phase 2
+BRD Trace: BR-OCCH-010",OccupationalExamination entity; Next-due calculation; Overdue work list; Tests,Must; Module,OCCH-US-001,OCCH,EP-16,OCCH-F01,8,Must,Module,Backlog,Phase 2,BR-OCCH-010
+[OCCH-US-002] Record a fitness-for-duty outcome,Product Backlog,Urgent,,,,"As a Occupational Health Practitioner, I want record a fitness-for-duty determination with any work restrictions, so that the employer knows whether the employee can safely perform their role.
+
+ACCEPTANCE CRITERIA
+- Given an examination is complete, Then I can record Fit, Fit with Restriction, or Unfit with a review date
+- Given a restriction is recorded, Then the restriction detail is captured in structured form rather than free text alone
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-16 OCCH   |   Feature: OCCH-F01 Medical Surveillance
+Phase: Phase 2
+BRD Trace: BR-OCCH-020",FitnessForDutyOutcome entity; Structured restriction capture; Tests,Must; Module,OCCH-US-002,OCCH,EP-16,OCCH-F01,8,Must,Module,Backlog,Phase 2,BR-OCCH-020
+[OCCH-US-003] Share a fitness outcome with the employer under data minimisation,Product Backlog,Urgent,,,,"As a HR / Workforce Administrator, I want receive only the fitness outcome and restriction, not the underlying clinical detail, so that we can act on the outcome without breaching the employee's medical confidentiality.
+
+ACCEPTANCE CRITERIA
+- Given a fitness outcome is finalised, Then only outcome and restriction fields are exposed to the employer integration
+- Given an HR user queries the API, Then no clinical findings, diagnoses or examination detail are returned under any parameter combination
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-16 OCCH   |   Feature: OCCH-F01 Medical Surveillance
+Phase: Phase 2
+BRD Trace: BR-OCCH business rule",Minimised outcome projection; API field-level authorisation; POPIA compliance review; Security tests,Must; Module,OCCH-US-003,OCCH,EP-16,OCCH-F01,8,Must,Module,Backlog,Phase 2,BR-OCCH business rule
+[OCCH-US-004] Capture an injury on duty,Product Backlog,Urgent,,,,"As a Occupational Health Practitioner, I want record a workplace injury and escalate it to case management, so that the injury is treated, tracked and reported correctly.
+
+ACCEPTANCE CRITERIA
+- Given an injury on duty is recorded, Then a CASE record is created automatically and linked to the incident
+- Given the injury is captured, Then incident date, location, mechanism and body part are recorded in structured form
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-16 OCCH   |   Feature: OCCH-F02 Injury on Duty & Compliance
+Phase: Phase 2
+BRD Trace: BR-OCCH-030",InjuryOnDutyCase entity; Automatic CASE creation; Structured incident fields; Tests,Must; Module,OCCH-US-004,OCCH,EP-16,OCCH-F02,8,Must,Module,Backlog,Phase 2,BR-OCCH-030
+[OCCH-US-005] Verify employee identity biometrically at point of service,Product Backlog,Urgent,,,,"As a Occupational Health Practitioner, I want verify the employee's identity by biometric before recording occupational health data, so that surveillance records cannot be falsified by a substitute attending in someone else's place.
+
+ACCEPTANCE CRITERIA
+- Given BIOM is active, Then biometric verification is required before an occupational examination can be saved
+- Given verification fails or hardware is unavailable, Then the manual fallback path is used and the exception is flagged for review
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-16 OCCH   |   Feature: OCCH-F02 Injury on Duty & Compliance
+Phase: Phase 2
+BRD Trace: BR-OCCH-060, BR-BIOM-030",BIOM verification integration; Mandatory verification gate; Fallback exception flagging; Tests,Must; Module,OCCH-US-005,OCCH,EP-16,OCCH-F02,5,Must,Module,Backlog,Phase 2,"BR-OCCH-060, BR-BIOM-030"
+[OCCH-US-006] Generate occupational health compliance reports,Product Backlog,Important,,,,"As a HR / Workforce Administrator, I want reports on surveillance coverage, fitness status and injury rates, so that we can evidence regulatory compliance.
+
+ACCEPTANCE CRITERIA
+- Given surveillance and injury data exists, Then reports show coverage rates, overdue examinations and injury frequency by site
+- Given reports are produced for the employer, Then they respect the same data-minimisation rules as the outcome integration
+
+Story Points: 5   |   Priority: Should   |   Squad: Module
+Epic: EP-16 OCCH   |   Feature: OCCH-F02 Injury on Duty & Compliance
+Phase: Phase 2
+BRD Trace: BR-OCCH-070",Compliance report aggregation; Minimisation enforcement in reporting; Tests,Should; Module,OCCH-US-006,OCCH,EP-16,OCCH-F02,5,Should,Module,Backlog,Phase 2,BR-OCCH-070
+[OCCH-US-007] Synchronise employee master data from Symplexity,Blocked / Not Ready,Urgent,,,,"As a System, I want employee records synchronised from the employer's HR system, so that occupational health records always match the current workforce without duplicate data entry.
+
+ACCEPTANCE CRITERIA
+- Given the Symplexity feed runs, Then new employees are created, changed records updated, and terminated employees flagged inactive
+- Given the feed is unavailable, Then the module continues to operate on last-known data and the staleness is visible to users
+- Given a conflict exists between platform and HR data, Then it is surfaced for resolution rather than silently overwritten
+
+Story Points: 13   |   Priority: Must   |   Squad: Module
+Epic: EP-16 OCCH   |   Feature: OCCH-F03 Workforce System Integration
+Phase: Phase 2
+BRD Trace: BR-OCCH-040
+
+FLAGGED: Integration contract (fields, protocol, auth) is BRD Open Item OI-014 and depends on Sibanye-Stillwater IT — external dependency, must be resolved before this story is sprint-ready.",Symplexity integration adapter; Asynchronous decoupled design; Conflict surfacing; Staleness indicator; Integration tests,Must; Module; Blocked; Spike,OCCH-US-007,OCCH,EP-16,OCCH-F03,13,Must,Module,Backlog,Phase 2,BR-OCCH-040
+[OCCH-US-008] Exchange workforce data with TEBA,Blocked / Not Ready,Important,,,,"As a System, I want relevant workforce data exchanged with TEBA where applicable to the tenant, so that industry workforce records remain aligned.
+
+ACCEPTANCE CRITERIA
+- Given a tenant has TEBA integration enabled, Then the configured data exchange operates on the agreed schedule
+- Given TEBA integration is not enabled, Then no TEBA calls are attempted and no errors are surfaced
+
+Story Points: 8   |   Priority: Should   |   Squad: Module
+Epic: EP-16 OCCH   |   Feature: OCCH-F03 Workforce System Integration
+Phase: Phase 2
+BRD Trace: BR-OCCH-050
+
+FLAGGED: Blocked by the same external dependency as OCCH-US-007.",TEBA adapter; Per-tenant enablement; Tests,Should; Module; Blocked,OCCH-US-008,OCCH,EP-16,OCCH-F03,8,Should,Module,Backlog,Phase 2,BR-OCCH-050
+[PBIL-US-001] Generate a billing record from clinical activity,Blocked / Not Ready,Urgent,,,,"As a Billing Administrator, I want a billing record generated automatically from a completed consultation or dispensing event, so that billable activity is never missed.
+
+ACCEPTANCE CRITERIA
+- Given a consultation or dispensing completes, Then a billing record is created with the appropriate tariff codes
+- Given no corresponding clinical record exists, Then a claim cannot be created
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-17 PBIL   |   Feature: PBIL-F01 Billing & Claims
+Phase: Phase 3 (Indicative)
+BRD Trace: BR-PBIL-010
+
+NOT SPRINT-READY: INDICATIVE ONLY. Per BRD §3.2 and §6.7 these requirements are not confirmed with a private hospital-group tenant. No story in this epic may enter a sprint until the Phase 1 requirements-confirmation workshop is complete (BRD Open Item OI-015). Estimates are for planning envelope only.",BillingRecord entity; Tariff code mapping; Clinical reconciliation rule; Tests,Must; Module; Blocked,PBIL-US-001,PBIL,EP-17,PBIL-F01,8,Must,Module,Backlog,Phase 3 (Indicative),BR-PBIL-010
+[PBIL-US-002] Submit a claim to a medical aid switch,Blocked / Not Ready,Urgent,,,,"As a Billing Administrator, I want submit claims electronically to the medical aid for adjudication, so that we are paid without a paper process.
+
+ACCEPTANCE CRITERIA
+- Given a valid claim, When I submit it, Then it is transmitted to the configured claims switch and a submission reference is stored
+- Given the switch is unavailable, Then the claim is queued and retried rather than lost
+
+Story Points: 13   |   Priority: Must   |   Squad: Module
+Epic: EP-17 PBIL   |   Feature: PBIL-F01 Billing & Claims
+Phase: Phase 3 (Indicative)
+BRD Trace: BR-PBIL-020
+
+NOT SPRINT-READY: INDICATIVE ONLY. Per BRD §3.2 and §6.7 these requirements are not confirmed with a private hospital-group tenant. No story in this epic may enter a sprint until the Phase 1 requirements-confirmation workshop is complete (BRD Open Item OI-015). Estimates are for planning envelope only.",Claims switch integration (vendor TBD); Submission queue + retry; Tests,Must; Module; Blocked; Spike,PBIL-US-002,PBIL,EP-17,PBIL-F01,13,Must,Module,Backlog,Phase 3 (Indicative),BR-PBIL-020
+[PBIL-US-003] Track claim status,Blocked / Not Ready,Important,,,,"As a Billing Administrator, I want see whether each claim is submitted, adjudicated, paid, rejected or awaiting resubmission, so that I can chase what has not been paid.
+
+ACCEPTANCE CRITERIA
+- Given claims exist, Then their current status and any rejection reason are visible and filterable
+
+Story Points: 5   |   Priority: Should   |   Squad: Module
+Epic: EP-17 PBIL   |   Feature: PBIL-F01 Billing & Claims
+Phase: Phase 3 (Indicative)
+BRD Trace: BR-PBIL-060
+
+NOT SPRINT-READY: INDICATIVE ONLY. Per BRD §3.2 and §6.7 these requirements are not confirmed with a private hospital-group tenant. No story in this epic may enter a sprint until the Phase 1 requirements-confirmation workshop is complete (BRD Open Item OI-015). Estimates are for planning envelope only.",Claim state machine; Status ingestion from switch; Tests,Should; Module; Blocked,PBIL-US-003,PBIL,EP-17,PBIL-F01,5,Should,Module,Backlog,Phase 3 (Indicative),BR-PBIL-060
+[PBIL-US-004] Calculate patient co-payment,Blocked / Not Ready,Urgent,,,,"As a Billing Administrator, I want the patient's co-payment calculated from the scheme's benefit response, so that we collect the correct amount at the point of service.
+
+ACCEPTANCE CRITERIA
+- Given a benefit response is received, Then the patient liability is calculated and displayed before the patient leaves
+
+Story Points: 8   |   Priority: Must   |   Squad: Module
+Epic: EP-17 PBIL   |   Feature: PBIL-F02 Patient Liability & Invoicing
+Phase: Phase 3 (Indicative)
+BRD Trace: BR-PBIL-030
+
+NOT SPRINT-READY: INDICATIVE ONLY. Per BRD §3.2 and §6.7 these requirements are not confirmed with a private hospital-group tenant. No story in this epic may enter a sprint until the Phase 1 requirements-confirmation workshop is complete (BRD Open Item OI-015). Estimates are for planning envelope only.",Benefit response parsing; Liability calculation; Tests,Must; Module; Blocked,PBIL-US-004,PBIL,EP-17,PBIL-F02,8,Must,Module,Backlog,Phase 3 (Indicative),BR-PBIL-030
+[PBIL-US-005] Generate a patient invoice or statement,Blocked / Not Ready,Urgent,,,,"As a Patient, I want an itemised invoice for services received, so that I understand what I am being charged for.
+
+ACCEPTANCE CRITERIA
+- Given billable activity exists, Then an itemised invoice is generated showing services, tariffs, medical aid contribution and patient liability
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-17 PBIL   |   Feature: PBIL-F02 Patient Liability & Invoicing
+Phase: Phase 3 (Indicative)
+BRD Trace: BR-PBIL-040
+
+NOT SPRINT-READY: INDICATIVE ONLY. Per BRD §3.2 and §6.7 these requirements are not confirmed with a private hospital-group tenant. No story in this epic may enter a sprint until the Phase 1 requirements-confirmation workshop is complete (BRD Open Item OI-015). Estimates are for planning envelope only.",Invoice entity + template; PDF generation; Tests,Must; Module; Blocked,PBIL-US-005,PBIL,EP-17,PBIL-F02,5,Must,Module,Backlog,Phase 3 (Indicative),BR-PBIL-040
+[PBIL-US-006] Process a self-pay patient,Blocked / Not Ready,Urgent,,,,"As a Billing Administrator, I want bill patients who have no medical aid cover, so that uninsured patients can still be served and billed correctly.
+
+ACCEPTANCE CRITERIA
+- Given a patient has no scheme on file, Then the full tariff is billed directly to them and payment capture is supported
+
+Story Points: 5   |   Priority: Must   |   Squad: Module
+Epic: EP-17 PBIL   |   Feature: PBIL-F02 Patient Liability & Invoicing
+Phase: Phase 3 (Indicative)
+BRD Trace: BR-PBIL-050
+
+NOT SPRINT-READY: INDICATIVE ONLY. Per BRD §3.2 and §6.7 these requirements are not confirmed with a private hospital-group tenant. No story in this epic may enter a sprint until the Phase 1 requirements-confirmation workshop is complete (BRD Open Item OI-015). Estimates are for planning envelope only.",Self-pay path; Payment capture; Tests,Must; Module; Blocked,PBIL-US-006,PBIL,EP-17,PBIL-F02,5,Must,Module,Backlog,Phase 3 (Indicative),BR-PBIL-050
+[MENV-US-001] Record an environmental health inspection,Blocked / Not Ready,Important,,,,"As a Environmental Health Practitioner, I want record an inspection of a premises with a structured outcome, so that public health compliance is documented.
+
+ACCEPTANCE CRITERIA
+- Given I inspect a premises, Then I record premises details, inspection type, findings and a Pass, Fail or Conditional outcome
+- Given the outcome is Fail, Then a follow-up case is created automatically with a remediation target date
+
+Story Points: 8   |   Priority: Should   |   Squad: Module
+Epic: EP-18 MENV   |   Feature: MENV-F01 Inspection Management
+Phase: Phase 4 (Requirements Pending)
+BRD Trace: BR-MENV-010
+
+NOT SPRINT-READY: Requirements not yet validated with the City of Tshwane Environmental Health division (BRD Open Item OI-015). Not sprint-ready.",InspectionRecord entity; Outcome-driven case creation; Tests,Should; Module; Blocked,MENV-US-001,MENV,EP-18,MENV-F01,8,Should,Module,Backlog,Phase 4 (Requirements Pending),BR-MENV-010
+[MENV-US-002] Schedule routine and follow-up inspections,Blocked / Not Ready,Important,,,,"As a Environmental Health Practitioner, I want schedule inspections on a routine cycle and schedule follow-ups after failures, so that no premises is left uninspected.
+
+ACCEPTANCE CRITERIA
+- Given an inspection cycle is configured, Then due inspections appear on my work list
+- Given a failed inspection, Then a follow-up is scheduled automatically within the configured remediation period
+
+Story Points: 5   |   Priority: Should   |   Squad: Module
+Epic: EP-18 MENV   |   Feature: MENV-F01 Inspection Management
+Phase: Phase 4 (Requirements Pending)
+BRD Trace: BR-MENV-020
+
+NOT SPRINT-READY: Requirements not yet validated with the City of Tshwane Environmental Health division (BRD Open Item OI-015). Not sprint-ready.",Inspection scheduling; Work list; Tests,Should; Module; Blocked,MENV-US-002,MENV,EP-18,MENV-F01,5,Should,Module,Backlog,Phase 4 (Requirements Pending),BR-MENV-020
+[MENV-US-003] Capture a public health complaint,Blocked / Not Ready,Important,,,,"As a Environmental Health Practitioner, I want log a public health nuisance complaint and track it to resolution, so that community complaints are not lost.
+
+ACCEPTANCE CRITERIA
+- Given a complaint is logged, Then it creates a trackable case with a complainant reference and resolution status
+
+Story Points: 5   |   Priority: Should   |   Squad: Module
+Epic: EP-18 MENV   |   Feature: MENV-F01 Inspection Management
+Phase: Phase 4 (Requirements Pending)
+BRD Trace: BR-MENV-030
+
+NOT SPRINT-READY: Requirements not yet validated with the City of Tshwane Environmental Health division (BRD Open Item OI-015). Not sprint-ready.",Complaint capture; CASE integration; Tests,Should; Module; Blocked,MENV-US-003,MENV,EP-18,MENV-F01,5,Should,Module,Backlog,Phase 4 (Requirements Pending),BR-MENV-030
+[MENV-US-004] Report on environmental health compliance,Blocked / Not Ready,Medium,,,,"As a Reporting Analyst, I want compliance reports on inspection coverage and outcomes, so that the municipality can evidence its environmental health performance.
+
+ACCEPTANCE CRITERIA
+- Given inspections exist, Then reports show coverage, pass/fail rates and outstanding remediation by ward or area
+
+Story Points: 5   |   Priority: Could   |   Squad: Module
+Epic: EP-18 MENV   |   Feature: MENV-F01 Inspection Management
+Phase: Phase 4 (Requirements Pending)
+BRD Trace: BR-MENV-040
+
+NOT SPRINT-READY: Requirements not yet validated with the City of Tshwane Environmental Health division (BRD Open Item OI-015). Not sprint-ready.",Compliance aggregation; RPTA integration; Tests,Could; Module; Blocked,MENV-US-004,MENV,EP-18,MENV-F01,5,Could,Module,Backlog,Phase 4 (Requirements Pending),BR-MENV-040
+[CSOC-US-001] Record a community or home-based care visit,Blocked / Not Ready,Important,,,,"As a Community Health Worker, I want record a home visit linked to the patient's record where one exists, so that care delivered in the community is part of the same record as clinic care.
+
+ACCEPTANCE CRITERIA
+- Given the person is a registered patient, Then the visit links to their existing MPI
+- Given the person is not registered, Then a standalone community record is created that can later be merged on registration
+
+Story Points: 8   |   Priority: Should   |   Squad: Module
+Epic: EP-19 CSOC   |   Feature: CSOC-F01 Community Visits & Caseloads
+Phase: Phase 4 (Requirements Pending)
+BRD Trace: BR-CSOC-010
+
+NOT SPRINT-READY: Requirements not yet validated with community health and social development stakeholders (BRD Open Item OI-015). Not sprint-ready.",CommunityVisitRecord entity; MPI linkage + standalone path; Merge-on-registration logic; Tests,Should; Module; Blocked,CSOC-US-001,CSOC,EP-19,CSOC-F01,8,Should,Module,Backlog,Phase 4 (Requirements Pending),BR-CSOC-010
+[CSOC-US-002] Manage a community health worker caseload,Blocked / Not Ready,Important,,,,"As a Programme Coordinator, I want assign and view households and patients allocated to each community health worker, so that coverage is planned and gaps are visible.
+
+ACCEPTANCE CRITERIA
+- Given caseloads are assigned, Then each worker sees only their own allocated households
+- Given a household has not been visited within the configured interval, Then it is flagged overdue
+
+Story Points: 5   |   Priority: Should   |   Squad: Module
+Epic: EP-19 CSOC   |   Feature: CSOC-F01 Community Visits & Caseloads
+Phase: Phase 4 (Requirements Pending)
+BRD Trace: BR-CSOC-020
+
+NOT SPRINT-READY: Requirements not yet validated with community health and social development stakeholders (BRD Open Item OI-015). Not sprint-ready.",Caseload assignment model; Overdue detection; Tests,Should; Module; Blocked,CSOC-US-002,CSOC,EP-19,CSOC-F01,5,Should,Module,Backlog,Phase 4 (Requirements Pending),BR-CSOC-020
+[CSOC-US-003] Refer a community case into clinical care,Blocked / Not Ready,Important,,,,"As a Community Health Worker, I want refer a person into a formal clinical case without holding full clinical module access, so that clinical needs found in the field reach a clinician.
+
+ACCEPTANCE CRITERIA
+- Given I identify a clinical need, When I refer, Then a CASE record is created and routed to a clinician
+- Given I hold only community worker permissions, Then I can create the referral but cannot view the resulting clinical detail
+
+Story Points: 5   |   Priority: Should   |   Squad: Module
+Epic: EP-19 CSOC   |   Feature: CSOC-F01 Community Visits & Caseloads
+Phase: Phase 4 (Requirements Pending)
+BRD Trace: BR-CSOC-030
+
+NOT SPRINT-READY: Requirements not yet validated with community health and social development stakeholders (BRD Open Item OI-015). Not sprint-ready.",Referral creation with limited permissions; Permission-scoped visibility; Tests,Should; Module; Blocked,CSOC-US-003,CSOC,EP-19,CSOC-F01,5,Should,Module,Backlog,Phase 4 (Requirements Pending),BR-CSOC-030
+[CSOC-US-004] Capture community visits offline,Blocked / Not Ready,Important,,,,"As a Community Health Worker, I want capture visits without connectivity and sync when I am back in signal, so that I can work in areas with no network coverage.
+
+ACCEPTANCE CRITERIA
+- Given no connectivity, Then visits are captured locally, encrypted, and clearly marked pending sync
+- Given connectivity returns, Then records sync automatically and conflicts are surfaced for manual resolution
+
+Story Points: 13   |   Priority: Should   |   Squad: Module
+Epic: EP-19 CSOC   |   Feature: CSOC-F01 Community Visits & Caseloads
+Phase: Phase 4 (Requirements Pending)
+BRD Trace: BR-CSOC-040
+
+FLAGGED: Must reuse the same offline-sync architecture as PREG-US-020 — one capability, not two implementations.
+
+NOT SPRINT-READY: Requirements not yet validated with community health and social development stakeholders (BRD Open Item OI-015). Not sprint-ready.",Shared offline-sync capability with PREG; Local encryption; Conflict resolution; Field testing,Should; Module; Blocked; Spike,CSOC-US-004,CSOC,EP-19,CSOC-F01,13,Should,Module,Backlog,Phase 4 (Requirements Pending),BR-CSOC-040
+[BIOM-US-001] Abstract biometric hardware behind a device interface,Sprint 4,Urgent,2026-09-21,2026-10-02,,"As a Solution Architect, I want biometric devices integrated through a defined abstraction layer rather than a vendor SDK embedded in application code, so that we can change hardware vendor without rewriting the application.
+
+ACCEPTANCE CRITERIA
+- Given a new device vendor is introduced, Then only a new adapter implementation is required with no change to calling modules
+- Given no device is connected, Then calling modules receive a clear unavailable response and can invoke their fallback path
+
+Story Points: 13   |   Priority: Must   |   Squad: Foundation
+Epic: EP-20 BIOM   |   Feature: BIOM-F01 Device Abstraction & Capture
+Phase: MVP0 (partial) / Phase 2
+BRD Trace: BR-BIOM-050
+
+FLAGGED: Hardware vendor selection is BRD Open Item OI-016 — the abstraction layer removes this as a build blocker.",Device abstraction interface design; Reference adapter implementation; Unavailability contract; Architecture review; Tests,Must; Foundation; Spike; Security,BIOM-US-001,BIOM,EP-20,BIOM-F01,13,Must,Foundation,Sprint 4,MVP0 (partial) / Phase 2,BR-BIOM-050
+[BIOM-US-002] Capture a biometric at registration,Sprint 4,Urgent,2026-09-21,2026-10-02,,"As a Admin / Reception Officer, I want capture fingerprint and facial biometrics during registration, so that the patient can be identified on future visits.
+
+ACCEPTANCE CRITERIA
+- Given a device is available, Then capture succeeds with a quality check and low-quality captures prompt a retry
+- Given capture completes, Then the template is encrypted at rest and every capture is audit-logged
+
+Story Points: 8   |   Priority: Must   |   Squad: Foundation
+Epic: EP-20 BIOM   |   Feature: BIOM-F01 Device Abstraction & Capture
+Phase: MVP0 (partial) / Phase 2
+BRD Trace: BR-BIOM-010, BR-BIOM-040",Capture flow; Quality thresholds; Encryption at rest; Audit hook; Tests,Must; Foundation; Security,BIOM-US-002,BIOM,EP-20,BIOM-F01,8,Must,Foundation,Sprint 4,MVP0 (partial) / Phase 2,"BR-BIOM-010, BR-BIOM-040"
+[BIOM-US-003] Match a presented biometric to a stored record,Sprint 5,Urgent,2026-10-05,2026-10-16,,"As a Admin / Reception Officer, I want verify a returning patient's identity by biometric match, so that the right record is used for the right person.
+
+ACCEPTANCE CRITERIA
+- Given an enrolled patient presents, Then a match result is returned within 3 seconds
+- Given a match confidence falls below the configured threshold, Then it is treated as no-match rather than a probable match
+- Given a match is attempted, Then success or failure is recorded in the audit log
+
+Story Points: 13   |   Priority: Must   |   Squad: Foundation
+Epic: EP-20 BIOM   |   Feature: BIOM-F02 Matching, Fallback & Protection
+Phase: MVP0 (partial) / Phase 2
+BRD Trace: BR-BIOM-020",Matching service; Confidence threshold configuration; Performance test at 3s; Audit hook; Tests,Must; Foundation; Spike; Security,BIOM-US-003,BIOM,EP-20,BIOM-F02,13,Must,Foundation,Sprint 5,MVP0 (partial) / Phase 2,BR-BIOM-020
+[BIOM-US-004] Fall back to manual verification,Sprint 4,Urgent,2026-09-21,2026-10-02,,"As a Admin / Reception Officer, I want a manual identity-verification path whenever biometrics fail or are unavailable, so that no patient is ever denied care because of a hardware fault.
+
+ACCEPTANCE CRITERIA
+- Given biometric capture or matching fails, Then I am routed to manual verification with a recorded reason
+- Given a device is faulty or absent, Then registration and check-in complete normally through the manual path
+
+Story Points: 5   |   Priority: Must   |   Squad: Foundation
+Epic: EP-20 BIOM   |   Feature: BIOM-F02 Matching, Fallback & Protection
+Phase: MVP0 (partial) / Phase 2
+BRD Trace: BR-BIOM-060",Fallback routing; Reason capture; End-to-end no-device test,Must; Foundation; Security,BIOM-US-004,BIOM,EP-20,BIOM-F02,5,Must,Foundation,Sprint 4,MVP0 (partial) / Phase 2,BR-BIOM-060
+[BIOM-US-005] Protect biometric templates as special personal information,Sprint 5,Urgent,2026-10-05,2026-10-16,,"As a Security Architect, I want biometric templates encrypted and inaccessible in raw form to any human role, so that we meet POPIA special personal information obligations.
+
+ACCEPTANCE CRITERIA
+- Given templates are stored, Then they are encrypted at rest and in transit
+- Given any role including Super Admin queries the data, Then no raw template is returned — only match results
+- Given a template is accessed by the matching service, Then that access is logged
+
+Story Points: 8   |   Priority: Must   |   Squad: Foundation
+Epic: EP-20 BIOM   |   Feature: BIOM-F02 Matching, Fallback & Protection
+Phase: MVP0 (partial) / Phase 2
+BRD Trace: BR-BIOM business rule",Encryption implementation; Access restricted to matching service; Role-independent protection test; POPIA compliance review,Must; Foundation; Security,BIOM-US-005,BIOM,EP-20,BIOM-F02,8,Must,Foundation,Sprint 5,MVP0 (partial) / Phase 2,BR-BIOM business rule
+[BIOM-US-006] Scan identity documents and verify addresses,Sprint 6,Important,2026-10-19,2026-10-30,,"As a Admin / Reception Officer, I want scan ID barcodes and passports and verify addresses against GIS, so that identity and address data is captured accurately.
+
+ACCEPTANCE CRITERIA
+- Given I scan an SA ID barcode, Then encoded fields populate the registration form for confirmation
+- Given I capture an address, Then it is validated against the GIS reference where the service is available
+- Given GIS is unavailable, Then manual address capture proceeds without blocking registration
+
+Story Points: 8   |   Priority: Should   |   Squad: Foundation
+Epic: EP-20 BIOM   |   Feature: BIOM-F02 Matching, Fallback & Protection
+Phase: MVP0 (partial) / Phase 2
+BRD Trace: BR-BIOM-010",Barcode/passport parsing; GIS address verification integration; Graceful degradation; Tests,Should; Foundation; Security,BIOM-US-006,BIOM,EP-20,BIOM-F02,8,Should,Foundation,Sprint 6,MVP0 (partial) / Phase 2,BR-BIOM-010

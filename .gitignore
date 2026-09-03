@@ -1,0 +1,25 @@
+# Build output
+**/target/
+**/dist/
+**/build/
+
+# Dependencies
+**/node_modules/
+
+# Secrets / local env
+.env
+.env.local
+.env.*.local
+**/.env
+**/.env.local
+**/.env.*.local
+
+# Local data / logs
+**/data/
+*.log
+
+# Editor / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store

@@ -1,0 +1,2637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sprint 1 — MVP0 User Stories</title>
+<style>
+  /* ============ TOKENS ============ */
+  :root {
+    --bg: #F2F4F2;
+    --bg-raised: #FBFCFB;
+    --paper-line: #D7DDD9;
+    --ink: #17211D;
+    --ink-soft: #47554E;
+    --ink-faint: #7C8B83;
+    --accent: #1F5C56;
+    --accent-soft: #E4EEEB;
+    --urgent: #A6412E;
+    --urgent-soft: #F4E4E0;
+
+    --sadm: #35507A;   --sadm-soft: #E4E9F1;
+    --audt: #8A6329;   --audt-soft: #F2E9D8;
+    --iam:  #6B3550;   --iam-soft:  #F0E1E8;
+    --preg: #1F5C56;   --preg-soft: #E4EEEB;
+    --proposed: #4A4E93;   --proposed-soft: #E7E7F3;
+
+    --shadow: 0 1px 2px rgba(23,33,29,.06), 0 8px 24px -12px rgba(23,33,29,.15);
+
+    --font-display: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-body: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, "Noto Serif", serif;
+    --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Consolas, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #131917;
+      --bg-raised: #1A211D;
+      --paper-line: #2C3630;
+      --ink: #EDEFEA;
+      --ink-soft: #AEB9B0;
+      --ink-faint: #78857D;
+      --accent: #6FBFB2;
+      --accent-soft: #1D2E2A;
+      --urgent: #E28A76;
+      --urgent-soft: #33211C;
+
+      --sadm: #8FA8D6;   --sadm-soft: #212A3A;
+      --audt: #D6B577;   --audt-soft: #332A19;
+      --iam:  #CC8FAE;   --iam-soft:  #322029;
+      --preg: #6FBFB2;   --preg-soft: #1D2E2A;
+      --proposed: #9B9EE0;   --proposed-soft: #26273D;
+
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.5);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #131917;
+    --bg-raised: #1A211D;
+    --paper-line: #2C3630;
+    --ink: #EDEFEA;
+    --ink-soft: #AEB9B0;
+    --ink-faint: #78857D;
+    --accent: #6FBFB2;
+    --accent-soft: #1D2E2A;
+    --urgent: #E28A76;
+    --urgent-soft: #33211C;
+
+    --sadm: #8FA8D6;   --sadm-soft: #212A3A;
+    --audt: #D6B577;   --audt-soft: #332A19;
+    --iam:  #CC8FAE;   --iam-soft:  #322029;
+    --preg: #6FBFB2;   --preg-soft: #1D2E2A;
+    --proposed: #9B9EE0;   --proposed-soft: #26273D;
+
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.5);
+  }
+
+  /* ============ BASE ============ */
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--accent-soft); color: var(--ink); }
+  a { color: var(--accent); }
+  a:focus-visible, button:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
+  }
+  html { scroll-behavior: smooth; }
+
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 24px 120px; }
+
+  /* ============ MASTHEAD ============ */
+  .masthead {
+    border-bottom: 1px solid var(--paper-line);
+    padding: 56px 0 32px;
+  }
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 14px;
+  }
+  .eyebrow::before { content: "▮ "; }
+  h1.title {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: clamp(32px, 5vw, 46px);
+    letter-spacing: -.01em;
+    line-height: 1.05;
+    margin: 0 0 12px;
+    text-wrap: balance;
+    color: var(--ink);
+  }
+  .dek {
+    font-family: var(--font-body);
+    font-size: 17.5px;
+    color: var(--ink-soft);
+    max-width: 62ch;
+    margin: 0 0 28px;
+  }
+  .statline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0;
+    border-top: 1px solid var(--paper-line);
+  }
+  .stat {
+    flex: 1 1 120px;
+    padding: 16px 20px 0 0;
+    border-right: 1px solid var(--paper-line);
+  }
+  .stat:last-child { border-right: none; }
+  .stat dt {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin: 0 0 4px;
+  }
+  .stat dd {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 21px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .stat-sub {
+    font-family: var(--font-mono);
+    font-weight: 400;
+    font-size: 12px;
+    color: var(--proposed);
+  }
+
+  /* how-to-use note */
+  .howto {
+    margin: 28px 0 0;
+    padding: 16px 18px;
+    background: var(--bg-raised);
+    border: 1px solid var(--paper-line);
+    border-radius: 3px;
+    font-size: 14.5px;
+    color: var(--ink-soft);
+  }
+  .howto b { color: var(--ink); }
+
+  /* ============ EPIC NAV ============ */
+  .epic-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 20px 0 0;
+  }
+  .nav-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    letter-spacing: .03em;
+    text-decoration: none;
+    color: var(--ink-soft);
+    background: var(--bg-raised);
+    border: 1px solid var(--paper-line);
+    padding: 6px 12px;
+    border-radius: 3px;
+  }
+  .nav-item:hover { color: var(--ink); border-color: var(--ink-faint); }
+
+  .tab-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    display: inline-block; flex: none;
+  }
+  .dot-sadm { background: var(--sadm); }
+  .dot-audt { background: var(--audt); }
+  .dot-iam  { background: var(--iam); }
+  .dot-preg { background: var(--preg); }
+
+  /* ============ SUMMARY TABLE ============ */
+  .summary {
+    margin-top: 40px;
+  }
+  .section-label {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin: 0 0 12px;
+  }
+  .table-scroll { overflow-x: auto; border: 1px solid var(--paper-line); border-radius: 3px; }
+  table.index { width: 100%; border-collapse: collapse; font-family: var(--font-display); font-size: 14.5px; background: var(--bg-raised); }
+  table.index th {
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    font-weight: 500;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--paper-line);
+    white-space: nowrap;
+  }
+  table.index td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--paper-line);
+    color: var(--ink-soft);
+    vertical-align: middle;
+  }
+  table.index tr:last-child td { border-bottom: none; }
+  table.index td.mono { font-family: var(--font-mono); font-size: 13px; }
+  table.index td.mono a { text-decoration: none; color: var(--accent); }
+  table.index td.mono a:hover { text-decoration: underline; }
+  table.index td.num { font-variant-numeric: tabular-nums; text-align: right; color: var(--ink); }
+  table.index td:nth-child(2) { color: var(--ink); }
+  table.index .tab-dot { margin-right: 7px; vertical-align: middle; }
+
+  /* ============ CORE DATA MODEL APPENDIX ============ */
+  .appendix {
+    margin-top: 40px;
+    padding: 22px 22px 20px;
+    background: var(--bg-raised);
+    border: 1px solid var(--paper-line);
+    border-radius: 3px;
+  }
+  .appendix-head { margin-bottom: 16px; }
+  .appendix h2.appendix-title {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 18px;
+    margin: 0 0 4px;
+    color: var(--ink);
+  }
+  .appendix .appendix-source {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ink-faint);
+    margin: 0;
+  }
+  table.entities { width: 100%; border-collapse: collapse; font-family: var(--font-display); font-size: 13.5px; }
+  table.entities th {
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    font-weight: 500;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--paper-line);
+  }
+  table.entities td {
+    padding: 12px;
+    border-bottom: 1px solid var(--paper-line);
+    color: var(--ink-soft);
+    vertical-align: top;
+  }
+  table.entities tr:last-child td { border-bottom: none; }
+  .ent-name { font-weight: 700; color: var(--ink); white-space: nowrap; }
+  .ent-attrs { font-family: var(--font-mono); font-size: 12px; min-width: 260px; }
+  .ent-used { white-space: nowrap; font-family: var(--font-mono); font-size: 12px; }
+  .ent-used a { text-decoration: none; }
+  .ent-used a:hover { text-decoration: underline; }
+
+  /* ============ EPIC SECTIONS ============ */
+  .epic { margin-top: 64px; scroll-margin-top: 24px; }
+  .epic-head {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    flex-wrap: wrap;
+    border-bottom: 2px solid var(--epic-color, var(--accent));
+    padding-bottom: 14px;
+    margin-bottom: 8px;
+  }
+  .epic-sadm { --epic-color: var(--sadm); --epic-soft: var(--sadm-soft); }
+  .epic-audt { --epic-color: var(--audt); --epic-soft: var(--audt-soft); }
+  .epic-iam  { --epic-color: var(--iam);  --epic-soft: var(--iam-soft); }
+  .epic-preg { --epic-color: var(--preg); --epic-soft: var(--preg-soft); }
+
+  .epic-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--epic-color);
+    margin: 0;
+    font-weight: 600;
+  }
+  .epic-title {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 26px;
+    letter-spacing: -.005em;
+    margin: 0;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+  .epic-sep { color: var(--ink-faint); font-weight: 400; padding: 0 2px; }
+  .epic-sub {
+    margin: 0 0 0 auto;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--ink-faint);
+    white-space: nowrap;
+  }
+
+  /* ============ STORY ============ */
+  .story {
+    padding: 28px 0;
+    border-bottom: 1px solid var(--paper-line);
+  }
+  .story:last-child { border-bottom: none; }
+
+  .story-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .story-id {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--epic-color);
+    background: var(--epic-soft);
+    padding: 3px 8px;
+    border-radius: 3px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .story-title {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 19px;
+    color: var(--ink);
+    margin: 0;
+    flex: 1 1 260px;
+    text-wrap: balance;
+  }
+  .story-meta { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: .01em;
+    padding: 4px 9px;
+    border-radius: 3px;
+    white-space: nowrap;
+    color: var(--ink-soft);
+    background: var(--bg-raised);
+    border: 1px solid var(--paper-line);
+  }
+  .chip-priority { color: var(--urgent); background: var(--urgent-soft); border-color: transparent; }
+  .chip-points { font-variant-numeric: tabular-nums; }
+
+  .feature-tag {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ink-faint);
+    margin: 0 0 16px;
+  }
+
+  /* ============ PROPOSED STORIES ============ */
+  .story-proposed {
+    background: linear-gradient(180deg, var(--proposed-soft) 0, transparent 120px);
+    margin: 0 -20px;
+    padding-left: 20px;
+    padding-right: 20px;
+    border-radius: 4px;
+  }
+  .gap-banner {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 2px 0 18px;
+    padding: 12px 14px;
+    background: var(--bg-raised);
+    border: 1px dashed var(--proposed);
+    border-radius: 3px;
+  }
+  .gap-label {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--proposed);
+    font-weight: 700;
+  }
+  .gap-banner p {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--ink-soft);
+  }
+  .gap-banner code { font-family: var(--font-mono); font-size: .93em; background: var(--bg); padding: 1px 5px; border-radius: 3px; color: var(--ink); }
+  tr.row-proposed { background: var(--proposed-soft); }
+  .proposed-tag {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: .05em;
+    color: var(--proposed);
+    background: var(--bg-raised);
+    border: 1px solid var(--proposed);
+    padding: 1px 5px;
+    border-radius: 2px;
+    vertical-align: 1px;
+    margin-left: 6px;
+  }
+
+  /* Pulled-forward — real sourced content rescheduled, not invented.
+     Same mechanics as proposed, --accent instead of --proposed. */
+  .story-pulled {
+    background: linear-gradient(180deg, var(--accent-soft) 0, transparent 120px);
+    margin: 0 -20px;
+    padding-left: 20px;
+    padding-right: 20px;
+    border-radius: 4px;
+  }
+  .gap-pulled { border-color: var(--accent); }
+  .gap-label-pulled { color: var(--accent); }
+  tr.row-pulled { background: var(--accent-soft); }
+  .pulled-tag { color: var(--accent); border-color: var(--accent); }
+
+  blockquote.narrative {
+    margin: 0 0 20px;
+    padding: 2px 0 2px 34px;
+    position: relative;
+    font-family: var(--font-body);
+    font-size: 17px;
+    line-height: 1.55;
+    color: var(--ink);
+    max-width: 66ch;
+  }
+  .quote-mark {
+    position: absolute;
+    left: -4px;
+    top: -8px;
+    font-family: Georgia, serif;
+    font-size: 46px;
+    color: var(--epic-color);
+    opacity: .5;
+    line-height: 1;
+  }
+
+  .ac-block { margin: 0 0 8px; }
+  .block-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin: 0 0 10px;
+  }
+  ul.ac-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  ul.ac-list li {
+    font-family: var(--font-display);
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: var(--ink-soft);
+    padding-left: 16px;
+    border-left: 2px solid var(--paper-line);
+    max-width: 68ch;
+  }
+  ul.ac-list b.kw {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: var(--epic-color);
+    font-size: 12.5px;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+  }
+
+  /* ============ FIELDS BLOCK ============ */
+  .fields-block {
+    margin: 24px 0 4px;
+    padding: 18px 18px 16px;
+    background: var(--epic-soft);
+    border-radius: 3px;
+  }
+  .fields-block .block-label { color: var(--epic-color); opacity: .85; }
+  table.fields-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-display);
+    font-size: 13.5px;
+  }
+  table.fields-table th {
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    font-weight: 500;
+    padding: 0 10px 8px 0;
+  }
+  table.fields-table td {
+    padding: 8px 10px 8px 0;
+    border-top: 1px solid var(--bg);
+    color: var(--ink-soft);
+    vertical-align: top;
+  }
+  table.fields-table td.mono {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .req-pill {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+  .req-required { color: #fff; background: var(--urgent); }
+  .req-optional { color: var(--ink-soft); background: var(--bg-raised); border: 1px solid var(--paper-line); }
+  .req-system, .req-other { color: var(--ink-faint); background: var(--bg-raised); border: 1px solid var(--paper-line); }
+  .built-note {
+    margin: 14px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--bg);
+    font-family: var(--font-display);
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--ink-soft);
+  }
+  .built-label {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--ink);
+    background: var(--bg-raised);
+    border: 1px solid var(--paper-line);
+    padding: 2px 7px;
+    border-radius: 3px;
+    margin-right: 8px;
+    vertical-align: 1px;
+  }
+  .fields-block code.f, .built-note code {
+    font-family: var(--font-mono);
+    font-size: .93em;
+    background: var(--bg-raised);
+    padding: 1px 5px;
+    border-radius: 3px;
+    color: var(--ink);
+  }
+
+  details.build-ref { margin-top: 18px; }
+  details.build-ref summary {
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--ink-faint);
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  details.build-ref summary::-webkit-details-marker { display: none; }
+  details.build-ref summary::before {
+    content: "▸";
+    display: inline-block;
+    transition: transform .15s ease;
+  }
+  details.build-ref[open] summary::before { transform: rotate(90deg); }
+  details.build-ref summary:hover { color: var(--ink-soft); }
+
+  .build-ref-body {
+    margin-top: 14px;
+    padding: 16px 18px;
+    background: var(--bg-raised);
+    border: 1px solid var(--paper-line);
+    border-radius: 3px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  ul.checklist {
+    margin: 0; padding: 0; list-style: none;
+    display: flex; flex-wrap: wrap; gap: 7px;
+  }
+  ul.checklist li {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ink-soft);
+    background: var(--bg);
+    border: 1px solid var(--paper-line);
+    padding: 4px 9px;
+    border-radius: 3px;
+  }
+  dl.trace {
+    margin: 0;
+    display: flex;
+    gap: 32px;
+    flex-wrap: wrap;
+    padding-top: 12px;
+    border-top: 1px solid var(--paper-line);
+  }
+  dl.trace dt {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin: 0 0 3px;
+  }
+  dl.trace dd {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--ink-soft);
+  }
+
+  /* ============ FOOTER ============ */
+  .colophon {
+    margin-top: 72px;
+    padding-top: 20px;
+    border-top: 1px solid var(--paper-line);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ink-faint);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  @media (max-width: 560px) {
+    .wrap { padding: 0 16px 100px; }
+    .masthead { padding: 40px 0 24px; }
+    .stat { flex: 1 1 45%; padding-bottom: 14px; }
+    dl.trace { gap: 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <p class="eyebrow">Backlog Handoff &middot; UI / UX</p>
+    <h1 class="title">Sprint 1 — MVP0 User Stories</h1>
+    <p class="dek">The thirteen stories of the Health Platform build's Sprint 1, one real story pulled forward from Sprint 2, and fourteen more drafted to round out platform-operator and organization management — everything a Super Admin, a Compliance Officer, and a Reception Officer need before any other module can safely exist on top of them. Every sourced story is scoped <b>Must / Urgent</b>; stories marked <span class="proposed-tag" style="margin-left:0;">PROPOSED</span> aren't in the original backlog, and the one marked <span class="proposed-tag pulled-tag" style="margin-left:0;">FROM SPRINT 2</span> is real but rescheduled — both should be confirmed with your BA before being treated as committed Sprint 1 scope.</p>
+
+    <dl class="statline">
+      <div class="stat"><dt>Stories</dt><dd>28<span class="stat-sub"> (13 + 1 pulled + 14 proposed)</span></dd></div>
+      <div class="stat"><dt>Points</dt><dd>122</dd></div>
+      <div class="stat"><dt>Epics</dt><dd>4</dd></div>
+      <div class="stat"><dt>Squads</dt><dd>2</dd></div>
+      <div class="stat"><dt>Window</dt><dd style="font-size:16px;">Aug 10–21</dd></div>
+    </dl>
+
+    <div class="howto">
+      <b>Reading this as a designer:</b> each story's quoted line is the user need to design for; the <b>acceptance criteria</b> beneath it are the states, errors and edge cases your screens must account for — treat every "Given/When/Then" as a required screen state, not a suggestion. The collapsed <b>build reference</b> is for context only (what engineering is doing server-side) — nothing in it is yours to design, but it explains why a field validates the way it does or why an action is irreversible.
+    </div>
+
+    <nav class="epic-nav" aria-label="Jump to epic">
+      <a href="#epic-EP-01" class="nav-item nav-sadm"><span class="tab-dot dot-sadm"></span>SADM</a>
+<a href="#epic-EP-02" class="nav-item nav-audt"><span class="tab-dot dot-audt"></span>AUDT</a>
+<a href="#epic-EP-03" class="nav-item nav-iam"><span class="tab-dot dot-iam"></span>IAM</a>
+<a href="#epic-EP-04" class="nav-item nav-preg"><span class="tab-dot dot-preg"></span>PREG</a>
+    </nav>
+  </header>
+
+  <div class="summary">
+    <p class="section-label">Sprint index</p>
+    <div class="table-scroll">
+      <table class="index">
+        <thead>
+          <tr><th>ID</th><th>Story</th><th>Epic</th><th>Pts</th><th>MoSCoW</th></tr>
+        </thead>
+        <tbody>
+<tr>
+      <td class="mono"><a href="#SADM-US-001">SADM-US-001</a></td>
+      <td>Create a new tenant</td>
+      <td><span class="tab-dot dot-sadm"></span>SADM</td>
+      <td class="num">5</td>
+      <td>Must</td>
+    </tr>
+<tr>
+      <td class="mono"><a href="#SADM-US-002">SADM-US-002</a></td>
+      <td>Configure tenant sector type</td>
+      <td><span class="tab-dot dot-sadm"></span>SADM</td>
+      <td class="num">3</td>
+      <td>Must</td>
+    </tr>
+<tr>
+      <td class="mono"><a href="#SADM-US-010">SADM-US-010</a></td>
+      <td>Toggle a module on or off for a tenant</td>
+      <td><span class="tab-dot dot-sadm"></span>SADM</td>
+      <td class="num">8</td>
+      <td>Must</td>
+    </tr>
+<tr>
+      <td class="mono"><a href="#SADM-US-015">SADM-US-015</a></td>
+      <td>Prevent Super Admin role elevation</td>
+      <td><span class="tab-dot dot-sadm"></span>SADM</td>
+      <td class="num">5</td>
+      <td>Must</td>
+    </tr>
+<tr>
+      <td class="mono"><a href="#AUDT-US-001">AUDT-US-001</a></td>
+      <td>Log authentication events</td>
+      <td><span class="tab-dot dot-audt"></span>AUDT</td>
+      <td class="num">5</td>
+      <td>Must</td>
+    </tr>
+<tr>
+      <td class="mono"><a href="#AUDT-US-002">AUDT-US-002</a></td>
+      <td>Log data-change actions</td>
+      <td><span class="tab-dot dot-audt"></span>AUDT</td>
+      <td class="num">8</td>
+      <td>Must</td>
+    </tr>
+<tr>
+      <td class="mono"><a href="#IAM-US-001">IAM-US-001</a></td>
+      <td>Authenticate with username and password</td>
+      <td><span class="tab-dot dot-iam"></span>IAM</td>
+      <td class="num">5</td>
+      <td>Must</td>
+    </tr>
+<tr>
+      <td class="mono"><a href="#IAM-US-008">IAM-US-008</a></td>
+      <td>Enforce tenant-scoped role assignment</td>
+      <td><span class="tab-dot dot-iam"></span>IAM</td>
+      <td class="num">8</td>
+      <td>Must</td>
+    </tr>
+<tr>
+      <td class="mono"><a href="#PREG-US-001">PREG-US-001</a></td>
+      <td>Register a new patient</td>
+      <td><span class="tab-dot dot-preg"></span>PREG</td>
+      <td class="num">8</td>
+      <td>Must</td>
+    </tr>
+<tr>
+      <td class="mono"><a href="#PREG-US-002">PREG-US-002</a></td>
+      <td>Generate a unique MPI number</td>
+      <td><span class="tab-dot dot-preg"></span>PREG</td>
+      <td class="num">5</td>
+      <td>Must</td>
+    </tr>
+<tr>
+      <td class="mono"><a href="#PREG-US-003">PREG-US-003</a></td>
+      <td>Capture core patient data fields</td>
+      <td><span class="tab-dot dot-preg"></span>PREG</td>
+      <td class="num">5</td>
+      <td>Must</td>
+    </tr>
+<tr>
+      <td class="mono"><a href="#PREG-US-008">PREG-US-008</a></td>
+      <td>Search for a patient by multiple identifiers</td>
+      <td><span class="tab-dot dot-preg"></span>PREG</td>
+      <td class="num">8</td>
+      <td>Must</td>
+    </tr>
+<tr>
+      <td class="mono"><a href="#PREG-US-017">PREG-US-017</a></td>
+      <td>Prevent deletion of patient records</td>
+      <td><span class="tab-dot dot-preg"></span>PREG</td>
+      <td class="num">3</td>
+      <td>Must</td>
+    </tr>
+<tr class="row-pulled">
+      <td class="mono"><a href="#SADM-US-005">SADM-US-005</a></td>
+      <td>View the tenant register <span class="proposed-tag pulled-tag">FROM SPRINT 2</span></td>
+      <td><span class="tab-dot dot-sadm"></span>SADM</td>
+      <td class="num">3</td>
+      <td>Must</td>
+    </tr>
+<tr class="row-proposed">
+      <td class="mono"><a href="#SADM-US-016">SADM-US-016</a></td>
+      <td>View the users inside a tenant <span class="proposed-tag">PROPOSED</span></td>
+      <td><span class="tab-dot dot-sadm"></span>SADM</td>
+      <td class="num">3</td>
+      <td>Must</td>
+    </tr>
+<tr class="row-proposed">
+      <td class="mono"><a href="#SADM-US-017">SADM-US-017</a></td>
+      <td>Create a new platform operator <span class="proposed-tag">PROPOSED</span></td>
+      <td><span class="tab-dot dot-sadm"></span>SADM</td>
+      <td class="num">5</td>
+      <td>Must</td>
+    </tr>
+<tr class="row-proposed">
+      <td class="mono"><a href="#SADM-US-018">SADM-US-018</a></td>
+      <td>View the platform operator register <span class="proposed-tag">PROPOSED</span></td>
+      <td><span class="tab-dot dot-sadm"></span>SADM</td>
+      <td class="num">3</td>
+      <td>Must</td>
+    </tr>
+<tr class="row-proposed">
+      <td class="mono"><a href="#SADM-US-019">SADM-US-019</a></td>
+      <td>Disable a platform operator <span class="proposed-tag">PROPOSED</span></td>
+      <td><span class="tab-dot dot-sadm"></span>SADM</td>
+      <td class="num">3</td>
+      <td>Must</td>
+    </tr>
+<tr class="row-proposed">
+      <td class="mono"><a href="#SADM-US-020">SADM-US-020</a></td>
+      <td>Reactivate a disabled platform operator <span class="proposed-tag">PROPOSED</span></td>
+      <td><span class="tab-dot dot-sadm"></span>SADM</td>
+      <td class="num">2</td>
+      <td>Must</td>
+    </tr>
+<tr class="row-proposed">
+      <td class="mono"><a href="#SADM-US-021">SADM-US-021</a></td>
+      <td>Unlock a locked-out platform operator <span class="proposed-tag">PROPOSED</span></td>
+      <td><span class="tab-dot dot-sadm"></span>SADM</td>
+      <td class="num">2</td>
+      <td>Must</td>
+    </tr>
+<tr class="row-proposed">
+      <td class="mono"><a href="#SADM-US-022">SADM-US-022</a></td>
+      <td>Reset a platform operator's password <span class="proposed-tag">PROPOSED</span></td>
+      <td><span class="tab-dot dot-sadm"></span>SADM</td>
+      <td class="num">3</td>
+      <td>Must</td>
+    </tr>
+<tr class="row-proposed">
+      <td class="mono"><a href="#SADM-US-023">SADM-US-023</a></td>
+      <td>View organization detail <span class="proposed-tag">PROPOSED</span></td>
+      <td><span class="tab-dot dot-sadm"></span>SADM</td>
+      <td class="num">3</td>
+      <td>Must</td>
+    </tr>
+<tr class="row-proposed">
+      <td class="mono"><a href="#SADM-US-024">SADM-US-024</a></td>
+      <td>Filter and sort the tenant register <span class="proposed-tag">PROPOSED</span></td>
+      <td><span class="tab-dot dot-sadm"></span>SADM</td>
+      <td class="num">3</td>
+      <td>Must</td>
+    </tr>
+<tr class="row-proposed">
+      <td class="mono"><a href="#SADM-US-025">SADM-US-025</a></td>
+      <td>Filter and search an organization's user list <span class="proposed-tag">PROPOSED</span></td>
+      <td><span class="tab-dot dot-sadm"></span>SADM</td>
+      <td class="num">3</td>
+      <td>Must</td>
+    </tr>
+<tr class="row-proposed">
+      <td class="mono"><a href="#SADM-US-026">SADM-US-026</a></td>
+      <td>Add a user to an organization from the platform <span class="proposed-tag">PROPOSED</span></td>
+      <td><span class="tab-dot dot-sadm"></span>SADM</td>
+      <td class="num">5</td>
+      <td>Must</td>
+    </tr>
+<tr class="row-proposed">
+      <td class="mono"><a href="#SADM-US-027">SADM-US-027</a></td>
+      <td>Reset a tenant user's password from the platform <span class="proposed-tag">PROPOSED</span></td>
+      <td><span class="tab-dot dot-sadm"></span>SADM</td>
+      <td class="num">3</td>
+      <td>Must</td>
+    </tr>
+<tr class="row-proposed">
+      <td class="mono"><a href="#SADM-US-028">SADM-US-028</a></td>
+      <td>View a tenant user's recent activity <span class="proposed-tag">PROPOSED</span></td>
+      <td><span class="tab-dot dot-sadm"></span>SADM</td>
+      <td class="num">3</td>
+      <td>Must</td>
+    </tr>
+<tr class="row-proposed">
+      <td class="mono"><a href="#SADM-US-029">SADM-US-029</a></td>
+      <td>Export the tenant register or a user list to CSV <span class="proposed-tag">PROPOSED</span></td>
+      <td><span class="tab-dot dot-sadm"></span>SADM</td>
+      <td class="num">2</td>
+      <td>Should</td>
+    </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <section class="appendix">
+    <div class="appendix-head">
+      <h2 class="appendix-title">Core Data Model — the fields behind these screens</h2>
+      <p class="appendix-source">Source: FRS-Module Spec, Section 4 &ldquo;Core Data Model&rdquo; (p.14) — entities Sprint 1 stories touch, transcribed as specified</p>
+    </div>
+    <div class="table-scroll">
+      <table class="entities">
+        <thead><tr><th>Entity</th><th>Key attributes</th><th>Note</th><th>Used by</th></tr></thead>
+        <tbody>
+<tr>
+      <td class="mono ent-name">Tenant</td>
+      <td class="mono ent-attrs">tenant_id (PK), name, sector_type, status, contracted_clinic_limit, branding_ref</td>
+      <td>Root of the isolation boundary. Status drives login gating.</td>
+      <td class="ent-used"><a href="#SADM-US-001">SADM-US-001</a>, <a href="#SADM-US-002">SADM-US-002</a>, <a href="#SADM-US-005">SADM-US-005</a>, <a href="#SADM-US-023">SADM-US-023</a>, <a href="#SADM-US-024">SADM-US-024</a></td>
+    </tr>
+<tr>
+      <td class="mono ent-name">ModuleEntitlement</td>
+      <td class="mono ent-attrs">entitlement_id, tenant_id, clinic_id (nullable), module_code, enabled</td>
+      <td>Clinic-level row overrides tenant-level. Platform modules cannot be disabled.</td>
+      <td class="ent-used"><a href="#SADM-US-010">SADM-US-010</a></td>
+    </tr>
+<tr>
+      <td class="mono ent-name">User</td>
+      <td class="mono ent-attrs">user_id (PK), tenant_id (nullable), username, credential_hash, mfa_enabled, status, licence_ref, licence_expiry</td>
+      <td>tenant_id null only for Super Admin. Never hard-deleted — deactivated.</td>
+      <td class="ent-used"><a href="#IAM-US-001">IAM-US-001</a>, <a href="#SADM-US-025">SADM-US-025</a>, <a href="#SADM-US-026">SADM-US-026</a>, <a href="#SADM-US-027">SADM-US-027</a></td>
+    </tr>
+<tr>
+      <td class="mono ent-name">Role</td>
+      <td class="mono ent-attrs">role_code (PK), name, description, is_platform_role</td>
+      <td>13 baseline roles seeded from BRD §8.</td>
+      <td class="ent-used"><a href="#SADM-US-015">SADM-US-015</a></td>
+    </tr>
+<tr>
+      <td class="mono ent-name">UserRoleAssignment</td>
+      <td class="mono ent-attrs">user_id, tenant_id, role_code, clinic_id (nullable)</td>
+      <td>Clinic-scoped assignment. Null clinic means all clinics in tenant.</td>
+      <td class="ent-used"><a href="#IAM-US-008">IAM-US-008</a></td>
+    </tr>
+<tr>
+      <td class="mono ent-name">AuditEvent</td>
+      <td class="mono ent-attrs">event_id (PK), event_type, actor_user_id, tenant_id, clinic_id, timestamp, source_ip, device_id, entity_type, entity_id, value_diff, reason_code, privileged, hash_chain</td>
+      <td>Append-only. Hash-chained for tamper evidence.</td>
+      <td class="ent-used"><a href="#AUDT-US-001">AUDT-US-001</a>, <a href="#AUDT-US-002">AUDT-US-002</a>, <a href="#SADM-US-028">SADM-US-028</a></td>
+    </tr>
+<tr>
+      <td class="mono ent-name">PatientEmployee</td>
+      <td class="mono ent-attrs">mpi_number (PK), tenant_id, first_name, surname, dob, gender, citizenship, id_number, passport_number, passport_expiry, address, contact, medical_aid, employer, employee_number, status</td>
+      <td>One patient, one file. MPI immutable. Never deleted.</td>
+      <td class="ent-used"><a href="#PREG-US-001">PREG-US-001</a>, <a href="#PREG-US-002">PREG-US-002</a>, <a href="#PREG-US-003">PREG-US-003</a>, <a href="#PREG-US-008">PREG-US-008</a>, <a href="#PREG-US-017">PREG-US-017</a></td>
+    </tr>
+<tr>
+      <td class="mono ent-name">PlatformOperator</td>
+      <td class="mono ent-attrs">operator_id (PK), email, first_name, last_name, password_hash, status, failed_login_count, locked_at, token_version, last_login_at</td>
+      <td>Not in the FRS model at all — the FRS treats Super Admin as a User row with tenant_id = null. ulwembu's real build uses a wholly separate table instead. Flagged for the BA/architect to reconcile.</td>
+      <td class="ent-used"><a href="#SADM-US-017">SADM-US-017</a>, <a href="#SADM-US-018">SADM-US-018</a>, <a href="#SADM-US-019">SADM-US-019</a>, <a href="#SADM-US-020">SADM-US-020</a>, <a href="#SADM-US-021">SADM-US-021</a>, <a href="#SADM-US-022">SADM-US-022</a></td>
+    </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+
+
+
+<section class="epic epic-sadm" id="epic-EP-01">
+  <div class="epic-head">
+    <p class="epic-eyebrow">EP-01</p>
+    <h2 class="epic-title">SADM <span class="epic-sep">/</span> Super Admin &amp; Tenant Management</h2>
+    <p class="epic-sub">19 stories &middot; 67 points</p>
+  </div>
+  <div class="epic-body">
+
+<article class="story" id="SADM-US-001">
+  <header class="story-head">
+    <div class="story-id">SADM-US-001</div>
+    <h3 class="story-title">Create a new tenant</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">5 pts</span>
+      <span class="chip chip-priority">Must &middot; Urgent</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <p class="feature-tag">SADM-F01 &mdash; Tenant Lifecycle Management</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Super Admin, I want create a new tenant organisation with its name, sector type and contact details, so that a new client can be onboarded without a code change or deployment.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> I am authenticated as Super Admin, <b class="kw">When</b> I submit a valid new-tenant form, <b class="kw">Then</b> a tenant record is created with a system-generated tenant_id and status = Active</li>
+<li><b class="kw">Given</b> I submit a tenant name that already exists, <b class="kw">When</b> I save, <b class="kw">Then</b> the system rejects it with a duplicate-name validation error</li>
+<li><b class="kw">Given</b> a tenant is created, <b class="kw">When</b> the transaction commits, <b class="kw">Then</b> an AUDT event of type TENANT_CREATED is written in the same transaction</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; Tenant</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">name</td><td><span class="req-pill req-required">Required</span></td><td>Rejected on save if it already exists (duplicate-name validation)</td></tr>
+<tr><td class="mono">sector_type</td><td><span class="req-pill req-required">Required</span></td><td>Public / Private / Occupational — see SADM-US-002, same form</td></tr>
+<tr><td class="mono">contracted_clinic_limit</td><td><span class="req-pill req-required">Required</span></td><td>Commercial term the Super Admin sets at onboarding</td></tr>
+<tr><td class="mono">tenant_id</td><td><span class="req-pill req-system">System, read-only</span></td><td>Generated on save; shown as confirmation, never typed</td></tr>
+<tr><td class="mono">status</td><td><span class="req-pill req-system">System</span></td><td>Defaults to Active on creation — not a form field</td></tr>
+<tr><td class="mono">branding_ref</td><td><span class="req-pill req-optional">Optional, set later</span></td><td>No logo/branding at creation time — added afterwards, see build note</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Live in ulwembu today — <code>POST /platform/organizations</code> takes <code class="f">slug</code>, <code class="f">displayName</code>, <code class="f">admins[]</code> (one form, tenant + first admin together, not two steps). No <code class="f">sector_type</code> or <code class="f">contracted_clinic_limit</code> field exists in the real build yet — both are FRS-only additions this screen needs to gain. Branding (logo) is confirmed working as a genuine second step, uploaded after the tenant exists via a separate screen.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>POST /api/v1/tenants endpoint</li>
+<li>Tenant entity + migration</li>
+<li>Duplicate-name constraint</li>
+<li>Super Admin UI form</li>
+<li>Audit hook</li>
+<li>Unit + integration tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>BR-SADM-010</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Security</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story" id="SADM-US-002">
+  <header class="story-head">
+    <div class="story-id">SADM-US-002</div>
+    <h3 class="story-title">Configure tenant sector type</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">3 pts</span>
+      <span class="chip chip-priority">Must &middot; Urgent</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <p class="feature-tag">SADM-F01 &mdash; Tenant Lifecycle Management</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Super Admin, I want classify a tenant as Public, Private or Occupational, so that sector-appropriate module defaults and validation rules are applied automatically.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> I create a tenant, <b class="kw">When</b> I select sector type Public, <b class="kw">Then</b> the public-sector default module set is pre-selected</li>
+<li><b class="kw">Given</b> a tenant sector type is changed, <b class="kw">When</b> I save, <b class="kw">Then</b> existing module entitlements are preserved and the change is audit-logged</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; Tenant</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">sector_type</td><td><span class="req-pill req-required">Required</span></td><td>Enum: Public, Private, Occupational — selecting one pre-selects that sector's default module set</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Not built — ulwembu's real provisioning form has no sector concept at all today; every tenant gets the same defaults regardless of type.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>Sector enum + defaults config</li>
+<li>Default entitlement seeding</li>
+<li>UI selector</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>BR-SADM-010</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Security</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story" id="SADM-US-010">
+  <header class="story-head">
+    <div class="story-id">SADM-US-010</div>
+    <h3 class="story-title">Toggle a module on or off for a tenant</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">8 pts</span>
+      <span class="chip chip-priority">Must &middot; Urgent</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <p class="feature-tag">SADM-F03 &mdash; Module Entitlement &amp; Feature Flagging</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Super Admin, I want switch any module on or off for a specific tenant, so that each client only sees and pays for the functionality they have contracted.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> a module is off for a tenant, <b class="kw">When</b> I switch it on, <b class="kw">Then</b> it appears in that tenant's navigation for users whose role permits it, within 60 seconds</li>
+<li><b class="kw">Given</b> a module is on, <b class="kw">When</b> I switch it off, <b class="kw">Then</b> it disappears from navigation and its API endpoints return 403 for that tenant, while its data is retained</li>
+<li><b class="kw">Given</b> I attempt to switch off a Platform Foundation module (SADM, AUDT, IAM), <b class="kw">Then</b> the system prevents it and explains these are always-on</li>
+<li><b class="kw">Given</b> any toggle occurs, <b class="kw">Then</b> an AUDT event MODULE_TOGGLED capturing module, tenant, previous and new state is recorded</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; ModuleEntitlement</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">module_code</td><td><span class="req-pill req-required">Required</span></td><td>One row per module in the toggle list</td></tr>
+<tr><td class="mono">enabled</td><td><span class="req-pill req-required">Required</span></td><td>The toggle itself — on/off per module</td></tr>
+<tr><td class="mono">clinic_id</td><td><span class="req-pill req-optional">Optional</span></td><td>Null = tenant-wide default; set = this clinic overrides the tenant setting</td></tr>
+<tr><td class="mono">SADM / AUDT / IAM</td><td><span class="req-pill req-system">Locked on</span></td><td>Platform Foundation modules — UI must show these as always-on, not toggleable, with a short explanation why</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Not built — ulwembu has no module-entitlement concept yet; every tenant currently gets the full feature set with no per-module toggle anywhere in the admin UI.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>ModuleEntitlement entity</li>
+<li>Entitlement middleware/guard on every route</li>
+<li>Navigation driven by entitlement</li>
+<li>Always-on module protection</li>
+<li>Cache + 60s invalidation</li>
+<li>Audit hook</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>BR-SADM-060</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Security</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story" id="SADM-US-015">
+  <header class="story-head">
+    <div class="story-id">SADM-US-015</div>
+    <h3 class="story-title">Prevent Super Admin role elevation</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">5 pts</span>
+      <span class="chip chip-priority">Must &middot; Urgent</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <p class="feature-tag">SADM-F04 &mdash; Platform Dashboard &amp; Branding</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Security Architect, I want the system to structurally prevent any tenant-level user being granted the Super Admin role, so that no client-side administrator can ever gain platform-wide access to other tenants' data.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> I am a Tenant Administrator, <b class="kw">When</b> I view assignable roles, <b class="kw">Then</b> Super Admin is not present in the list</li>
+<li><b class="kw">Given</b> a crafted API request attempts to assign Super Admin from a tenant context, <b class="kw">When</b> it is processed, <b class="kw">Then</b> it is rejected with 403 and an AUDT security event is raised</li>
+<li><b class="kw">Given</b> a Super Admin user record exists, <b class="kw">Then</b> its tenant_id is null and it cannot be associated with any tenant</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; Role</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">assignable role list</td><td><span class="req-pill req-system">System-filtered</span></td><td>Super Admin must never appear as an option in any tenant-context role picker — filtered by Role.is_platform_role, not a client-side hide</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Structurally already true in ulwembu, for a different reason — <code class="f">ORG_ADMIN</code> is the only assignable tenant role today (no role picker exists at all), and Super Admin isn't a tenant-schema concept: platform operators live in a separate <code class="f">control.platform_operators</code> table with no path from a tenant context. The FRS's explicit guard (reject a crafted API request, audit the attempt) is not yet a deliberate, tested control — worth building once a real role picker exists.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>Role assignment whitelist by context</li>
+<li>API-level authorisation guard</li>
+<li>Security audit event</li>
+<li>Penetration test case</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>BR-SADM-090</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Security</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story story-pulled" id="SADM-US-005">
+  <header class="story-head">
+    <div class="story-id">SADM-US-005</div>
+    <h3 class="story-title">View the tenant register</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">3 pts</span>
+      <span class="chip chip-priority">Must &middot; Urgent</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <div class="gap-banner gap-pulled">
+    <span class="gap-label gap-label-pulled">Pulled forward from Sprint 2</span>
+    <p>Real, sourced backlog content — the CSV schedules this for Sprint 2, moved up here because the capability was asked for explicitly. Confirm the resequencing with your BA before treating it as committed Sprint 1 scope.</p>
+  </div>
+  <p class="feature-tag">SADM-F01 &mdash; Tenant Lifecycle Management</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Super Admin, I want see a searchable list of all tenants with status, clinic count and active module count, so that I have a single operational view of the whole platform estate.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> tenants exist, <b class="kw">When</b> I open the tenant register, <b class="kw">Then</b> I see each tenant's name, sector, status, clinic count and active module count</li>
+<li><b class="kw">Given</b> more than 25 tenants exist, <b class="kw">When</b> I open the register, <b class="kw">Then</b> results are paginated and searchable by name</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; Tenant (read-only list)</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">name, sector, status</td><td><span class="req-pill req-other">Displayed</span></td><td>Per organization row</td></tr>
+<tr><td class="mono">clinic count, active module count</td><td><span class="req-pill req-other">Displayed</span></td><td>Aggregated, not stored directly on Tenant</td></tr>
+<tr><td class="mono">search / page</td><td><span class="req-pill req-required">Required interaction</span></td><td>Searchable by name; paginated past 25 tenants</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Live in ulwembu today, in a narrower form — <code class="f">GET /platform/organizations</code> returns <code class="f">id, slug, displayName, status, createdAt</code>. No clinic count or module-adoption count is surfaced yet (ulwembu has no Clinic or ModuleEntitlement concept at all), and sector isn't a real field either — see SADM-US-002.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>GET /api/v1/tenants with pagination</li>
+<li>Aggregate count queries</li>
+<li>Register UI + search</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>BR-SADM-060</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Security</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story story-proposed" id="SADM-US-016">
+  <header class="story-head">
+    <div class="story-id">SADM-US-016</div>
+    <h3 class="story-title">View the users inside a tenant</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">3 pts</span>
+      <span class="chip chip-priority">Must &middot; Proposed</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <div class="gap-banner">
+    <span class="gap-label">Proposed &mdash; not in the source backlog</span>
+    <p>Closest thing in the backlog is SADM-US-013 “View the platform dashboard” (Sprint 5), which shows aggregate user counts per tenant, not a per-tenant user list. ulwembu already has this exact capability live and tested: <code class="f">GET /platform/organizations/{id}/admins</code>.</p>
+  </div>
+  <p class="feature-tag">SADM-F01 &mdash; Tenant Lifecycle Management</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Super Admin, I want to view the list of users and their roles within a specific tenant, so that I can support account issues, verify staffing, and audit who has administrative access without needing direct database access.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> I open a tenant, <b class="kw">When</b> I view its user list, <b class="kw">Then</b> I see every user's name, email, role(s) and status (active/disabled) for that tenant</li>
+<li><b class="kw">Given</b> a tenant has more than 25 users, <b class="kw">When</b> I view the list, <b class="kw">Then</b> results are paginated and searchable by name or email</li>
+<li><b class="kw">Given</b> I am not authenticated as Super Admin, <b class="kw">When</b> I request another tenant's user list, <b class="kw">Then</b> the request is rejected with 403</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; User (read-only list, filtered by tenant)</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">name, email</td><td><span class="req-pill req-other">Displayed</span></td><td>Per user row</td></tr>
+<tr><td class="mono">role(s)</td><td><span class="req-pill req-other">Displayed</span></td><td>Every role currently held, not just one</td></tr>
+<tr><td class="mono">status</td><td><span class="req-pill req-other">Displayed</span></td><td>Active / disabled — surfaced as a pill, not just text</td></tr>
+<tr><td class="mono">search / page</td><td><span class="req-pill req-required">Required interaction</span></td><td>Search-by-name-or-email plus pagination once a tenant passes 25 users</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Live in ulwembu today — <code class="f">GET /platform/organizations/{id}/admins</code> returns exactly this shape (userId, email, firstName, lastName) for every user holding ORG_ADMIN. No pagination or search exists yet (fine at current scale), and it only returns ORG_ADMIN holders, not every user in the tenant — the FRS-equivalent "every user, every role" view is broader than what's built.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>GET /platform/organizations/{id}/users endpoint</li>
+<li>Pagination + search</li>
+<li>Super-Admin-only guard</li>
+<li>Tenant user list UI</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>None — not in the source backlog</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Proposed</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story story-proposed" id="SADM-US-017">
+  <header class="story-head">
+    <div class="story-id">SADM-US-017</div>
+    <h3 class="story-title">Create a new platform operator</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">5 pts</span>
+      <span class="chip chip-priority">Must &middot; Proposed</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <div class="gap-banner">
+    <span class="gap-label">Proposed &mdash; not in the source backlog</span>
+    <p>Not in the backlog at all &mdash; searched all 186 rows for “operator.” This mirrors a real, already-known gap in ulwembu itself: <code class="f">control.platform_operators</code> exists and works, but nothing creates a second row today short of a direct SQL insert.</p>
+  </div>
+  <p class="feature-tag">SADM-F05 &mdash; Platform Operator Management</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Super Admin, I want to create a new platform operator account with their name and email, so that the platform team can grow without a raw database insert every time someone joins.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> I am authenticated as an existing Super Admin, <b class="kw">When</b> I submit a valid new-operator form, <b class="kw">Then</b> a platform operator account is created with status = Active and a system-generated temporary password</li>
+<li><b class="kw">Given</b> I submit an email that already belongs to an operator, <b class="kw">When</b> I save, <b class="kw">Then</b> the system rejects it with a duplicate-email validation error</li>
+<li><b class="kw">Given</b> a new operator account is created, <b class="kw">Then</b> an AUDT event of type PLATFORM_OPERATOR_CREATED is written and the new operator receives their sign-in details by email</li>
+<li><b class="kw">Given</b> no platform operator exists yet (first-ever setup), <b class="kw">Then</b> a one-time bootstrap path outside normal login creates the first one, since no existing operator can perform this action for themselves</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; PlatformOperator (ulwembu-only — see appendix)</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">first_name, last_name</td><td><span class="req-pill req-required">Required</span></td><td></td></tr>
+<tr><td class="mono">email</td><td><span class="req-pill req-required">Required</span></td><td>Must be unique across all platform operators</td></tr>
+<tr><td class="mono">temporary password</td><td><span class="req-pill req-system">System, read-only</span></td><td>Generated on save, shown once, emailed to the new operator — never typed by the creating Super Admin</td></tr>
+<tr><td class="mono">operator_id, status</td><td><span class="req-pill req-system">System</span></td><td>Not form fields — generated/defaulted on save</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Not built — <code class="f">control.platform_operators</code> exists and is fully working for login/lockout, but there is no create-a-second-operator path anywhere: today's only operator was inserted directly into the database. This story is the fix.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>POST /platform/operators endpoint</li>
+<li>Duplicate-email constraint</li>
+<li>Temp-password generation</li>
+<li>Welcome email</li>
+<li>Audit hook</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>None — not in the source backlog</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Proposed</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story story-proposed" id="SADM-US-018">
+  <header class="story-head">
+    <div class="story-id">SADM-US-018</div>
+    <h3 class="story-title">View the platform operator register</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">3 pts</span>
+      <span class="chip chip-priority">Must &middot; Proposed</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <div class="gap-banner">
+    <span class="gap-label">Proposed &mdash; not in the source backlog</span>
+    <p>Mirrors SADM-US-005 (View the tenant register) one level up the hierarchy. Not built — no list-operators endpoint exists; today's single operator is only visible via a direct database query.</p>
+  </div>
+  <p class="feature-tag">SADM-F05 &mdash; Platform Operator Management</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Super Admin, I want to see a searchable list of all platform operators with their status and last login, so that I have a single view of who currently has platform-wide access.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> platform operators exist, <b class="kw">When</b> I open the operator register, <b class="kw">Then</b> I see each operator's name, email, status and last login time</li>
+<li><b class="kw">Given</b> more than 25 operators exist, <b class="kw">When</b> I open the register, <b class="kw">Then</b> results are paginated and searchable by name or email</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; PlatformOperator (read-only list)</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">name, email</td><td><span class="req-pill req-other">Displayed</span></td><td>Per operator row</td></tr>
+<tr><td class="mono">status</td><td><span class="req-pill req-other">Displayed</span></td><td>Active / Locked / Disabled — surfaced as a pill</td></tr>
+<tr><td class="mono">last_login_at</td><td><span class="req-pill req-other">Displayed</span></td><td>Blank if never logged in</td></tr>
+<tr><td class="mono">search / page</td><td><span class="req-pill req-required">Required interaction</span></td><td>Search-by-name-or-email plus pagination once past 25 operators</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Not built — no list-operators endpoint exists yet; today's single operator row is only visible via a direct database query.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>GET /platform/operators endpoint</li>
+<li>Pagination + search</li>
+<li>Operator register UI</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>None — not in the source backlog</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Proposed</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story story-proposed" id="SADM-US-019">
+  <header class="story-head">
+    <div class="story-id">SADM-US-019</div>
+    <h3 class="story-title">Disable a platform operator</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">3 pts</span>
+      <span class="chip chip-priority">Must &middot; Proposed</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <div class="gap-banner">
+    <span class="gap-label">Proposed &mdash; not in the source backlog</span>
+    <p>The last-remaining-operator guard mirrors LastRemainingAdminException, already real and tested for tenant ORG_ADMIN removal — same reasoning applies one level up: the platform team must never be able to lock itself out entirely. Not built — control.platform_operators.status already supports DISABLED and token_version already exists for instant revocation, but nothing calls either today.</p>
+  </div>
+  <p class="feature-tag">SADM-F05 &mdash; Platform Operator Management</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Super Admin, I want to disable a platform operator's account, so that access can be withdrawn immediately when someone leaves the platform team.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> an active operator, <b class="kw">When</b> I disable their account, <b class="kw">Then</b> their status becomes Disabled and every existing session token for them is rejected immediately, not just on next login</li>
+<li><b class="kw">Given</b> I attempt to disable the only remaining active operator, <b class="kw">Then</b> the system rejects it and explains that at least one active operator must remain</li>
+<li><b class="kw">Given</b> an operator is disabled, <b class="kw">Then</b> an AUDT event PLATFORM_OPERATOR_DISABLED is recorded</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; PlatformOperator (action, no form)</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">— no fields —</td><td><span class="req-pill req-other">N/A</span></td><td>A single Disable action per operator row, not a form. A confirmation step is strongly recommended given it revokes access immediately.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Not built — <code class="f">status</code> and <code class="f">token_version</code> columns already exist and already support this exact state, but no endpoint calls either.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>POST /platform/operators/{id}/disable endpoint</li>
+<li>Immediate token-version bump for instant revocation</li>
+<li>Last-active-operator guard</li>
+<li>Audit hook</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>None — not in the source backlog</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Proposed</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story story-proposed" id="SADM-US-020">
+  <header class="story-head">
+    <div class="story-id">SADM-US-020</div>
+    <h3 class="story-title">Reactivate a disabled platform operator</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">2 pts</span>
+      <span class="chip chip-priority">Must &middot; Proposed</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <div class="gap-banner">
+    <span class="gap-label">Proposed &mdash; not in the source backlog</span>
+    <p>The reverse of SADM-US-019, same pairing pattern as SADM-US-003/004 (suspend/reactivate a tenant). Not built.</p>
+  </div>
+  <p class="feature-tag">SADM-F05 &mdash; Platform Operator Management</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Super Admin, I want to reactivate a disabled platform operator, so that someone can resume platform access if they rejoin the team or were disabled in error.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> a disabled operator, <b class="kw">When</b> I reactivate their account, <b class="kw">Then</b> their status becomes Active and they can log in again</li>
+<li><b class="kw">Given</b> an operator is reactivated, <b class="kw">Then</b> an AUDT event PLATFORM_OPERATOR_REACTIVATED is recorded</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; PlatformOperator (action, no form)</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">— no fields —</td><td><span class="req-pill req-other">N/A</span></td><td>A single Reactivate action per disabled operator row.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Not built — same status column exists, no endpoint to flip it back.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>POST /platform/operators/{id}/reactivate endpoint</li>
+<li>Audit hook</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>None — not in the source backlog</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Proposed</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story story-proposed" id="SADM-US-021">
+  <header class="story-head">
+    <div class="story-id">SADM-US-021</div>
+    <h3 class="story-title">Unlock a locked-out platform operator</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">2 pts</span>
+      <span class="chip chip-priority">Must &middot; Proposed</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <div class="gap-banner">
+    <span class="gap-label">Proposed &mdash; not in the source backlog</span>
+    <p>The lockout itself is real and already enforced (5 failed attempts, auto-clears after 30 minutes) — this story is purely the missing manual override. Today a locked-out operator has no way back in except waiting out the clock or a direct database fix.</p>
+  </div>
+  <p class="feature-tag">SADM-F05 &mdash; Platform Operator Management</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Super Admin, I want to unlock a colleague's platform operator account after repeated failed logins, so that they aren't stuck waiting for the automatic lockout window to pass.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> an operator's account is locked after 5 failed login attempts, <b class="kw">When</b> I unlock it, <b class="kw">Then</b> their failed-attempt count resets to zero and the lock is cleared, restoring immediate access</li>
+<li><b class="kw">Given</b> nobody manually unlocks the account, <b class="kw">Then</b> it still clears itself automatically once the standard lockout window passes — manual unlock is a shortcut, not the only path</li>
+<li><b class="kw">Given</b> an unlock occurs, <b class="kw">Then</b> an AUDT event PLATFORM_OPERATOR_UNLOCKED is recorded</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; PlatformOperator (action, no form)</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">— no fields —</td><td><span class="req-pill req-other">N/A</span></td><td>A single Unlock action, shown only on operator rows currently in a Locked state.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Not built — <code class="f">failed_login_count</code> and <code class="f">locked_at</code> already exist and already drive the automatic lockout; there is simply no manual override endpoint yet.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>POST /platform/operators/{id}/unlock endpoint</li>
+<li>Reset failed_login_count + locked_at</li>
+<li>Audit hook</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>None — not in the source backlog</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Proposed</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story story-proposed" id="SADM-US-022">
+  <header class="story-head">
+    <div class="story-id">SADM-US-022</div>
+    <h3 class="story-title">Reset a platform operator's password</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">3 pts</span>
+      <span class="chip chip-priority">Must &middot; Proposed</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <div class="gap-banner">
+    <span class="gap-label">Proposed &mdash; not in the source backlog</span>
+    <p>No reset path exists for platform operators today at all — unlike tenant staff, who at least have a designed (if not yet fully tested) reset flow. The only way to change the bootstrap operator's password right now is a direct database UPDATE, which is exactly how this was done earlier in this project.</p>
+  </div>
+  <p class="feature-tag">SADM-F05 &mdash; Platform Operator Management</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Super Admin, I want to issue a new temporary password for a platform operator, so that someone who's forgotten theirs can get back in without direct database access.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> an operator has forgotten their password, <b class="kw">When</b> I issue a reset, <b class="kw">Then</b> a new temporary password is generated, shown to me once, and emailed to the operator</li>
+<li><b class="kw">Given</b> a password is reset, <b class="kw">Then</b> the operator is required to set their own password the next time they sign in</li>
+<li><b class="kw">Given</b> a password is reset, <b class="kw">Then</b> an AUDT event PLATFORM_OPERATOR_PASSWORD_RESET is recorded and every existing session token for that operator is invalidated</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; PlatformOperator (action, no form)</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">new temporary password</td><td><span class="req-pill req-system">System, read-only</span></td><td>Generated on save, shown once to the Super Admin performing the reset, then emailed to the operator</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Not built — no reset path exists for platform operators at all today.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>POST /platform/operators/{id}/reset-password endpoint</li>
+<li>Temp-password generation</li>
+<li>Force-change-on-next-login flag</li>
+<li>Session invalidation</li>
+<li>Notification email</li>
+<li>Audit hook</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>None — not in the source backlog</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Proposed</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story story-proposed" id="SADM-US-023">
+  <header class="story-head">
+    <div class="story-id">SADM-US-023</div>
+    <h3 class="story-title">View organization detail</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">3 pts</span>
+      <span class="chip chip-priority">Must &middot; Proposed</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <div class="gap-banner">
+    <span class="gap-label">Proposed &mdash; not in the source backlog</span>
+    <p>Not a named story in the backlog, though implied by SADM-US-005's register as the natural next click. Partially live in ulwembu: <code class="f">GET /platform/organizations/{id}</code> already returns <code class="f">id, slug, displayName, status, createdAt</code> — a real detail endpoint exists, just narrower than the FRS's Tenant fields (no sector_type, contracted_clinic_limit, or module counts surfaced yet).</p>
+  </div>
+  <p class="feature-tag">SADM-F06 &mdash; Organization &amp;amp; User Oversight</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Super Admin, I want to open a single organization and see its full profile — sector, status, clinic count, active modules and current admins — so that I have everything I need on one screen instead of piecing it together from the register and separate admin lists.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> I select an organization from the register, <b class="kw">When</b> the detail page loads, <b class="kw">Then</b> I see its name, slug, sector, status, contracted clinic limit, active module count and creation date</li>
+<li><b class="kw">Given</b> the detail page loads, <b class="kw">Then</b> I can navigate directly to that organization's user list (SADM-US-016) and admin-management actions without a separate search</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; Tenant (detail view)</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">name, slug, sector, status</td><td><span class="req-pill req-other">Displayed</span></td><td></td></tr>
+<tr><td class="mono">contracted_clinic_limit</td><td><span class="req-pill req-other">Displayed</span></td><td>FRS-only field — see SADM-US-001's build note</td></tr>
+<tr><td class="mono">active module count</td><td><span class="req-pill req-other">Displayed</span></td><td>No ModuleEntitlement concept exists in ulwembu yet — see SADM-US-010</td></tr>
+<tr><td class="mono">admin count / list link</td><td><span class="req-pill req-other">Displayed</span></td><td>Links to SADM-US-016's user list</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Partially built — <code class="f">GET /platform/organizations/{id}</code> is real and returns <code class="f">id, slug, displayName, status, createdAt</code>. Everything else in this table (sector, clinic limit, module count) doesn't exist in the real data model yet.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>GET /platform/organizations/{id} endpoint</li>
+<li>Organization detail UI</li>
+<li>Deep links to user list and admin actions</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>None — not in the source backlog</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Proposed</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story story-proposed" id="SADM-US-024">
+  <header class="story-head">
+    <div class="story-id">SADM-US-024</div>
+    <h3 class="story-title">Filter and sort the tenant register</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">3 pts</span>
+      <span class="chip chip-priority">Must &middot; Proposed</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <div class="gap-banner">
+    <span class="gap-label">Proposed &mdash; not in the source backlog</span>
+    <p>Not in the backlog — SADM-US-005 only specifies pagination and name search, no status filter or sort. Fully live in ulwembu today, not just designed: <code class="f">GET /platform/organizations?q=&status=&sort=</code>, all three combinable, built and tested this project.</p>
+  </div>
+  <p class="feature-tag">SADM-F06 &mdash; Organization &amp;amp; User Oversight</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Super Admin, I want to search the tenant register by name or slug, filter it by status, and sort it by newest or oldest, so that I can find a specific organization quickly as the platform grows past a handful of clients.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> a search term, <b class="kw">When</b> I search the register, <b class="kw">Then</b> organizations matching the term in name or slug are returned, case-insensitively</li>
+<li><b class="kw">Given</b> a status filter, <b class="kw">When</b> I apply it, <b class="kw">Then</b> only organizations in that status are shown</li>
+<li><b class="kw">Given</b> a sort order, <b class="kw">When</b> I select newest or oldest, <b class="kw">Then</b> the register re-orders by creation date accordingly</li>
+<li><b class="kw">Given</b> search, filter and sort are combined, <b class="kw">Then</b> all three apply together, not just the last one selected</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; Tenant (filter/search controls)</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">search query (q)</td><td><span class="req-pill req-optional">Optional</span></td><td>Case-insensitive substring match on name or slug</td></tr>
+<tr><td class="mono">status filter</td><td><span class="req-pill req-optional">Optional</span></td><td>Active / Suspended</td></tr>
+<tr><td class="mono">sort</td><td><span class="req-pill req-optional">Optional</span></td><td>Newest (default) or oldest, by creation date</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Live in ulwembu today, exactly as specified — <code class="f">GET /platform/organizations?q=&status=&sort=</code>, all three independently combinable, confirmed by testing this project.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>GET /platform/organizations?q=&amp;status=&amp;sort= query params</li>
+<li>Specification-based search+filter+sort</li>
+<li>Register UI: search box, status dropdown, sort dropdown</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>None — not in the source backlog</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Proposed</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story story-proposed" id="SADM-US-025">
+  <header class="story-head">
+    <div class="story-id">SADM-US-025</div>
+    <h3 class="story-title">Filter and search an organization's user list</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">3 pts</span>
+      <span class="chip chip-priority">Must &middot; Proposed</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <div class="gap-banner">
+    <span class="gap-label">Proposed &mdash; not in the source backlog</span>
+    <p>Extends SADM-US-016, same relationship SADM-US-024 has to SADM-US-005. Not built — the real <code class="f">GET /platform/organizations/{id}/admins</code> takes no query parameters at all today, and only returns ORG_ADMIN holders, not every role.</p>
+  </div>
+  <p class="feature-tag">SADM-F06 &mdash; Organization &amp;amp; User Oversight</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Super Admin, I want to filter a specific organization's user list by role and status, and search it by name or email, so that I can find one person quickly in a tenant with many staff.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> a search term, <b class="kw">When</b> I search a tenant's user list, <b class="kw">Then</b> users matching the term in name or email are returned</li>
+<li><b class="kw">Given</b> a role or status filter, <b class="kw">When</b> I apply it, <b class="kw">Then</b> only matching users are shown</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; User (filter/search controls, scoped to one tenant)</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">search query</td><td><span class="req-pill req-optional">Optional</span></td><td>Name or email</td></tr>
+<tr><td class="mono">role filter</td><td><span class="req-pill req-optional">Optional</span></td><td></td></tr>
+<tr><td class="mono">status filter</td><td><span class="req-pill req-optional">Optional</span></td><td>Active / disabled</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Not built — the real admin-list endpoint takes no query parameters at all.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>Query params on GET /platform/organizations/{id}/users (SADM-US-016)</li>
+<li>Filter UI: role dropdown, status dropdown, search box</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>None — not in the source backlog</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Proposed</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story story-proposed" id="SADM-US-026">
+  <header class="story-head">
+    <div class="story-id">SADM-US-026</div>
+    <h3 class="story-title">Add a user to an organization from the platform</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">5 pts</span>
+      <span class="chip chip-priority">Must &middot; Proposed</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <div class="gap-banner">
+    <span class="gap-label">Proposed &mdash; not in the source backlog</span>
+    <p>Partially built — <code class="f">POST /platform/organizations/{id}/admins</code> already lets a Super Admin create a user inside a tenant, but <code class="f">StaffService.createOrgAdmin()</code> hardcodes the ORG_ADMIN role every time. There is no path today for the platform team to add a non-admin staff member on a tenant's behalf — only that tenant's own admin can, via a completely different endpoint.</p>
+  </div>
+  <p class="feature-tag">SADM-F06 &mdash; Organization &amp;amp; User Oversight</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Super Admin, I want to create a user of any role within a specific organization directly from the platform tool, so that I can help a tenant onboard staff or recover access when their own admins can't do it themselves.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> I am authenticated as Super Admin, <b class="kw">When</b> I submit a valid new-user form for an organization, <b class="kw">Then</b> an account is created in that tenant only, with the role I selected — not limited to admin roles</li>
+<li><b class="kw">Given</b> I submit an email or employee number already used in that tenant, <b class="kw">When</b> I save, <b class="kw">Then</b> the system rejects it with a duplicate-field validation error</li>
+<li><b class="kw">Given</b> a user is created this way, <b class="kw">Then</b> an AUDT event is written distinguishing platform-initiated creation from the tenant's own admin creating a user</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; User (created within a tenant, by a platform operator)</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">firstName, lastName</td><td><span class="req-pill req-required">Required</span></td><td></td></tr>
+<tr><td class="mono">email, contactNumber</td><td><span class="req-pill req-required">Required</span></td><td></td></tr>
+<tr><td class="mono">gender</td><td><span class="req-pill req-required">Required</span></td><td></td></tr>
+<tr><td class="mono">role</td><td><span class="req-pill req-required">Required</span></td><td>Any role in that tenant — not restricted to ORG_ADMIN, unlike the real endpoint today</td></tr>
+<tr><td class="mono">temporary password</td><td><span class="req-pill req-system">System, read-only</span></td><td>Generated on save, shown once</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Partially built — <code class="f">POST /platform/organizations/{id}/admins</code> takes exactly these person fields already, but the role is hardcoded to ORG_ADMIN in <code class="f">StaffService.createOrgAdmin()</code> rather than being a real field.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>POST /platform/organizations/{id}/users endpoint (role no longer hardcoded to ORG_ADMIN)</li>
+<li>Role picker sourced from that tenant's roles</li>
+<li>Duplicate-field validation</li>
+<li>Audit hook distinguishing actor type</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>None — not in the source backlog</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Proposed</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story story-proposed" id="SADM-US-027">
+  <header class="story-head">
+    <div class="story-id">SADM-US-027</div>
+    <h3 class="story-title">Reset a tenant user's password from the platform</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">3 pts</span>
+      <span class="chip chip-priority">Must &middot; Proposed</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <div class="gap-banner">
+    <span class="gap-label">Proposed &mdash; not in the source backlog</span>
+    <p>The genuinely important case this closes: a tenant's <i>only</i> admin gets locked out, and today nothing short of direct database access can help them back in. Not built — <code class="f">PasswordResetService</code> exists but is self-service only, initiated by the user themselves from the tenant login screen; there is no platform-side override.</p>
+  </div>
+  <p class="feature-tag">SADM-F06 &mdash; Organization &amp;amp; User Oversight</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Super Admin, I want to issue a new temporary password for a user inside any organization, so that access can be restored when a tenant's own admin can't perform the reset themselves — including when the locked-out person is the tenant's only admin.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> a user inside a tenant has forgotten their password or is locked out, <b class="kw">When</b> I issue a reset, <b class="kw">Then</b> a new temporary password is generated and shown to me once</li>
+<li><b class="kw">Given</b> a password is reset, <b class="kw">Then</b> the user is required to set their own password on next login, and every existing session token for them is invalidated</li>
+<li><b class="kw">Given</b> a password is reset this way, <b class="kw">Then</b> an AUDT event records that a platform operator, not the tenant itself, performed the reset</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; User (action, no form, scoped to one tenant)</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">target user</td><td><span class="req-pill req-required">Required</span></td><td>Selected from that tenant's user list</td></tr>
+<tr><td class="mono">new temporary password</td><td><span class="req-pill req-system">System, read-only</span></td><td>Generated on save, shown once to the Super Admin, then delivered to the user</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Not built — no platform-side password-reset path exists for tenant users at all today.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>POST /platform/organizations/{id}/users/{userId}/reset-password endpoint</li>
+<li>Temp-password generation</li>
+<li>Session invalidation</li>
+<li>Audit hook</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>None — not in the source backlog</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Proposed</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story story-proposed" id="SADM-US-028">
+  <header class="story-head">
+    <div class="story-id">SADM-US-028</div>
+    <h3 class="story-title">View a tenant user's recent activity</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">3 pts</span>
+      <span class="chip chip-priority">Must &middot; Proposed</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <div class="gap-banner">
+    <span class="gap-label">Proposed &mdash; not in the source backlog</span>
+    <p>Not in the backlog. The underlying data already exists — every login and mutating action is already written to <code class="f">audit_log</code> — but nothing queries it per-user today; this story is a read/UI layer over data that's already being captured, not a new capture mechanism.</p>
+  </div>
+  <p class="feature-tag">SADM-F06 &mdash; Organization &amp;amp; User Oversight</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Super Admin, I want to see a user's recent logins and actions when I open their profile, so that I can help investigate an access issue or a compliance question without running a database query.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> I open a user's profile, <b class="kw">Then</b> I see their last login time and their most recent audit events (what they did, when)</li>
+<li><b class="kw">Given</b> no activity exists yet for a newly created user, <b class="kw">Then</b> the profile shows an empty state, not an error</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; AuditEvent (read-only, filtered by actor)</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">last_login_at</td><td><span class="req-pill req-other">Displayed</span></td><td></td></tr>
+<tr><td class="mono">recent events (action, entity_type, timestamp)</td><td><span class="req-pill req-other">Displayed</span></td><td>Most recent first, reasonable limit (e.g. last 20)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Partially built — <code class="f">audit_log</code> already has every column this needs (<code class="f">user_id, action, entity_type, entity_id, created_at</code>); there is simply no endpoint that queries it filtered to one user yet.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>GET /platform/organizations/{id}/users/{userId}/activity endpoint (reads existing audit_log)</li>
+<li>Recent-activity UI panel</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>None — not in the source backlog</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Proposed</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story story-proposed" id="SADM-US-029">
+  <header class="story-head">
+    <div class="story-id">SADM-US-029</div>
+    <h3 class="story-title">Export the tenant register or a user list to CSV</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">2 pts</span>
+      <span class="chip chip-priority">Should &middot; Proposed</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <div class="gap-banner">
+    <span class="gap-label">Proposed &mdash; not in the source backlog</span>
+    <p>Not in the backlog and not built. Scoped as <b>Should</b>, not <b>Must</b>, unlike everything else proposed this round — genuinely useful, but the platform is usable without it, which the other gaps here aren't.</p>
+  </div>
+  <p class="feature-tag">SADM-F06 &mdash; Organization &amp;amp; User Oversight</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Super Admin, I want to export the tenant register or a specific organization's user list to CSV, so that I can report on the platform estate offline or hand data to someone who doesn't have platform access.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> the tenant register or a user list is on screen, <b class="kw">When</b> I export it, <b class="kw">Then</b> a CSV downloads containing exactly the rows and columns currently visible — respecting any active search or filter</li>
+<li><b class="kw">Given</b> an export is performed, <b class="kw">Then</b> an AUDT event records who exported what and when, since this is a genuine way data leaves the platform's own UI</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; Export (action, no data-entry form)</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">scope</td><td><span class="req-pill req-required">Required</span></td><td>Tenant register, or one organization's user list</td></tr>
+<tr><td class="mono">format</td><td><span class="req-pill req-system">System</span></td><td>CSV only at this scope — no format picker needed</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Not built — no export functionality exists anywhere in ulwembu today.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>CSV export endpoint (reuses existing filter/search query params)</li>
+<li>Export button on register + user list UI</li>
+<li>Audit hook</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>None — not in the source backlog</dd></div>
+        <div><dt>Labels</dt><dd>Should, Foundation, Proposed</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+  </div>
+</section>
+
+<section class="epic epic-audt" id="epic-EP-02">
+  <div class="epic-head">
+    <p class="epic-eyebrow">EP-02</p>
+    <h2 class="epic-title">AUDT <span class="epic-sep">/</span> Audit Trail &amp; Compliance</h2>
+    <p class="epic-sub">2 stories &middot; 13 points</p>
+  </div>
+  <div class="epic-body">
+
+<article class="story" id="AUDT-US-001">
+  <header class="story-head">
+    <div class="story-id">AUDT-US-001</div>
+    <h3 class="story-title">Log authentication events</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">5 pts</span>
+      <span class="chip chip-priority">Must &middot; Urgent</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <p class="feature-tag">AUDT-F01 &mdash; Audit Event Capture</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Compliance Officer, I want every login, failed login attempt and logout recorded with user, timestamp, IP and device identifier, so that unauthorised access attempts can be detected and investigated.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> a user logs in successfully, <b class="kw">Then</b> an AuditEvent of type LOGIN_SUCCESS is written with user_id, tenant_id, timestamp, source IP and device identifier</li>
+<li><b class="kw">Given</b> a login fails, <b class="kw">Then</b> an AuditEvent LOGIN_FAILURE is written including the attempted username but never the attempted password</li>
+<li><b class="kw">Given</b> a user logs out or is auto-logged-out, <b class="kw">Then</b> a LOGOUT event distinguishing manual from timeout is written</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; AuditEvent</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">event_type</td><td><span class="req-pill req-system">System</span></td><td>LOGIN_SUCCESS / LOGIN_FAILURE / LOGOUT</td></tr>
+<tr><td class="mono">actor_user_id, tenant_id</td><td><span class="req-pill req-system">System</span></td><td>Never blank, even on a failed login (username is captured, see below)</td></tr>
+<tr><td class="mono">timestamp, source_ip, device_id</td><td><span class="req-pill req-system">System</span></td><td>Captured automatically on every attempt</td></tr>
+<tr><td class="mono">attempted username</td><td><span class="req-pill req-system">System, on failure only</span></td><td>Captured for LOGIN_FAILURE — the attempted password is never captured or logged, on principle</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Partially built — ulwembu's real <code class="f">audit_log</code> table captures <code class="f">user_id, action, entity_type, entity_id, before_value, after_value, ip_address, created_at</code> and already logs login events, but has no <code class="f">device_id</code> column and doesn't yet distinguish manual logout from an idle timeout the way the FRS asks for. There is also no audit-log viewer screen in the UI yet — today this table is inspected directly in the database.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>AuditEvent entity + migration</li>
+<li>Auth event hooks</li>
+<li>Device/IP capture</li>
+<li>PII redaction rule</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>BR-AUDT-010, BR-AUDT-090</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Security</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story" id="AUDT-US-002">
+  <header class="story-head">
+    <div class="story-id">AUDT-US-002</div>
+    <h3 class="story-title">Log data-change actions</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">8 pts</span>
+      <span class="chip chip-priority">Must &middot; Urgent</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <p class="feature-tag">AUDT-F01 &mdash; Audit Event Capture</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Compliance Officer, I want every create, update and delete action recorded with the actor, the record affected, and before/after values, so that any change to a patient record can be reconstructed and attributed.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> a user updates any record, <b class="kw">Then</b> an AuditEvent is written capturing entity type, record ID, actor, timestamp and a before/after value diff</li>
+<li><b class="kw">Given</b> a change is made to a clinical record, <b class="kw">Then</b> a reason code is required and stored on the audit event</li>
+<li><b class="kw">Given</b> the underlying business transaction rolls back, <b class="kw">Then</b> no audit event is persisted — audit and transaction commit atomically</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; AuditEvent</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">entity_type, entity_id, actor_user_id, timestamp</td><td><span class="req-pill req-system">System</span></td><td>Captured on every create/update/delete</td></tr>
+<tr><td class="mono">value_diff (before/after)</td><td><span class="req-pill req-system">System</span></td><td>Full before/after snapshot, not just changed keys</td></tr>
+<tr><td class="mono">reason_code</td><td><span class="req-pill req-required">Required*</span></td><td>Required specifically when the change touches a clinical record — not required for every edit</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Partially built — the real <code class="f">audit_log</code> table already has <code class="f">before_value</code>/<code class="f">after_value</code> JSONB columns and writes atomically with the business transaction (confirmed by testing this session: a rolled-back transaction leaves no audit row). No <code class="f">reason_code</code> field exists anywhere yet, and there is no clinical-record module in ulwembu today for the "reason required for clinical changes" rule to apply to.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>Generic audit interceptor at data layer</li>
+<li>Before/after diff serialisation</li>
+<li>Reason-code capture UI + API</li>
+<li>Transactional integrity test</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>BR-AUDT-020</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Security</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+  </div>
+</section>
+
+<section class="epic epic-iam" id="epic-EP-03">
+  <div class="epic-head">
+    <p class="epic-eyebrow">EP-03</p>
+    <h2 class="epic-title">IAM <span class="epic-sep">/</span> Identity, Authentication &amp; RBAC</h2>
+    <p class="epic-sub">2 stories &middot; 13 points</p>
+  </div>
+  <div class="epic-body">
+
+<article class="story" id="IAM-US-001">
+  <header class="story-head">
+    <div class="story-id">IAM-US-001</div>
+    <h3 class="story-title">Authenticate with username and password</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">5 pts</span>
+      <span class="chip chip-priority">Must &middot; Urgent</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <p class="feature-tag">IAM-F01 &mdash; Authentication</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Platform User, I want log in with my username and password, so that I can access the system securely.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> valid credentials, <b class="kw">When</b> I log in, <b class="kw">Then</b> I am authenticated and issued a scoped session token carrying my tenant and role claims</li>
+<li><b class="kw">Given</b> invalid credentials, <b class="kw">Then</b> login fails with a generic message that does not disclose whether the username exists</li>
+<li><b class="kw">Given</b> credentials are stored, <b class="kw">Then</b> passwords are hashed with bcrypt (work factor 12 or higher) and never stored or logged in plain text</li>
+<li><b class="kw">Given</b> five consecutive failed attempts, <b class="kw">Then</b> the account is temporarily locked and the lockout is audit-logged</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; User</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">username</td><td><span class="req-pill req-required">Required</span></td><td>Login identifier — see build note, ulwembu uses email instead</td></tr>
+<tr><td class="mono">password</td><td><span class="req-pill req-required">Required</span></td><td>Never stored or logged in plain text; bcrypt work factor 12+</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Live in ulwembu today, with one real naming difference worth flagging to design: the FRS specifies <code class="f">username</code>, but the actual login screen and API use <code class="f">email</code> as the identifier — there is no separate username field or concept anywhere in the real build. Also live: a scoped session token, generic invalid-credential messaging, bcrypt hashing, and account lockout after repeated failures — all tested working. One further real field the FRS doesn't mention: login also requires an <code class="f">organization</code> (tenant slug) field, since ulwembu has no subdomain-based tenant resolution yet — three fields on the real screen, not two.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>Auth service + bcrypt</li>
+<li>JWT/session token with tenant+role claims</li>
+<li>Lockout policy</li>
+<li>Generic failure messaging</li>
+<li>Audit hooks</li>
+<li>Security tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>BR-IAM-010</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Security</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story" id="IAM-US-008">
+  <header class="story-head">
+    <div class="story-id">IAM-US-008</div>
+    <h3 class="story-title">Enforce tenant-scoped role assignment</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">8 pts</span>
+      <span class="chip chip-priority">Must &middot; Urgent</span>
+      <span class="chip chip-squad">Foundation squad</span>
+    </div>
+  </header>
+
+  <p class="feature-tag">IAM-F02 &mdash; Role-Based Access Control</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Security Architect, I want roles always evaluated within the user's tenant boundary, so that a Pharmacist at one client can never see another client's data.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> a user holds a role in Tenant A, <b class="kw">When</b> they request any resource belonging to Tenant B, <b class="kw">Then</b> the request is denied with 403 and the attempt is audit-logged</li>
+<li><b class="kw">Given</b> identical role names exist across tenants, <b class="kw">Then</b> permissions resolve identically within each tenant but grant no cross-tenant visibility</li>
+<li><b class="kw">Given</b> a user is provisioned in Tenant A, <b class="kw">Then</b> they do not appear in any user lookup performed within Tenant B</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; UserRoleAssignment</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">role_code</td><td><span class="req-pill req-required">Required</span></td><td>The role being assigned</td></tr>
+<tr><td class="mono">clinic_id</td><td><span class="req-pill req-optional">Optional</span></td><td>Null = every clinic in the tenant; set = scoped to one clinic</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Enforced differently in ulwembu, but enforced — rather than a shared <code class="f">tenant_id</code> column checked per-query, every tenant gets its own Postgres schema, so cross-tenant reads are structurally impossible rather than a filter that could be forgotten on one query. Confirmed by testing this session: a token issued for one tenant is rejected outright against another tenant's header. No clinic-level scoping exists yet — there is no Clinic entity in ulwembu at all today, only Facility, and role assignment isn't scoped to it.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>Tenant claim in session token</li>
+<li>Data-layer tenant filter (not UI-only)</li>
+<li>Authorisation guard on every endpoint</li>
+<li>Cross-tenant test suite</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>BR-IAM-020</dd></div>
+        <div><dt>Labels</dt><dd>Must, Foundation, Security</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+  </div>
+</section>
+
+<section class="epic epic-preg" id="epic-EP-04">
+  <div class="epic-head">
+    <p class="epic-eyebrow">EP-04</p>
+    <h2 class="epic-title">PREG <span class="epic-sep">/</span> Patient / Employee Registration &amp; EPR</h2>
+    <p class="epic-sub">5 stories &middot; 29 points</p>
+  </div>
+  <div class="epic-body">
+
+<article class="story" id="PREG-US-001">
+  <header class="story-head">
+    <div class="story-id">PREG-US-001</div>
+    <h3 class="story-title">Register a new patient</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">8 pts</span>
+      <span class="chip chip-priority">Must &middot; Urgent</span>
+      <span class="chip chip-squad">Module squad</span>
+    </div>
+  </header>
+
+  <p class="feature-tag">PREG-F01 &mdash; Patient Registration &amp; MPI</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Admin / Reception Officer, I want register a new patient and create their Electronic Patient Record, so that the person has a permanent clinical record from their first visit.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> a person is not already registered, <b class="kw">When</b> I complete the registration form with all mandatory fields, <b class="kw">Then</b> an EPR is created and a unique MPI number is generated</li>
+<li><b class="kw">Given</b> a mandatory field is missing, <b class="kw">When</b> I attempt to save, <b class="kw">Then</b> the field is highlighted with a specific validation message and the record is not created</li>
+<li><b class="kw">Given</b> registration succeeds, <b class="kw">Then</b> the patient is immediately available in search and an AUDT PATIENT_REGISTERED event is recorded</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; PatientEmployee</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">mpi_number</td><td><span class="req-pill req-system">System, read-only</span></td><td>Generated on save — see PREG-US-002</td></tr>
+<tr><td class="mono">all mandatory fields</td><td><span class="req-pill req-required">Required*</span></td><td>Exact set depends on citizenship and tenant sector — see PREG-US-003 below</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Not built — ulwembu has no patient/employee registration module today. The closest existing reference in the real app is staff (HR) registration, a structurally similar but functionally different form: real fields there are firstName, lastName, employeeNumber, idNumber, email, contactNumber, gender, dateOfBirth, plus HR-specific fields (facility, role, employment type, registration numbers, emergency contact) that don't apply to a patient record.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>PatientEmployee entity + migration</li>
+<li>POST /api/v1/patients</li>
+<li>Field-level validation rules</li>
+<li>Registration UI</li>
+<li>Audit hook</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>BR-PREG-010</dd></div>
+        <div><dt>Labels</dt><dd>Must, Module</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story" id="PREG-US-002">
+  <header class="story-head">
+    <div class="story-id">PREG-US-002</div>
+    <h3 class="story-title">Generate a unique MPI number</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">5 pts</span>
+      <span class="chip chip-priority">Must &middot; Urgent</span>
+      <span class="chip chip-squad">Module squad</span>
+    </div>
+  </header>
+
+  <p class="feature-tag">PREG-F01 &mdash; Patient Registration &amp; MPI</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a System, I want a unique Master Patient Index number generated automatically on registration, so that every patient has one durable identifier that never collides across the tenant.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> a new patient is registered, <b class="kw">Then</b> an MPI number unique within the tenant is generated and cannot be edited by any user</li>
+<li><b class="kw">Given</b> concurrent registrations occur, <b class="kw">Then</b> no two patients receive the same MPI number</li>
+<li><b class="kw">Given</b> a patient is registered in Tenant A, <b class="kw">Then</b> their MPI is not visible or resolvable within Tenant B</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; PatientEmployee</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">mpi_number</td><td><span class="req-pill req-system">System, read-only</span></td><td>Unique within the tenant, generated at registration, immutable — no edit control should ever be designed for this field</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Not built — no MPI or equivalent identifier concept exists in ulwembu today.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>MPI generation strategy + format spec</li>
+<li>Concurrency-safe sequence</li>
+<li>Immutability enforcement</li>
+<li>Concurrency test</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>BR-PREG-030</dd></div>
+        <div><dt>Labels</dt><dd>Must, Module</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story" id="PREG-US-003">
+  <header class="story-head">
+    <div class="story-id">PREG-US-003</div>
+    <h3 class="story-title">Capture core patient data fields</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">5 pts</span>
+      <span class="chip chip-priority">Must &middot; Urgent</span>
+      <span class="chip chip-squad">Module squad</span>
+    </div>
+  </header>
+
+  <p class="feature-tag">PREG-F01 &mdash; Patient Registration &amp; MPI</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Admin / Reception Officer, I want capture name, surname, date of birth, gender, citizenship, ID or passport number, address, contact details and medical aid information, so that the record holds everything downstream clinical and administrative processes need.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> I capture a South African ID number, <b class="kw">Then</b> it is validated using the standard check-digit algorithm and rejected if invalid</li>
+<li><b class="kw">Given</b> the ID number is valid, <b class="kw">Then</b> date of birth and gender are auto-derived and presented for confirmation</li>
+<li><b class="kw">Given</b> I capture a contact number, <b class="kw">Then</b> it is validated against South African numbering format</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; PatientEmployee</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">first_name, surname</td><td><span class="req-pill req-required">Required</span></td><td></td></tr>
+<tr><td class="mono">id_number</td><td><span class="req-pill req-required">Required*</span></td><td>Required if citizenship = South African; validated against the SA ID check-digit algorithm</td></tr>
+<tr><td class="mono">dob, gender</td><td><span class="req-pill req-required">Required, auto-derived*</span></td><td>Auto-filled from a valid SA ID number and shown for the user to confirm, not silently accepted</td></tr>
+<tr><td class="mono">citizenship</td><td><span class="req-pill req-required">Required</span></td><td>Drives id_number vs passport_number below</td></tr>
+<tr><td class="mono">passport_number, passport_expiry</td><td><span class="req-pill req-required">Required*</span></td><td>Required if citizenship ≠ South African — see PREG-US-004</td></tr>
+<tr><td class="mono">address</td><td><span class="req-pill req-required">Required</span></td><td></td></tr>
+<tr><td class="mono">contact</td><td><span class="req-pill req-required">Required</span></td><td>Validated against South African numbering format</td></tr>
+<tr><td class="mono">medical_aid</td><td><span class="req-pill req-optional">Optional</span></td><td>No acceptance criterion makes this mandatory in Sprint 1</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Not built. If useful as a design reference: ulwembu's real staff form validates South African ID numbers as a 13-digit pattern only (no check-digit algorithm yet) and doesn't auto-derive DOB/gender from it — both would be genuine improvements over the current staff form, not just new patient-form behavior.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>SA ID check-digit validator</li>
+<li>DOB/gender derivation</li>
+<li>Phone/email format validation</li>
+<li>Field-level spec implementation</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>BR-PREG-040</dd></div>
+        <div><dt>Labels</dt><dd>Must, Module</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story" id="PREG-US-008">
+  <header class="story-head">
+    <div class="story-id">PREG-US-008</div>
+    <h3 class="story-title">Search for a patient by multiple identifiers</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">8 pts</span>
+      <span class="chip chip-priority">Must &middot; Urgent</span>
+      <span class="chip chip-squad">Module squad</span>
+    </div>
+  </header>
+
+  <p class="feature-tag">PREG-F02 &mdash; Patient Search &amp; Identification</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Admin / Reception Officer, I want search using ID number, passport number, name and surname, date of birth or MPI number, so that I can find an existing record quickly and avoid creating a duplicate file.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> a patient exists, <b class="kw">When</b> I search by any supported identifier, <b class="kw">Then</b> matching results are returned within 3 seconds</li>
+<li><b class="kw">Given</b> I search by partial name, <b class="kw">Then</b> fuzzy matching returns plausible candidates ranked by relevance</li>
+<li><b class="kw">Given</b> no match is found, <b class="kw">Then</b> I am offered a direct path to register a new patient carrying over what I already typed</li>
+<li><b class="kw">Given</b> results are returned, <b class="kw">Then</b> only patients within my tenant and permitted clinics are shown</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; PatientEmployee (search)</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">search query</td><td><span class="req-pill req-required">Required</span></td><td>Accepts ID number, passport number, name + surname, DOB, or MPI number — one input, multiple identifier types, not five separate fields</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Not built — ulwembu has no patient search screen. The closest reference is staff/facility/role lookups, which are simple exact-match dropdowns today, not fuzzy multi-identifier search — this story is a step up in complexity from anything currently in the app.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>Search indexing strategy</li>
+<li>Multi-field + fuzzy search</li>
+<li>GET /api/v1/patients/search</li>
+<li>Performance test at 3s</li>
+<li>Tenant/clinic scoping</li>
+<li>Tests</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>BR-PREG-020</dd></div>
+        <div><dt>Labels</dt><dd>Must, Module</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+
+<article class="story" id="PREG-US-017">
+  <header class="story-head">
+    <div class="story-id">PREG-US-017</div>
+    <h3 class="story-title">Prevent deletion of patient records</h3>
+    <div class="story-meta">
+      <span class="chip chip-points" title="Story points">3 pts</span>
+      <span class="chip chip-priority">Must &middot; Urgent</span>
+      <span class="chip chip-squad">Module squad</span>
+    </div>
+  </header>
+
+  <p class="feature-tag">PREG-F04 &mdash; Record Maintenance &amp; Longitudinal History</p>
+
+  <blockquote class="narrative"><span class="quote-mark" aria-hidden="true">&#8220;</span>As a Compliance Officer, I want patient records to be impossible to delete through any interface, so that the clinical and legal record is preserved in full.</blockquote>
+
+  <div class="ac-block">
+    <p class="block-label">Acceptance criteria</p>
+    <ul class="ac-list">
+<li><b class="kw">Given</b> any role including Super Admin, <b class="kw">When</b> deletion is attempted via UI or API, <b class="kw">Then</b> it is rejected with 403 and the attempt is audit-logged</li>
+<li><b class="kw">Given</b> a record must be withdrawn from active use, <b class="kw">Then</b> only archiving is available — never deletion</li>
+    </ul>
+  </div>
+
+  <div class="fields-block">
+    <p class="block-label">Fields this screen must include &mdash; PatientEmployee</p>
+    <div class="table-scroll">
+      <table class="fields-table">
+        <thead><tr><th>Field</th><th>Required?</th><th>Notes</th></tr></thead>
+        <tbody>
+<tr><td class="mono">— no fields —</td><td><span class="req-pill req-other">N/A</span></td><td>This story is a negative requirement: no Delete control should be designed anywhere for a patient record. Only Archive is a valid destructive-feeling action.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="built-note"><span class="built-label">ulwembu build status</span> Consistent with how ulwembu already treats every other record type — no delete path exists anywhere in the real app (staff, organizations, facilities all use status/suspend flags, never a hard delete). This story would extend, not introduce, that pattern.</p>
+  </div>
+  <details class="build-ref">
+    <summary>Developer checklist &mdash; what engineering is doing behind this screen</summary>
+    <div class="build-ref-body">
+      <ul class="checklist">
+<li>Delete-path removal</li>
+<li>API guard</li>
+<li>Audit hook</li>
+<li>Security test</li>
+      </ul>
+      <dl class="trace">
+        <div><dt>BRD trace</dt><dd>BR-PREG-150</dd></div>
+        <div><dt>Labels</dt><dd>Must, Module</dd></div>
+      </dl>
+    </div>
+  </details>
+</article>
+  </div>
+</section>
+  <footer class="colophon">
+    <span>Source: Planner Backlog Import — Health Platform v1</span>
+    <span>Sprint 1 &middot; MVP0 &middot; 2026-08-10 → 2026-08-21</span>
+  </footer>
+
+</div>
+
+</body>
+</html>

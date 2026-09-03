@@ -1,0 +1,1335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API Reference — ulwembu</title>
+<style>
+  :root {
+    --paper: #f3f4f1; --paper-raised: #fbfbfa; --ink: #1b211f; --muted: #5b615a;
+    --line: #d8dbd6; --line-strong: #b9bdb6; --accent: #1f6f63; --accent-ink: #12463d;
+    --accent-soft: #dceae6; --amber: #a8641d; --amber-soft: #f1e2cd;
+    --external: #3f5e72; --external-soft: #dde6ea; --danger: #a13d2e; --danger-soft: #f2ddd7;
+    --good: #1f6f63; --good-soft: #dceae6; --warn: #a8641d; --warn-soft: #f1e2cd;
+    --bad: #a13d2e; --bad-soft: #f2ddd7;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #14181a; --paper-raised: #1a1f21; --ink: #e8ece9; --muted: #97a099;
+      --line: #2b322f; --line-strong: #3a423e; --accent: #52b8a6; --accent-ink: #bfe9df;
+      --accent-soft: #1c3733; --amber: #d89b4a; --amber-soft: #3a2e1a;
+      --external: #8db0c4; --external-soft: #22333d; --danger: #d97a63; --danger-soft: #3a221d;
+      --good: #52b8a6; --good-soft: #1c3733; --warn: #d89b4a; --warn-soft: #3a2e1a;
+      --bad: #d97a63; --bad-soft: #3a221d;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #14181a; --paper-raised: #1a1f21; --ink: #e8ece9; --muted: #97a099;
+    --line: #2b322f; --line-strong: #3a423e; --accent: #52b8a6; --accent-ink: #bfe9df;
+    --accent-soft: #1c3733; --amber: #d89b4a; --amber-soft: #3a2e1a;
+    --external: #8db0c4; --external-soft: #22333d; --danger: #d97a63; --danger-soft: #3a221d;
+    --good: #52b8a6; --good-soft: #1c3733; --warn: #d89b4a; --warn-soft: #3a2e1a;
+    --bad: #d97a63; --bad-soft: #3a221d;
+  }
+  :root[data-theme="light"] {
+    --paper: #f3f4f1; --paper-raised: #fbfbfa; --ink: #1b211f; --muted: #5b615a;
+    --line: #d8dbd6; --line-strong: #b9bdb6; --accent: #1f6f63; --accent-ink: #12463d;
+    --accent-soft: #dceae6; --amber: #a8641d; --amber-soft: #f1e2cd;
+    --external: #3f5e72; --external-soft: #dde6ea; --danger: #a13d2e; --danger-soft: #f2ddd7;
+    --good: #1f6f63; --good-soft: #dceae6; --warn: #a8641d; --warn-soft: #f1e2cd;
+    --bad: #a13d2e; --bad-soft: #f2ddd7;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font-sans); font-size: 15.5px; line-height: 1.65; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent-ink); }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .docheader {
+    border-bottom: 1px solid var(--line); padding: 22px 24px; display: flex; align-items: baseline;
+    justify-content: space-between; gap: 20px; flex-wrap: wrap;
+  }
+  .wordmark { font-family: var(--font-mono); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.02em; }
+  .wordmark span { color: var(--muted); font-weight: 400; }
+  .docmeta { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); display: flex; gap: 18px; flex-wrap: wrap; }
+
+  .layout { max-width: 1220px; margin: 0 auto; padding: 36px 24px 120px; display: grid; grid-template-columns: 250px 1fr; gap: 44px; align-items: start; }
+  .toc { position: sticky; top: 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper-raised); padding: 16px; max-height: calc(100vh - 48px); overflow-y: auto; }
+  .toc h4 { margin: 0 0 10px; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .toc ol { list-style: none; margin: 0 0 16px; padding: 0; counter-reset: toc; }
+  .toc li { counter-increment: toc; margin-bottom: 2px; }
+  .toc a { display: block; padding: 5px 8px; border-radius: 5px; font-size: 0.81rem; color: var(--ink); text-decoration: none; }
+  .toc a::before { content: counter(toc) ". "; color: var(--accent-ink); font-family: var(--font-mono); font-size: 0.76rem; }
+  .toc a:hover { background: var(--accent-soft); }
+  .toc .toc-sub { list-style: none; margin: 0 0 16px; padding: 0; }
+  .toc .toc-sub li { counter-increment: none; margin-bottom: 1px; }
+  .toc .toc-sub a { font-size: 0.74rem; padding: 3px 8px 3px 16px; color: var(--muted); }
+  .toc .toc-sub a::before { content: ""; }
+  .toc .toc-sub a:hover { color: var(--ink); }
+
+  article { min-width: 0; }
+  h1.title { font-size: clamp(1.5rem, 3vw, 2.05rem); line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; text-wrap: balance; }
+  p.dek { color: var(--muted); font-size: 0.95rem; max-width: 74ch; margin: 0 0 16px; }
+  .howto { border-left: 3px solid var(--accent); background: var(--paper-raised); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 4px 0 40px; font-size: 0.87rem; max-width: 74ch; }
+
+  section.doc-section { margin-bottom: 56px; scroll-margin-top: 20px; }
+  h2 {
+    font-size: 1.3rem; margin: 0 0 6px; padding-bottom: 12px; border-bottom: 2px solid var(--ink);
+    display: flex; align-items: baseline; gap: 10px;
+  }
+  h2 .num { font-family: var(--font-mono); font-size: 0.85rem; color: var(--accent-ink); font-weight: 400; }
+  h3 { font-size: 1.05rem; margin: 32px 0 6px; }
+  h3.module-title { font-size: 1.15rem; margin: 44px 0 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h4 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 22px 0 8px; }
+
+  p { max-width: 74ch; margin: 0 0 14px; }
+  section.doc-section > p:first-of-type { margin-top: 14px; }
+  ul.plain, ol.plain { max-width: 74ch; padding-left: 22px; margin: 0 0 14px; }
+  ul.plain li, ol.plain li { margin-bottom: 6px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; margin: 10px 0 22px; }
+  .table-scroll { overflow-x: auto; margin: 10px 0 22px; }
+  .table-scroll table { margin: 0; min-width: 560px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  thead th { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line-strong); font-weight: 600; }
+  tbody tr:hover { background: var(--paper-raised); }
+  td.mono, th.mono { font-family: var(--font-mono); font-size: 0.78rem; }
+  td.req { font-family: var(--font-mono); font-size: 0.72rem; }
+  td.req.yes { color: var(--bad); font-weight: 700; }
+  td.req.no { color: var(--muted); }
+
+  .why { border-left: 3px solid var(--accent); background: var(--paper-raised); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 4px 0 22px; font-size: 0.87rem; max-width: 74ch; }
+  .why b { color: var(--accent-ink); }
+  .warn { border-left: 3px solid var(--danger); background: var(--danger-soft); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 4px 0 22px; font-size: 0.87rem; max-width: 74ch; }
+  .warn b { color: var(--danger); }
+  .concept { border-left: 3px solid var(--external); background: var(--external-soft); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 4px 0 22px; font-size: 0.87rem; max-width: 74ch; }
+  .concept b { color: var(--external); }
+
+  .glossary { border: 1px solid var(--line); border-radius: 8px; background: var(--paper-raised); padding: 14px 16px; margin: 4px 0 40px; max-width: 74ch; }
+  .glossary summary { cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  .glossary summary::marker { color: var(--accent-ink); }
+  .glossary dl { margin: 14px 0 0; }
+  .glossary dt { font-family: var(--font-mono); font-weight: 700; font-size: 0.83rem; color: var(--accent-ink); margin-top: 12px; }
+  .glossary dt:first-child { margin-top: 0; }
+  .glossary dd { margin: 3px 0 0; font-size: 0.86rem; color: var(--ink); }
+
+  code { font-family: var(--font-mono); font-size: 0.85em; background: var(--paper-raised); padding: 1px 5px; border-radius: 4px; }
+  pre.tree { font-family: var(--font-mono); font-size: 0.79rem; line-height: 1.6; background: var(--paper-raised); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; overflow-x: auto; margin: 10px 0 20px; }
+  pre.tree code { background: none; padding: 0; }
+
+  .method { font-family: var(--font-mono); font-size: 0.72rem; padding: 3px 8px; border-radius: 4px; font-weight: 700; white-space: nowrap; }
+  .method--get { background: var(--accent-soft); color: var(--accent-ink); }
+  .method--post { background: var(--amber-soft); color: var(--amber); }
+
+  .pill { display: inline-block; font-family: var(--font-mono); font-size: 0.65rem; padding: 2px 7px; border-radius: 9px; white-space: nowrap; }
+  .tag-tenant { background: var(--accent-soft); color: var(--accent-ink); }
+  .tag-security { background: var(--external-soft); color: var(--external); }
+  .tag-identity { background: var(--amber-soft); color: var(--amber); }
+  .tag-testing { background: var(--danger-soft); color: var(--danger); }
+  .tag-config { background: var(--paper); color: var(--muted); border: 1px solid var(--line-strong); }
+  .tag-good { background: var(--good-soft); color: var(--good); }
+  .tag-warn { background: var(--warn-soft); color: var(--warn); }
+  .tag-bad { background: var(--bad-soft); color: var(--bad); }
+
+  .snippet { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 10px 0 20px; }
+  .snippet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 12px; background: var(--paper-raised); border-bottom: 1px solid var(--line); }
+  .snippet-file { font-family: var(--font-mono); font-size: 0.74rem; color: var(--muted); }
+  .snippet pre { margin: 0; border: none; border-radius: 0; background: var(--paper-raised); }
+
+  hr.rule { border: none; border-top: 1px solid var(--line); margin: 30px 0; }
+
+  /* Endpoint cards */
+  .endpoint { border: 1px solid var(--line); border-radius: 10px; margin: 18px 0 34px; overflow: hidden; scroll-margin-top: 20px; }
+  .endpoint-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; background: var(--paper-raised); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .ep-path { font-family: var(--font-mono); font-size: 0.95rem; font-weight: 600; }
+  .endpoint-body { padding: 18px; }
+  .ep-purpose { font-size: 0.95rem; margin: 0 0 14px; max-width: 74ch; }
+  .ep-meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 20px; margin: 0 0 18px; padding: 12px 14px; background: var(--paper-raised); border-radius: 6px; border: 1px solid var(--line); }
+  .ep-meta-item dt { font-family: var(--font-mono); font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 0 0 2px; }
+  .ep-meta-item dd { margin: 0; font-size: 0.85rem; }
+  .status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; }
+  .status-good .status-dot { background: var(--good); }
+  .status-warn .status-dot { background: var(--warn); }
+  .status-bad .status-dot { background: var(--bad); }
+  .drift-note { border-left: 3px solid var(--warn); background: var(--warn-soft); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 14px 0; font-size: 0.87rem; }
+  .drift-note b { color: var(--warn); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0 22px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; }
+
+  .quickref summary { cursor: pointer; }
+
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+    .toc { position: static; max-height: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="docheader">
+  <div class="wordmark">ulwembu <span>/ engineering</span></div>
+  <div class="docmeta">
+    <span>API reference — mocks, real endpoints, contracts</span>
+    <span>For frontend design + backend testing</span>
+  </div>
+</div>
+
+<div class="layout">
+  <nav class="toc">
+    <h4>Contents</h4>
+    <ol>
+      <li><a href="#sec1">How to use this doc</a></li>
+      <li><a href="#sec2">Getting started</a></li>
+      <li><a href="#sec3">Auth model</a></li>
+      <li><a href="#sec4">Endpoint reference</a></li>
+      <li><a href="#sec5">Error catalog</a></li>
+      <li><a href="#sec6">Frontend/backend drift</a></li>
+      <li><a href="#sec7">Local test data</a></li>
+    </ol>
+    <h4>Modules</h4>
+    <ul class="toc-sub">
+      <li><a href="#mod-platform-auth">Platform auth</a></li>
+      <li><a href="#mod-platform-orgs">Platform organizations</a></li>
+      <li><a href="#mod-auth">Tenant auth</a></li>
+      <li><a href="#mod-staff">Staff admin</a></li>
+      <li><a href="#mod-facilities">Facilities</a></li>
+      <li><a href="#mod-org-branding">Organization branding</a></li>
+      <li><a href="#mod-roles">Roles</a></li>
+    </ul>
+  </nav>
+
+  <article>
+    <h1 class="title">API Reference</h1>
+    <p class="dek">Every endpoint this system has — what it does, how to call it, what it returns, which service backs it, and whether the frontend's mock actually matches it yet. One document, two audiences: frontend uses it to build screens against the real contract instead of guessing; backend uses it as the checklist for what "done" looks like when testing.</p>
+
+    <div class="howto"><b>How to use this.</b> Section 4 is the real content — one card per endpoint, grouped by module. Every card has the same shape: purpose, auth, path/body parameters with exact types and validation rules (read straight off the real request records, not guessed), an example request and response shaped to match those rules exactly, every error status the endpoint can return, and a status line telling you whether the frontend mock for it exists, matches, or has drifted. Section 6 pulls every drift finding into one place if you just want the diff.</div>
+
+    <details class="glossary">
+      <summary>Terms used throughout (click to expand)</summary>
+      <dl>
+        <dt>Real backend</dt>
+        <dd>The actual Spring Boot application at <code>api/</code> — compiles, runs against a real Postgres database, and has been exercised by hand over HTTP (not just read) for every endpoint marked "tested" below.</dd>
+
+        <dt>Frontend mock</dt>
+        <dd>The in-memory, fake-delay implementations in <code>src/shared/api/*.ts</code> that the running frontend actually calls today. Real backend and frontend mock are two separate things that currently are <i>not</i> wired together — the frontend has never made a real HTTP call to <code>api/</code>.</dd>
+
+        <dt>Tenant JWT vs. platform JWT</dt>
+        <dd>Two completely separate authentication spaces with separate signing keys. A tenant JWT (from <code>POST /api/v1/auth/login</code>) proves you're a staff member of one specific organization. A platform JWT (from <code>POST /platform/auth/login</code>) proves you're on the seller's internal team and can create/manage organizations. Neither token works where the other is expected.</dd>
+
+        <dt>X-Tenant-ID</dt>
+        <dd>A header identifying which client organization a request is for. Required on every <code>/api/v1/**</code> call except the platform-only paths — without it (or with an unrecognized value), the request 404s as an unknown tenant before authentication is even checked.</dd>
+
+        <dt>ApiErrorResponse</dt>
+        <dd>The one JSON shape every error from this API uses: <code>{ "message": string, "fieldErrors": { [field]: string } | null }</code>. <code>fieldErrors</code> is only populated for per-field validation failures; every other error leaves it <code>null</code>.</dd>
+      </dl>
+    </details>
+
+    <!-- 1 -->
+    <section class="doc-section" id="sec1">
+      <h2><span class="num">1</span> How to use this doc</h2>
+      <p>If you're building or changing a screen: find the endpoint below, copy the request shape, build your form against it, and check the drift note — if one exists, the current mock doesn't match this contract and needs updating before the screen can call the real thing without breaking. If you're testing the backend: every example on this page is something that was actually sent to a running instance and got the response shown; use them as a starting point for your own requests rather than reverse-engineering shapes from source.</p>
+      <div class="legend">
+        <span class="legend-item status-good"><span class="status-dot"></span> Real backend implemented &amp; tested this session</span>
+        <span class="legend-item status-warn"><span class="status-dot"></span> Real backend exists; frontend mock has drifted from it</span>
+        <span class="legend-item status-bad"><span class="status-dot"></span> No frontend mock exists for this endpoint at all</span>
+      </div>
+    </section>
+
+    <!-- 2 -->
+    <section class="doc-section" id="sec2">
+      <h2><span class="num">2</span> Getting started</h2>
+      <p>Two separate things to run, not one. The frontend (<code>npm run dev</code>, port 5173/5174/...) talks only to its own mocks right now — running the real backend alongside it does nothing yet, since nothing in <code>src/</code> points at it. The real backend is a standalone Spring Boot app you drive with <code>curl</code> or Postman for testing.</p>
+
+      <h3>Running the real backend</h3>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Setting</th><th>Value in this environment</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">Base URL</td><td class="mono">http://localhost:8081</td></tr>
+            <tr><td class="mono">Start command</td><td class="mono">cd api &amp;&amp; mvn spring-boot:run</td></tr>
+            <tr><td class="mono">Database</td><td>Local Postgres, database <code class="mono">ulwembu</code>, role <code class="mono">ulwembu</code></td></tr>
+            <tr><td class="mono">Health check</td><td class="mono">GET /actuator/health → { "status": "UP" }</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Full settings reference — every environment variable, its default, and what it controls — lives in <code>api/.env.example</code> and <code>api/src/main/resources/application.yml</code>. Nothing below duplicates that; this doc is about the HTTP contract, not the deployment config.</p>
+
+      <h3>Required headers, by call type</h3>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Calling</th><th>Required headers</th></tr></thead>
+          <tbody>
+            <tr><td><code class="mono">/api/v1/**</code> (except login/reset)</td><td><code class="mono">X-Tenant-ID: &lt;org slug&gt;</code> and <code class="mono">Authorization: Bearer &lt;tenant JWT&gt;</code></td></tr>
+            <tr><td><code class="mono">/api/v1/auth/login</code>, <code class="mono">/api/v1/auth/password-reset/**</code></td><td><code class="mono">X-Tenant-ID</code> only — no token yet, that's what these calls are for</td></tr>
+            <tr><td><code class="mono">/platform/**</code> (except login)</td><td><code class="mono">X-Platform-Key: &lt;platform JWT&gt;</code> — note this is a custom header, not <code class="mono">Authorization</code></td></tr>
+            <tr><td><code class="mono">/platform/auth/login</code></td><td>none — this is how you get the platform JWT in the first place</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="warn"><b>X-Tenant-ID is not optional, and getting it wrong looks like a 404, not a 401.</b> An unrecognized or missing tenant slug on a <code>/api/v1/**</code> path resolves to <code>{"message":"Unknown tenant"}</code> at 404 — this happens in <code>TenantFilter</code>, before Spring Security ever runs, so it happens even on public endpoints like login. If a request is inexplicably 404ing, check this header before anything else.</div>
+    </section>
+
+    <!-- 3 -->
+    <section class="doc-section" id="sec3">
+      <h2><span class="num">3</span> Auth model</h2>
+      <p>Three ways to be authenticated against this API, and they don't overlap.</p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Identity</th><th>Obtained via</th><th>Sent as</th><th>Grants access to</th></tr></thead>
+          <tbody>
+            <tr><td>Staff member (any role)</td><td class="mono">POST /api/v1/auth/login</td><td class="mono">Authorization: Bearer &lt;jwt&gt;</td><td>Their own tenant's <code class="mono">/api/v1/**</code> endpoints, scoped to whatever their role allows</td></tr>
+            <tr><td>Org admin</td><td>same login, role-carrying JWT includes <code class="mono">ORG_ADMIN</code></td><td class="mono">Authorization: Bearer &lt;jwt&gt;</td><td>Everything above, plus <code class="mono">/api/v1/admin/**</code> (staff creation, offboarding, compliance, photo, facility creation)</td></tr>
+            <tr><td>Platform operator</td><td class="mono">POST /platform/auth/login</td><td class="mono">X-Platform-Key: &lt;jwt&gt;</td><td><code class="mono">/platform/**</code> only — cannot call any <code class="mono">/api/v1/**</code> endpoint, even as an "admin"</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Both JWTs expire (tenant: 720 minutes / 12 hours by default; platform: 60 minutes), and both are invalidated early if the account's password changes or the account is disabled — the token itself carries a <code>tokenVersion</code> claim checked against the database on every request, not just an expiry timestamp.</p>
+
+      <h3>Account lockout (applies to both staff and platform operator logins)</h3>
+      <ul class="plain">
+        <li>5 failed password attempts within a rolling 1-hour window locks the account for 30 minutes.</li>
+        <li>A locked account rejects <i>every</i> login attempt during that window — including one with the correct password — with <code class="mono">423</code>.</li>
+        <li>The lockout clears itself automatically once 30 minutes have passed since the last failed attempt; nothing needs to unlock it manually.</li>
+        <li>Confirmed by testing: 5 wrong passwords, then a 6th attempt (even correct) → 423 <code>{"message":"Too many failed attempts. Try again in a few minutes."}</code>.</li>
+      </ul>
+
+      <h3>Idle-lock (tenant sessions only)</h3>
+      <p>15 minutes of inactivity on an authenticated tenant session returns <code class="mono">419</code> on the next request instead of processing it — a non-standard status code used deliberately (see the error catalog). <code>POST /api/v1/auth/unlock</code> with the account's current password clears it without a full re-login. Confirmed by testing with a temporarily shortened timeout: locks correctly, unlocks correctly, resumes normal 200s afterward. Does not apply to platform-operator sessions.</p>
+    </section>
+
+    <!-- 4 -->
+    <section class="doc-section" id="sec4">
+      <h2><span class="num">4</span> Endpoint reference</h2>
+      <p>19 endpoints, grouped by module in the order a new integration would touch them: platform bootstrap first (an org has to exist before anyone can log into it), then tenant-side auth and staff management.</p>
+
+      <!-- ============ MODULE: PLATFORM AUTH ============ -->
+      <h3 class="module-title" id="mod-platform-auth">Platform auth</h3>
+      <p>How a platform operator (the seller's own internal team — not a client's staff) gets a token. Backed by <code>PlatformAuthService</code> + <code>PlatformJwtService</code>. There is no self-serve platform-operator signup; the first one is created by <code>PlatformOperatorBootstrap</code>, a <code>@Profile("dev")</code> startup runner — see Section&nbsp;7 for how it's configured locally.</p>
+
+      <div class="endpoint" id="ep-platform-login">
+        <div class="endpoint-head">
+          <span class="method method--post">POST</span>
+          <span class="ep-path">/platform/auth/login</span>
+          <span class="pill tag-security">Public</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Authenticates a platform operator and issues a platform JWT. This is the only <code>/platform/**</code> path that doesn't require one.</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Auth required</dt><dd>None</dd></div>
+            <div class="ep-meta-item"><dt>Headers</dt><dd>None beyond <code>Content-Type: application/json</code></dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>PlatformAuthService.login()</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-good"><span class="status-dot"></span> exists, credentials now match the real bootstrap default</dd></div>
+          </div>
+
+          <h4>Request body</h4>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Rule</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">email</td><td class="mono">string</td><td class="req yes">yes</td><td>non-blank, valid email format</td></tr>
+                <tr><td class="mono">password</td><td class="mono">string</td><td class="req yes">yes</td><td>non-blank</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">request</span></div>
+            <pre><code>{
+  "email": "ops@ulwembu.example",
+  "password": "ChangeMe123!"
+}</code></pre>
+          </div>
+
+          <h4>Response — 200</h4>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">response</span></div>
+            <pre><code>{
+  "accessToken": "eyJhbGciOiJIUzI1NiJ9...",
+  "expiresAt": "2026-07-24T09:15:00Z",
+  "operator": {
+    "id": "8f2a1c4e-6b3d-4a11-9c2f-1d5e7a9b0c3d",
+    "email": "ops@ulwembu.example",
+    "firstName": "Platform",
+    "lastName": "Operator"
+  }
+}</code></pre>
+          </div>
+          <p>Send <code>accessToken</code> back as <code>X-Platform-Key: &lt;token&gt;</code> — not <code>Authorization</code> — on every subsequent <code>/platform/**</code> call. Token is valid 60 minutes.</p>
+
+          <h4>Errors</h4>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Status</th><th>When</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">400</td><td>Missing/blank email or password, or malformed email</td></tr>
+                <tr><td class="mono">401</td><td>Unknown email or wrong password — identical message either way (enumeration guard)</td></tr>
+                <tr><td class="mono">423</td><td>Account locked — 5 failed attempts within 1 hour; retry after 30 minutes (<code>Retry-After</code> header set)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="why"><b>Fixed:</b> <code>src/shared/api/platform.ts</code>'s <code>loginPlatformOperator()</code> now checks against <code>ops@ulwembu.example</code> / <code>ChangeMe123!</code>, matching <code>PlatformOperatorBootstrap</code>'s real local-dev default exactly — the same credentials work against either side without translation. Lockout still isn't modeled in the mock (never returns 423); low-value to fake since there's no real lockout state to exercise client-side.</div>
+        </div>
+      </div>
+
+      <!-- ============ MODULE: PLATFORM ORGANIZATIONS ============ -->
+      <h3 class="module-title" id="mod-platform-orgs">Platform organizations</h3>
+      <p>Client onboarding and lifecycle — provisioning a new tenant schema, adding admins to it, suspending/reactivating it. Backed by <code>OrganizationProvisioningService</code>. Every mutating call here requires a valid platform JWT (<code>X-Platform-Key</code>) and is written to <code>control.platform_audit_log</code> against the acting operator.</p>
+
+      <div class="concept"><b>Provisioning is not one atomic transaction.</b> The <code>Organization</code> row lives in the shared control schema; the tenant schema created for it doesn't exist until <code>provisionTenantSchema()</code> returns, and admin creation happens after that. A crash mid-call can leave an organization with no admin yet — re-running provisioning for the same slug is the recovery path, nothing auto-retries it. Creating multiple admins in one call is <i>also</i> not atomic across the list: if admin 3 of 5 fails a uniqueness check, 1–2 already exist, 4–5 are never attempted, and the call still returns whatever succeeded rather than rolling everything back. Confirmed with a real concurrent test.</div>
+
+      <div class="endpoint" id="ep-org-list">
+        <div class="endpoint-head">
+          <span class="method method--get">GET</span>
+          <span class="ep-path">/platform/organizations</span>
+          <span class="pill tag-security">Platform operator</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Lists every organization the platform has provisioned, active or suspended. No pagination — see the why-note in the source: onboarding volume doesn't justify it yet. Optional query params narrow/reorder the list; all three can be combined.</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Auth required</dt><dd><code>X-Platform-Key</code></dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>OrganizationProvisioningService.listOrganizations(query, status, oldestFirst)</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-good"><span class="status-dot"></span> fixed — <code>listOrganizations(params)</code> passes <code>q</code>/<code>status</code>/<code>sort</code> through, <code>PlatformDashboard.tsx</code> has search/status/sort controls</dd></div>
+          </div>
+          <h4>Query params</h4>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Param</th><th>Type</th><th>Required</th><th>Rule</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">q</td><td class="mono">string</td><td class="req no">no</td><td>Case-insensitive substring match against <code>displayName</code> OR <code>slug</code></td></tr>
+                <tr><td class="mono">status</td><td class="mono">enum</td><td class="req no">no</td><td><code>ACTIVE</code> or <code>SUSPENDED</code>; anything else → 400</td></tr>
+                <tr><td class="mono">sort</td><td class="mono">string</td><td class="req no">no</td><td><code>newest</code> (default) or <code>oldest</code>, by <code>createdAt</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h4>Response — 200</h4>
+          <div class="snippet">
+            <pre><code>{
+  "items": [
+    {
+      "id": "3b7e1a2c-9f4d-4e8a-8b1c-2d6f5a9e0b1c",
+      "slug": "cot",
+      "displayName": "City of Tshwane Clinics",
+      "status": "ACTIVE",
+      "createdAt": "2026-06-01T08:00:00Z"
+    }
+  ]
+}</code></pre>
+          </div>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">400</td><td><code>status</code> isn't a valid <code>OrganizationStatus</code> constant</td></tr>
+            <tr><td class="mono">401</td><td>Missing/invalid/expired platform token</td></tr>
+          </tbody></table></div>
+          <div class="why"><b>Added.</b> <code>listOrganizations()</code> used to take no arguments and always return every organization, newest first — the platform team had no way to find one org among a growing list except scrolling. <code>OrganizationRepository</code> now extends <code>JpaSpecificationExecutor</code>, and the service builds a <code>Specification</code> from whichever of <code>q</code>/<code>status</code> are present (both optional, independently combinable) plus a <code>Sort</code> for the <code>newest</code>/<code>oldest</code> toggle. Confirmed by testing against the real, by-then-substantial set of test organizations created over this project's setup: search matched on both name and slug, status filter isolated the one suspended org, <code>sort=oldest</code> flipped order correctly, and an invalid <code>status</code> value returned 400 rather than a 500.</div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="ep-org-get">
+        <div class="endpoint-head">
+          <span class="method method--get">GET</span>
+          <span class="ep-path">/platform/organizations/{id}</span>
+          <span class="pill tag-security">Platform operator</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Fetches one organization by its platform-side UUID (not its slug).</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Path param</dt><dd><code>id</code> — UUID</dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>OrganizationProvisioningService.getOrganization()</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-warn"><span class="status-dot"></span> exists (<code>getOrganization()</code>), uses string IDs like <code>"org-1"</code> instead of UUIDs</dd></div>
+          </div>
+          <h4>Response — 200</h4>
+          <div class="snippet"><pre><code>{
+  "id": "3b7e1a2c-9f4d-4e8a-8b1c-2d6f5a9e0b1c",
+  "slug": "cot",
+  "displayName": "City of Tshwane Clinics",
+  "status": "ACTIVE",
+  "createdAt": "2026-06-01T08:00:00Z"
+}</code></pre></div>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">400</td><td><code>id</code> isn't a valid UUID</td></tr>
+            <tr><td class="mono">401</td><td>Missing/invalid platform token</td></tr>
+            <tr><td class="mono">404</td><td>Unknown <code>id</code> (<code>OrganizationNotFoundException</code>)</td></tr>
+          </tbody></table></div>
+          <div class="why"><b>Fixed.</b> A nonexistent organization ID used to return a bare 500 instead of a 404 — <code>getOrganization()</code>'s <code>IllegalArgumentException</code> wasn't mapped in <code>GlobalExceptionHandler</code>. Replaced with a purpose-built <code>OrganizationNotFoundException</code> → 404 at all six call sites in <code>OrganizationProvisioningService</code> (this one, plus <code>addAdmins</code>, <code>listAdmins</code>, <code>removeAdmin</code>, <code>suspend</code>, <code>reactivate</code>). Confirmed by testing: <code>GET</code> against a real but nonexistent id now returns 404, not 500.</div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="ep-org-create">
+        <div class="endpoint-head">
+          <span class="method method--post">POST</span>
+          <span class="ep-path">/platform/organizations</span>
+          <span class="pill tag-security">Platform operator</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Provisions a brand-new tenant: creates the <code>Organization</code> row, runs every <code>db/migration/tenant</code> migration against a fresh schema, then creates one account per admin supplied and emails each one their credentials (see <code>EmailService</code> in Section&nbsp;7).</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Auth required</dt><dd><code>X-Platform-Key</code></dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>OrganizationProvisioningService.provisionOrganization()</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-good"><span class="status-dot"></span> fixed — <code>admins</code> array in and out, matches exactly</dd></div>
+          </div>
+
+          <h4>Request body</h4>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Rule</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">slug</td><td class="mono">string</td><td class="req yes">yes</td><td><code>^[a-z][a-z0-9-]{1,61}[a-z0-9]$</code> — becomes the Postgres schema name with <code>-</code>→<code>_</code>; must be unique</td></tr>
+                <tr><td class="mono">displayName</td><td class="mono">string</td><td class="req yes">yes</td><td>non-blank</td></tr>
+                <tr><td class="mono">admins</td><td class="mono">AdminRequest[]</td><td class="req yes">yes</td><td>at least 1 entry (<code>@NotEmpty</code>)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Each <code>AdminRequest</code>:</p>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Rule</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">firstName</td><td class="mono">string</td><td class="req yes">yes</td><td>non-blank</td></tr>
+                <tr><td class="mono">lastName</td><td class="mono">string</td><td class="req yes">yes</td><td>non-blank</td></tr>
+                <tr><td class="mono">employeeNumber</td><td class="mono">string</td><td class="req yes">yes</td><td>non-blank</td></tr>
+                <tr><td class="mono">email</td><td class="mono">string</td><td class="req yes">yes</td><td>valid email; unique within the new tenant</td></tr>
+                <tr><td class="mono">contactNumber</td><td class="mono">string</td><td class="req yes">yes</td><td><code>^\+?[0-9]{9,15}$</code></td></tr>
+                <tr><td class="mono">gender</td><td class="mono">enum</td><td class="req yes">yes</td><td>one of <code>Gender</code>'s constants</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">request</span></div>
+            <pre><code>{
+  "slug": "riverbend-health",
+  "displayName": "Riverbend Health Group",
+  "admins": [
+    {
+      "firstName": "Naledi",
+      "lastName": "Mokoena",
+      "employeeNumber": "ADM-001",
+      "email": "naledi.mokoena@riverbend.example",
+      "contactNumber": "+27821112222",
+      "gender": "FEMALE"
+    },
+    {
+      "firstName": "Sipho",
+      "lastName": "Dlamini",
+      "employeeNumber": "ADM-002",
+      "email": "sipho.dlamini@riverbend.example",
+      "contactNumber": "+27823334444",
+      "gender": "MALE"
+    }
+  ]
+}</code></pre>
+          </div>
+
+          <h4>Response — 201</h4>
+          <div class="snippet">
+            <pre><code>{
+  "organizationId": "9a1b2c3d-4e5f-4061-8a7b-9c0d1e2f3a4b",
+  "slug": "riverbend-health",
+  "schemaName": "riverbend_health",
+  "admins": [
+    {
+      "userId": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+      "email": "naledi.mokoena@riverbend.example",
+      "temporaryPassword": "Kx7mPqR2wZs9NfHt"
+    },
+    {
+      "userId": "2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a",
+      "email": "sipho.dlamini@riverbend.example",
+      "temporaryPassword": "Bv4nQyL8jTe6McPw"
+    }
+  ]
+}</code></pre>
+          </div>
+          <div class="warn"><b><code>temporaryPassword</code> is returned exactly once, in this response.</b> It is never stored anywhere retrievable and never logged — if it's lost, the fix is a normal password reset, not a lookup. Capture it (or hand it to whatever delivers it to the admin) at call time.</div>
+
+          <h4>Errors</h4>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Status</th><th>When</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">400</td><td>Field validation failure (bad slug pattern, empty <code>admins</code>, bad phone format, etc.) — <code>fieldErrors</code> populated</td></tr>
+                <tr><td class="mono">401</td><td>Missing/invalid platform token</td></tr>
+                <tr><td class="mono">409</td><td>Slug already in use, or (under a real race) two simultaneous requests for the same slug</td></tr>
+                <tr><td class="mono">500</td><td>Malformed slug reaching <code>requireValidSlug()</code> via a path other than the <code>@Pattern</code> check throws <code>IllegalArgumentException</code>, uncaught — see the same gap noted above</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="why"><b>Fixed — this was the most significant drift in this document.</b> <code>ProvisionOrganizationPayload</code> and <code>ProvisionedOrganization</code> in <code>src/shared/api/platform.ts</code> now use the real <code>admins: AdminInput[]</code> / <code>admins: ProvisionedAdmin[]</code> shape on both request and response, field-for-field against <code>PlatformController.AdminRequest</code>. <code>ProvisionOrganizationScreen.tsx</code> was reworked alongside it — the form now manages a dynamic list of admins (<code>useFieldArray</code>, add/remove rows, minimum one enforced by the same <code>zod</code> schema shape as the backend's <code>@NotEmpty</code>), and the success screen lists every admin's one-time credentials, not just one.</div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="ep-org-add-admins">
+        <div class="endpoint-head">
+          <span class="method method--post">POST</span>
+          <span class="ep-path">/platform/organizations/{id}/admins</span>
+          <span class="pill tag-security">Platform operator</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Adds one or more admin accounts to an organization that already exists — for when the original admin is locked out, has left, or the client wants more admins than they started with. Run by the platform team, not self-service by the org's own admin.</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Path param</dt><dd><code>id</code> — organization UUID</dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>OrganizationProvisioningService.addAdmins()</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-good"><span class="status-dot"></span> fixed — <code>addOrganizationAdmins()</code> now takes a list, matching the real endpoint</dd></div>
+          </div>
+          <h4>Request body</h4>
+          <div class="table-scroll"><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Rule</th></tr></thead><tbody>
+            <tr><td class="mono">admins</td><td class="mono">AdminRequest[]</td><td class="req yes">yes</td><td>at least 1 entry — same <code>AdminRequest</code> shape as provisioning, above</td></tr>
+          </tbody></table></div>
+          <div class="snippet"><pre><code>{
+  "admins": [
+    {
+      "firstName": "Zanele",
+      "lastName": "Khumalo",
+      "employeeNumber": "ADM-003",
+      "email": "zanele.khumalo@riverbend.example",
+      "contactNumber": "+27825556666",
+      "gender": "FEMALE"
+    }
+  ]
+}</code></pre></div>
+          <h4>Response — 201</h4>
+          <p>Same <code>ProvisionedOrganization</code> shape as provisioning above — <code>organizationId</code>, <code>slug</code>, <code>schemaName</code>, and the <code>admins</code> array for <i>this call only</i> (not the org's full admin roster).</p>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">400</td><td>Empty <code>admins</code>, or a field validation failure inside one of them</td></tr>
+            <tr><td class="mono">401</td><td>Missing/invalid platform token</td></tr>
+            <tr><td class="mono">404</td><td>Unknown <code>id</code> (<code>OrganizationNotFoundException</code>) — fixed; previously a bare 500</td></tr>
+            <tr><td class="mono">409</td><td>An admin's email/employee number/contact already exists in that tenant; or the organization is <code>SUSPENDED</code> (<code>OrganizationSuspendedException</code>) — fixed; previously a bare 500</td></tr>
+          </tbody></table></div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="ep-org-list-admins">
+        <div class="endpoint-head">
+          <span class="method method--get">GET</span>
+          <span class="ep-path">/platform/organizations/{id}/admins</span>
+          <span class="pill tag-security">Platform operator</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Lists every user currently holding <code>ORG_ADMIN</code> for this organization. Closes a real gap: <code>addAdmins</code> could grow this list, but nothing could previously read it back — the only way to know who had admin access was direct database access.</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Path param</dt><dd><code>id</code> — organization UUID</dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>OrganizationProvisioningService.listAdmins()</code> → <code>StaffService.listOrgAdmins()</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-bad"><span class="status-dot"></span> no mock exists — new endpoint</dd></div>
+          </div>
+          <h4>Response — 200</h4>
+          <div class="snippet"><pre><code>{
+  "items": [
+    { "userId": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", "email": "naledi.mokoena@riverbend.example", "firstName": "Naledi", "lastName": "Mokoena" }
+  ]
+}</code></pre></div>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">401</td><td>Missing/invalid platform token</td></tr>
+            <tr><td class="mono">404</td><td>Unknown <code>id</code></td></tr>
+          </tbody></table></div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="ep-org-remove-admin">
+        <div class="endpoint-head">
+          <span class="method method--delete">DELETE</span>
+          <span class="ep-path">/platform/organizations/{id}/admins/{userId}</span>
+          <span class="pill tag-security">Platform operator</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Revokes <code>ORG_ADMIN</code> from a specific user — the actual fix for "an admin is locked out or has left, and nobody else has platform access to remove them." Deliberately narrow: revokes the role only, doesn't disable the account or touch the password. Someone stepping down from admin duties isn't the same event as someone leaving the organization (that's <code>POST /api/v1/admin/staff/{id}/offboard</code>, run by the org's own remaining admin) — this being the only platform-side lever shouldn't force the more destructive action every time.</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Path params</dt><dd><code>id</code> — organization UUID, <code>userId</code> — the admin to remove</dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>OrganizationProvisioningService.removeAdmin()</code> → <code>StaffService.revokeOrgAdminRole()</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-bad"><span class="status-dot"></span> no mock exists — new endpoint</dd></div>
+          </div>
+          <h4>Response</h4>
+          <p><code class="mono">204 No Content</code></p>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">400</td><td><code>userId</code> doesn't currently hold <code>ORG_ADMIN</code> for this org (<code>NotAnOrgAdminException</code>) — including a second call removing the same admin twice</td></tr>
+            <tr><td class="mono">401</td><td>Missing/invalid platform token</td></tr>
+            <tr><td class="mono">404</td><td>Unknown <code>id</code></td></tr>
+            <tr><td class="mono">409</td><td><code>userId</code> is the organization's last remaining admin (<code>LastRemainingAdminException</code>) — refused, since every path back to having an admin requires already being one</td></tr>
+          </tbody></table></div>
+          <div class="why"><b>Verification status.</b> Confirmed end to end with a real test: provisioned an org with two admins, listed both via <code>GET .../admins</code>, removed one (204), listed again (one remained), attempted to remove the last remaining admin (409, correct message), attempted to remove the already-removed admin again (400, correct message — not a silent no-op).</div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="ep-org-suspend">
+        <div class="endpoint-head">
+          <span class="method method--post">POST</span>
+          <span class="ep-path">/platform/organizations/{id}/suspend</span>
+          <span class="pill tag-security">Platform operator</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">The "license off" switch — flips an organization to <code>SUSPENDED</code>. No request body. Suspension is enforced elsewhere too: <code>addAdmins</code> above explicitly refuses to run against a suspended org, closing the hole where credentials could still be handed out for an org nobody can otherwise log into.</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Path param</dt><dd><code>id</code> — organization UUID</dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>OrganizationProvisioningService.suspend()</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-warn"><span class="status-dot"></span> exists (<code>suspendOrganization()</code>), shape matches (no body either way)</dd></div>
+          </div>
+          <h4>Response</h4>
+          <p><code class="mono">204 No Content</code></p>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">401</td><td>Missing/invalid platform token</td></tr>
+            <tr><td class="mono">500</td><td>Unknown <code>id</code> — same gap as above</td></tr>
+          </tbody></table></div>
+          <div class="why"><b>Note:</b> suspending does not invalidate JWTs already issued to that org's staff — they remain valid until they naturally expire (up to 12 hours). A suspended org's staff can still make authenticated calls with a token obtained before suspension; only a fresh login is blocked. Worth knowing if "suspend" is expected to be instant everywhere.</div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="ep-org-reactivate">
+        <div class="endpoint-head">
+          <span class="method method--post">POST</span>
+          <span class="ep-path">/platform/organizations/{id}/reactivate</span>
+          <span class="pill tag-security">Platform operator</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Reverses <code>suspend</code>. No request body.</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Path param</dt><dd><code>id</code> — organization UUID</dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>OrganizationProvisioningService.reactivate()</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-warn"><span class="status-dot"></span> exists (<code>reactivateOrganization()</code>), shape matches</dd></div>
+          </div>
+          <h4>Response</h4>
+          <p><code class="mono">204 No Content</code></p>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">401</td><td>Missing/invalid platform token</td></tr>
+            <tr><td class="mono">500</td><td>Unknown <code>id</code> — same gap as above</td></tr>
+          </tbody></table></div>
+        </div>
+      </div>
+
+      <!-- ============ MODULE: TENANT AUTH ============ -->
+      <h3 class="module-title" id="mod-auth">Tenant auth</h3>
+      <p>Login and session lifecycle for staff of one specific organization. Every call needs <code>X-Tenant-ID</code>. Backed by <code>AuthService</code> (login/logout/unlock) and <code>PasswordResetService</code> (the two password-reset endpoints).</p>
+
+      <div class="endpoint" id="ep-auth-login">
+        <div class="endpoint-head">
+          <span class="method method--post">POST</span>
+          <span class="ep-path">/api/v1/auth/login</span>
+          <span class="pill tag-tenant">Tenant · public</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Authenticates a staff member within one tenant and issues a tenant JWT.</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Auth required</dt><dd>None (but <code>X-Tenant-ID</code> required)</dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>AuthService.login()</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-warn"><span class="status-dot"></span> exists (<code>login()</code>), simplified — see Section 6</dd></div>
+          </div>
+          <h4>Request body</h4>
+          <div class="table-scroll"><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Rule</th></tr></thead><tbody>
+            <tr><td class="mono">email</td><td class="mono">string</td><td class="req yes">yes</td><td>non-blank, valid email</td></tr>
+            <tr><td class="mono">password</td><td class="mono">string</td><td class="req yes">yes</td><td>non-blank</td></tr>
+          </tbody></table></div>
+          <div class="snippet"><pre><code>{
+  "email": "naledi.mokoena@riverbend.example",
+  "password": "Kx7mPqR2wZs9NfHt"
+}</code></pre></div>
+          <h4>Response — 200</h4>
+          <div class="snippet"><pre><code>{
+  "accessToken": "eyJhbGciOiJIUzI1NiJ9...",
+  "expiresAt": "2026-07-25T08:15:00Z",
+  "user": {
+    "id": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+    "email": "naledi.mokoena@riverbend.example",
+    "firstName": "Naledi",
+    "lastName": "Mokoena"
+  }
+}</code></pre></div>
+          <p>Token is valid 720 minutes (12 hours) from issue, subject to the 15-minute idle-lock described in Section 3. Note the response does <i>not</i> include the user's role(s) directly — see the drift note below.</p>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">400</td><td>Missing/blank fields, malformed email</td></tr>
+            <tr><td class="mono">401</td><td>Unknown email or wrong password — identical message either way</td></tr>
+            <tr><td class="mono">404</td><td>Missing or unrecognized <code>X-Tenant-ID</code></td></tr>
+            <tr><td class="mono">423</td><td>Account locked (5 failed attempts / 1 hour) — locked for 30 minutes, <code>Retry-After</code> header set</td></tr>
+          </tbody></table></div>
+          <div class="drift-note"><b>Drift:</b> the mock's <code>AuthenticatedUser</code> includes a <code>role</code> field (hardcoded to <code>"ORG_ADMIN"</code>) that doesn't exist anywhere in the real <code>LoginResponse</code>. The real backend puts role information in the JWT's claims, not the login body — a screen that reads <code>user.role</code> from this response will work against the mock and break against the real endpoint. <code>GET /api/v1/roles</code> is the closest real equivalent for role data, but it lists all roles, not "this user's role."</div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="ep-auth-logout">
+        <div class="endpoint-head">
+          <span class="method method--post">POST</span>
+          <span class="ep-path">/api/v1/auth/logout</span>
+          <span class="pill tag-tenant">Tenant · authenticated</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Ends the current session. No request body — invalidates the calling token's <code>jti</code> (JWT ID) via <code>SessionActivityStore</code>, so a re-used copy of the same token is rejected afterward even though it hasn't reached its expiry timestamp yet.</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Auth required</dt><dd><code>Authorization: Bearer</code> + <code>X-Tenant-ID</code></dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>AuthService.logout()</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-bad"><span class="status-dot"></span> no mock exists</dd></div>
+          </div>
+          <h4>Response</h4>
+          <p><code class="mono">204 No Content</code></p>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">401</td><td>Missing/invalid/expired token</td></tr>
+            <tr><td class="mono">419</td><td>Session already idle-locked</td></tr>
+          </tbody></table></div>
+          <div class="warn"><b>Single-instance limitation:</b> <code>SessionActivityStore</code> is an in-memory <code>ConcurrentHashMap</code>, not backed by Redis or the database. Logout (and idle-lock tracking generally) only works correctly with exactly one backend instance running. Horizontally scaling this service requires moving this to shared storage first.</div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="ep-auth-unlock">
+        <div class="endpoint-head">
+          <span class="method method--post">POST</span>
+          <span class="ep-path">/api/v1/auth/unlock</span>
+          <span class="pill tag-tenant">Tenant · authenticated</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Clears an idle-lock (419) on the current session by re-confirming the account's current password — without a full logout/login round trip.</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Auth required</dt><dd><code>Authorization: Bearer</code> (the same, still-locked token) + <code>X-Tenant-ID</code></dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>AuthService.unlock()</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-bad"><span class="status-dot"></span> no mock exists</dd></div>
+          </div>
+          <h4>Request body</h4>
+          <div class="table-scroll"><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Rule</th></tr></thead><tbody>
+            <tr><td class="mono">password</td><td class="mono">string</td><td class="req yes">yes</td><td>non-blank; must match the account's current password</td></tr>
+          </tbody></table></div>
+          <div class="snippet"><pre><code>{ "password": "Kx7mPqR2wZs9NfHt" }</code></pre></div>
+          <h4>Response</h4>
+          <p><code class="mono">204 No Content</code></p>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">400</td><td>Blank password</td></tr>
+            <tr><td class="mono">401</td><td>Wrong password, or token invalid/expired outright</td></tr>
+            <tr><td class="mono">423</td><td>Enough failed unlock attempts to trip the same lockout policy as login</td></tr>
+          </tbody></table></div>
+          <p>Confirmed by testing against a real (temporarily shortened) idle timeout: a request made after the timeout returns 419 <code>{"message":"Session locked due to inactivity"}</code>; a subsequent correct-password unlock call returns 204 and normal requests succeed again immediately after.</p>
+        </div>
+      </div>
+
+      <div class="endpoint" id="ep-auth-reset-request">
+        <div class="endpoint-head">
+          <span class="method method--post">POST</span>
+          <span class="ep-path">/api/v1/auth/password-reset/request</span>
+          <span class="pill tag-tenant">Tenant · public</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Requests a password-reset code. Always returns 200 whether or not the email matches an account, to avoid leaking which emails exist. If it matches, a 6-digit code is generated and emailed via <code>EmailService</code> (see Section 7 for where to actually find it in this environment).</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Auth required</dt><dd>None (but <code>X-Tenant-ID</code> required)</dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>PasswordResetService.requestReset()</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-warn"><span class="status-dot"></span> exists (<code>requestPasswordReset()</code>), shape matches</dd></div>
+          </div>
+          <h4>Request body</h4>
+          <div class="table-scroll"><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Rule</th></tr></thead><tbody>
+            <tr><td class="mono">email</td><td class="mono">string</td><td class="req yes">yes</td><td>non-blank, valid email</td></tr>
+          </tbody></table></div>
+          <h4>Response</h4>
+          <p><code class="mono">200 OK</code>, empty body — always, regardless of whether the email matched anything.</p>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">400</td><td>Missing/malformed email</td></tr>
+          </tbody></table></div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="ep-auth-reset-confirm">
+        <div class="endpoint-head">
+          <span class="method method--post">POST</span>
+          <span class="ep-path">/api/v1/auth/password-reset/confirm</span>
+          <span class="pill tag-tenant">Tenant · public</span>
+          <span class="pill tag-warn">Partially tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Consumes a reset code and sets a new password.</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Auth required</dt><dd>None (but <code>X-Tenant-ID</code> required)</dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>PasswordResetService.confirmReset()</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-warn"><span class="status-dot"></span> exists (<code>resetPassword()</code>), uses a hardcoded fake code — see below</dd></div>
+          </div>
+          <h4>Request body</h4>
+          <div class="table-scroll"><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Rule</th></tr></thead><tbody>
+            <tr><td class="mono">email</td><td class="mono">string</td><td class="req yes">yes</td><td>non-blank, valid email</td></tr>
+            <tr><td class="mono">code</td><td class="mono">string</td><td class="req yes">yes</td><td>non-blank — the 6-digit code from the request step</td></tr>
+            <tr><td class="mono">newPassword</td><td class="mono">string</td><td class="req yes">yes</td><td>non-blank</td></tr>
+          </tbody></table></div>
+          <h4>Response</h4>
+          <p><code class="mono">200 OK</code>, empty body</p>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">400</td><td>Missing fields, or wrong/expired/already-used code (<code>InvalidResetCodeException</code> — same generic "Incorrect or expired code" message either way)</td></tr>
+          </tbody></table></div>
+          <div class="why"><b>Verification status — being upfront about the gap.</b> The failure path (wrong code → 400) has been directly tested. The success path has not: the real 6-digit code only ever exists as a BCrypt hash in the database and in the captured <code>.eml</code> file under <code>./data/emails</code> (Section 7) — reading it back out requires opening that file, not database inspection. Worth doing before relying on this path in production.</div>
+          <div class="drift-note"><b>Drift:</b> the mock hardcodes <code>MOCK_RESET_CODE = "123456"</code> as the only code that ever works — fine for exercising the UI, but it means "wrong code" and "expired code" behavior has never actually been tried against the mock either.</div>
+        </div>
+      </div>
+
+      <!-- ============ MODULE: STAFF ADMIN ============ -->
+      <h3 class="module-title" id="mod-staff">Staff admin</h3>
+      <p>Org-admin-only endpoints for creating and managing staff records. All four require <code>ORG_ADMIN</code> (enforced by <code>SecurityConfig</code>'s <code>/api/v1/admin/**</code> matcher) and are backed by <code>StaffService</code> / <code>StaffPhotoService</code>. Every write here is audit-logged via <code>AuditLogService.append()</code>, including the caller's IP address.</p>
+
+      <div class="endpoint" id="ep-staff-create">
+        <div class="endpoint-head">
+          <span class="method method--post">POST</span>
+          <span class="ep-path">/api/v1/admin/staff</span>
+          <span class="pill tag-tenant">ORG_ADMIN</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Creates a new staff member's account and HR profile in one call, and emails the new staff member their sign-in details (organization, email, temporary password) via <code>EmailService.sendStaffAccountCreatedEmail()</code> — see Section 6's drift table for when this was added.</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Auth required</dt><dd>Tenant JWT with <code>ORG_ADMIN</code> role + <code>X-Tenant-ID</code></dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>StaffService.createStaff()</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-good"><span class="status-dot"></span> fixed — all real fields present in the type and captured by the form; <code>AddStaffScreen.tsx</code> also picks a photo up front (file or webcam via <code>PhotoCapture</code>) and uploads it automatically once the account is created</dd></div>
+          </div>
+          <h4>Request body</h4>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Rule</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">firstName</td><td class="mono">string</td><td class="req yes">yes</td><td>non-blank</td></tr>
+                <tr><td class="mono">lastName</td><td class="mono">string</td><td class="req yes">yes</td><td>non-blank</td></tr>
+                <tr><td class="mono">employeeNumber</td><td class="mono">string</td><td class="req yes">yes</td><td>non-blank, max 30 chars, unique per tenant</td></tr>
+                <tr><td class="mono">idNumber</td><td class="mono">string</td><td class="req no">no</td><td><code>^[0-9]{13}$</code> if present (SA ID number)</td></tr>
+                <tr><td class="mono">email</td><td class="mono">string</td><td class="req yes">yes</td><td>valid email, unique per tenant</td></tr>
+                <tr><td class="mono">contactNumber</td><td class="mono">string</td><td class="req yes">yes</td><td><code>^\+?[0-9]{9,15}$</code>, unique per tenant</td></tr>
+                <tr><td class="mono">gender</td><td class="mono">enum</td><td class="req yes">yes</td><td><code>Gender</code> constant</td></tr>
+                <tr><td class="mono">dateOfBirth</td><td class="mono">date</td><td class="req no">no</td><td><code>YYYY-MM-DD</code></td></tr>
+                <tr><td class="mono">employmentStartDate</td><td class="mono">date</td><td class="req no">no</td><td><code>YYYY-MM-DD</code></td></tr>
+                <tr><td class="mono">employmentType</td><td class="mono">enum</td><td class="req no">no</td><td><code>EmploymentType</code> constant</td></tr>
+                <tr><td class="mono">managerId</td><td class="mono">UUID</td><td class="req no">no</td><td>must reference an existing user if present</td></tr>
+                <tr><td class="mono">facilityId</td><td class="mono">UUID</td><td class="req yes">yes</td><td>must reference an existing facility</td></tr>
+                <tr><td class="mono">additionalFacilityIds</td><td class="mono">UUID[]</td><td class="req no">no</td><td>omitted ⇒ treated as empty list</td></tr>
+                <tr><td class="mono">department</td><td class="mono">string</td><td class="req no">no</td><td>—</td></tr>
+                <tr><td class="mono">designation</td><td class="mono">string</td><td class="req no">no</td><td>—</td></tr>
+                <tr><td class="mono">roleId</td><td class="mono">UUID</td><td class="req yes">yes</td><td>must reference an existing role — see <a href="#mod-roles">Roles</a></td></tr>
+                <tr><td class="mono">sancNumber</td><td class="mono">string</td><td class="req no">no</td><td>nursing council registration</td></tr>
+                <tr><td class="mono">sancExpiryDate</td><td class="mono">date</td><td class="req no">no</td><td>—</td></tr>
+                <tr><td class="mono">hpcsaNumber</td><td class="mono">string</td><td class="req no">no</td><td>health professions council registration</td></tr>
+                <tr><td class="mono">hpcsaExpiryDate</td><td class="mono">date</td><td class="req no">no</td><td>—</td></tr>
+                <tr><td class="mono">sapcNumber</td><td class="mono">string</td><td class="req no">no</td><td>pharmacy council registration</td></tr>
+                <tr><td class="mono">sapcExpiryDate</td><td class="mono">date</td><td class="req no">no</td><td>—</td></tr>
+                <tr><td class="mono">emergencyContactName</td><td class="mono">string</td><td class="req no">no</td><td>—</td></tr>
+                <tr><td class="mono">emergencyContactRelationship</td><td class="mono">string</td><td class="req no">no</td><td>—</td></tr>
+                <tr><td class="mono">emergencyContactPhone</td><td class="mono">string</td><td class="req no">no</td><td><code>^\+?[0-9]{9,15}$</code> if present</td></tr>
+                <tr><td class="mono">temporaryPassword</td><td class="mono">string</td><td class="req yes">yes</td><td>non-blank, min 8 chars</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="snippet"><pre><code>{
+  "firstName": "Karabo",
+  "lastName": "Sithole",
+  "employeeNumber": "EMP-2044",
+  "idNumber": "9203015800083",
+  "email": "karabo.sithole@riverbend.example",
+  "contactNumber": "+27829998877",
+  "gender": "FEMALE",
+  "dateOfBirth": "1992-03-01",
+  "employmentStartDate": "2026-07-24",
+  "employmentType": "PERMANENT",
+  "facilityId": "4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d",
+  "additionalFacilityIds": [],
+  "department": "Primary Care",
+  "designation": "Professional Nurse",
+  "roleId": "6c7d8e9f-0a1b-4c2d-9e3f-4a5b6c7d8e9f",
+  "sancNumber": "SANC-778812",
+  "sancExpiryDate": "2028-01-31",
+  "emergencyContactName": "Thandi Sithole",
+  "emergencyContactRelationship": "Sister",
+  "emergencyContactPhone": "+27831234567",
+  "temporaryPassword": "TempPass2026!"
+}</code></pre></div>
+          <h4>Response — 201</h4>
+          <div class="snippet"><pre><code>{
+  "id": "7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
+  "employeeNumber": "EMP-2044",
+  "email": "karabo.sithole@riverbend.example",
+  "firstName": "Karabo",
+  "lastName": "Sithole",
+  "facilityId": "4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d",
+  "mustChangePassword": true
+}</code></pre></div>
+          <p>Note the response is a deliberately narrow <code>StaffSummary</code> DTO — never the full <code>User</code> entity, which carries <code>passwordHash</code>. This isn't incidental; mapping to a DTO here is the only thing preventing a leaked hash in the JSON response.</p>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">400</td><td>Field validation failure — <code>fieldErrors</code> populated per-field</td></tr>
+            <tr><td class="mono">401</td><td>Missing/invalid token</td></tr>
+            <tr><td class="mono">403</td><td>Valid token, but caller isn't <code>ORG_ADMIN</code></td></tr>
+            <tr><td class="mono">409</td><td>Duplicate <code>employeeNumber</code>/<code>email</code>/<code>contactNumber</code> — including under a real race between two simultaneous identical requests (confirmed by testing)</td></tr>
+          </tbody></table></div>
+          <div class="why"><b>Fixed — this was the largest field-level gap in this document.</b> <code>CreateStaffPayload</code> in <code>src/shared/api/staff.ts</code> now carries every field from the real request (<code>idNumber</code>, <code>employmentStartDate</code>, <code>employmentType</code>, all six professional-registration fields, all three emergency-contact fields), and <code>AddStaffScreen.tsx</code> now has form controls for all of them. Two fields remain type-only, not form-only: <code>managerId</code> and <code>additionalFacilityIds</code> have no UI control yet, because there's no "list existing staff" or "pick multiple facilities" data source in this frontend to drive a picker — the type accepts them so a future caller with that data isn't blocked, but this screen doesn't collect either today.</div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="ep-staff-offboard">
+        <div class="endpoint-head">
+          <span class="method method--post">POST</span>
+          <span class="ep-path">/api/v1/admin/staff/{id}/offboard</span>
+          <span class="pill tag-tenant">ORG_ADMIN</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Records a staff member's last day. Deliberately its own endpoint rather than a field on a generic staff-update call — leaving is treated as an event, not an edit.</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Path param</dt><dd><code>id</code> — staff member's user UUID</dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>StaffService.offboardStaff()</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-bad"><span class="status-dot"></span> no mock exists</dd></div>
+          </div>
+          <h4>Request body</h4>
+          <div class="table-scroll"><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Rule</th></tr></thead><tbody>
+            <tr><td class="mono">employmentEndDate</td><td class="mono">date</td><td class="req yes">yes</td><td><code>YYYY-MM-DD</code></td></tr>
+          </tbody></table></div>
+          <h4>Response</h4>
+          <p><code class="mono">204 No Content</code></p>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">400</td><td>Missing/malformed date, or malformed <code>id</code></td></tr>
+            <tr><td class="mono">401</td><td>Missing/invalid token</td></tr>
+            <tr><td class="mono">403</td><td>Caller isn't <code>ORG_ADMIN</code></td></tr>
+          </tbody></table></div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="ep-staff-compliance">
+        <div class="endpoint-head">
+          <span class="method method--post">POST</span>
+          <span class="ep-path">/api/v1/admin/staff/{id}/compliance</span>
+          <span class="pill tag-tenant">ORG_ADMIN</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Records race/disability/background-check/health-clearance details — deliberately separate from creation since this data arrives later and is more sensitive than the rest of the profile. Safe to call repeatedly for the same staff member: it upserts rather than erroring on a second call.</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Path param</dt><dd><code>id</code> — staff member's user UUID</dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>StaffService.recordComplianceDetails()</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-bad"><span class="status-dot"></span> no mock exists</dd></div>
+          </div>
+          <h4>Request body</h4>
+          <div class="table-scroll"><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Rule</th></tr></thead><tbody>
+            <tr><td class="mono">race</td><td class="mono">string</td><td class="req no">no</td><td><code>AFRICAN | COLOURED | INDIAN | WHITE | OTHER | PREFER_NOT_TO_SAY</code></td></tr>
+            <tr><td class="mono">disabilityStatus</td><td class="mono">string</td><td class="req no">no</td><td><code>NONE | DISABLED | PREFER_NOT_TO_SAY</code></td></tr>
+            <tr><td class="mono">backgroundCheckDate</td><td class="mono">date</td><td class="req no">no</td><td><code>YYYY-MM-DD</code></td></tr>
+            <tr><td class="mono">backgroundCheckStatus</td><td class="mono">enum</td><td class="req no">no</td><td><code>BackgroundCheckStatus</code> constant</td></tr>
+            <tr><td class="mono">occupationalHealthClearanceDate</td><td class="mono">date</td><td class="req no">no</td><td><code>YYYY-MM-DD</code></td></tr>
+          </tbody></table></div>
+          <p>Every field is optional and independently nullable — "declined to answer" has to be representable, not just "not asked yet." <code>race</code>/<code>disabilityStatus</code> deliberately aren't <code>@NotBlank</code> for that reason.</p>
+          <h4>Response</h4>
+          <p><code class="mono">204 No Content</code></p>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">400</td><td><code>race</code>/<code>disabilityStatus</code> sent but not one of the allowed values</td></tr>
+            <tr><td class="mono">401</td><td>Missing/invalid token</td></tr>
+            <tr><td class="mono">403</td><td>Caller isn't <code>ORG_ADMIN</code></td></tr>
+          </tbody></table></div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="ep-staff-photo">
+        <div class="endpoint-head">
+          <span class="method method--post">POST</span>
+          <span class="ep-path">/api/v1/admin/staff/{id}/photo</span>
+          <span class="pill tag-tenant">ORG_ADMIN</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Uploads a staff member's profile photo. Server-proxied to S3 (browser → this endpoint → bucket), not a presigned direct-to-bucket upload — a deliberate simplification for now, noted as a follow-up if upload volume ever makes routing bytes through the app server a real cost.</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Content-Type</dt><dd><code>multipart/form-data</code></dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>StaffPhotoService.uploadPhoto()</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-warn"><span class="status-dot"></span> exists (<code>uploadStaffPhoto()</code>), uses <code>URL.createObjectURL</code> instead of a real upload — see Section 6</dd></div>
+          </div>
+          <h4>Request</h4>
+          <p>One multipart part, named exactly <code class="mono">file</code>. Accepted content types: <code>image/jpeg</code>, <code>image/png</code>, <code>image/webp</code>. Max size 5MB (enforced by Spring before the controller runs, via <code>spring.servlet.multipart.max-file-size</code>).</p>
+          <div class="snippet"><div class="snippet-head"><span class="snippet-file">curl</span></div><pre><code>curl -X POST http://localhost:8081/api/v1/admin/staff/{id}/photo \
+  -H "Authorization: Bearer $TOKEN" -H "X-Tenant-ID: riverbend-health" \
+  -F "file=@karabo.jpg;type=image/jpeg"</code></pre></div>
+          <h4>Response — 200</h4>
+          <div class="snippet"><pre><code>{ "profilePhotoUrl": "https://ulwembu-app-storage-dev.s3.eu-north-1.amazonaws.com/staff-photos/s3test21785754052/4c395c91-871c-4bc3-b691-b21ecdd09512.png" }</code></pre></div>
+          <p>The S3 object key is deterministic — <code>staff-photos/{tenant schema}/{userId}{extension}</code> — so a second upload for the same person overwrites the same object rather than orphaning the old one. One known gap: switching file types (a <code>.jpg</code> replaced by a <code>.png</code>) changes the key and does leave the old object behind; not handled.</p>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">400</td><td>Disallowed content type, missing <code>file</code> part, or a truncated/disconnected upload (<code>UncheckedIOException</code>)</td></tr>
+            <tr><td class="mono">401</td><td>Missing/invalid token</td></tr>
+            <tr><td class="mono">403</td><td>Caller isn't <code>ORG_ADMIN</code></td></tr>
+            <tr><td class="mono">413</td><td>File exceeds 5MB</td></tr>
+          </tbody></table></div>
+          <div class="why"><b>Verification status — fully confirmed now.</b> Every error path was already tested (bad content type, missing part, oversized file — all correctly return the right status instead of a bare 500). The success path — previously untested for lack of a real bucket — is now confirmed too: a real upload against a real S3 bucket (<code>ulwembu-app-storage-dev</code>, IAM user scoped to <code>s3:PutObject</code>/<code>s3:GetObject</code> on that bucket only) returned a real object URL, and that URL was fetched directly afterward and returned <code>200</code> with the image — not just "the API said it worked," the object is actually there and actually publicly readable via the bucket policy.</div>
+          <div class="drift-note"><b>Drift:</b> the mock's <code>uploadStaffPhoto()</code> validates type/size client-side (mirroring the real rules) but never sends anything anywhere — it returns a local, browser-only <code>blob:</code> URL via <code>URL.createObjectURL()</code>, valid only for the current tab's lifetime. It will never produce a URL that survives a page reload or is visible to any other user, unlike the real S3 URL.</div>
+        </div>
+      </div>
+
+      <!-- ============ MODULE: FACILITIES ============ -->
+      <h3 class="module-title" id="mod-facilities">Facilities</h3>
+      <p>Clinic/facility records. Backed by <code>FacilityService</code> (create) and <code>FacilityRepository</code> directly (list — read-only, no service layer needed for a plain findAll). Full facility CRUD (edit, deactivate, etc.) is out of scope for this slice — only what staff creation needs.</p>
+
+      <div class="endpoint" id="ep-facilities-list">
+        <div class="endpoint-head">
+          <span class="method method--get">GET</span>
+          <span class="ep-path">/api/v1/facilities</span>
+          <span class="pill tag-tenant">Tenant · authenticated</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Lists active facilities — exists to feed the staff-creation form's facility dropdown, nothing more.</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Auth required</dt><dd>Any authenticated tenant JWT (not admin-only) + <code>X-Tenant-ID</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-good"><span class="status-dot"></span> fixed — real UUIDs now, calls the real endpoint</dd></div>
+          </div>
+          <h4>Response — 200</h4>
+          <div class="snippet"><pre><code>{
+  "items": [
+    { "id": "4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d", "name": "Riverbend Main Clinic" }
+  ]
+}</code></pre></div>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">401</td><td>Missing/invalid token — tightened from fully public during this session's testing; see Section 6</td></tr>
+          </tbody></table></div>
+          <div class="drift-note"><b>Drift:</b> <code>MOCK_FACILITIES</code> in <code>src/shared/api/facilities.ts</code> uses small integer-string IDs ("60", "65", ...) mirroring the source municipal dataset's numbering. Real facility IDs are UUIDs generated at creation time. Any code that parses, sorts, or compares facility IDs as numbers will break against the real endpoint.</div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="ep-facilities-create">
+        <div class="endpoint-head">
+          <span class="method method--post">POST</span>
+          <span class="ep-path">/api/v1/facilities</span>
+          <span class="pill tag-tenant">ORG_ADMIN</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Creates a facility. Added during this session to close a real gap: a freshly provisioned tenant previously had no way to create a facility at all (only <code>GET</code> existed), meaning no org could ever onboard its first staff member.</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Auth required</dt><dd>Tenant JWT with <code>ORG_ADMIN</code> role + <code>X-Tenant-ID</code></dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>FacilityService.create()</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-bad"><span class="status-dot"></span> no mock exists — the mock module has no create function at all</dd></div>
+          </div>
+          <h4>Request body</h4>
+          <div class="table-scroll"><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Rule</th></tr></thead><tbody>
+            <tr><td class="mono">name</td><td class="mono">string</td><td class="req yes">yes</td><td>non-blank</td></tr>
+            <tr><td class="mono">code</td><td class="mono">string</td><td class="req yes">yes</td><td>non-blank, max 20 chars</td></tr>
+            <tr><td class="mono">type</td><td class="mono">enum</td><td class="req yes">yes</td><td><code>FacilityType</code> constant</td></tr>
+            <tr><td class="mono">address</td><td class="mono">string</td><td class="req no">no</td><td>—</td></tr>
+            <tr><td class="mono">phone</td><td class="mono">string</td><td class="req no">no</td><td>—</td></tr>
+          </tbody></table></div>
+          <div class="snippet"><pre><code>{
+  "name": "Riverbend Main Clinic",
+  "code": "RVB-MAIN",
+  "type": "COMMUNITY_HEALTH_CENTRE",
+  "address": "12 River Road, Riverbend",
+  "phone": "+27124567890"
+}</code></pre></div>
+          <h4>Response — 201</h4>
+          <div class="snippet"><pre><code>{
+  "id": "4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d",
+  "name": "Riverbend Main Clinic",
+  "code": "RVB-MAIN",
+  "type": "COMMUNITY_HEALTH_CENTRE"
+}</code></pre></div>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">400</td><td>Field validation failure</td></tr>
+            <tr><td class="mono">401</td><td>Missing/invalid token</td></tr>
+            <tr><td class="mono">403</td><td>Caller isn't <code>ORG_ADMIN</code></td></tr>
+            <tr><td class="mono">409</td><td>Duplicate <code>code</code> within the tenant</td></tr>
+          </tbody></table></div>
+        </div>
+      </div>
+
+      <!-- ============ MODULE: ORGANIZATION BRANDING ============ -->
+      <h3 class="module-title" id="mod-org-branding">Organization branding</h3>
+      <p>Backed by <code>OrganizationBrandingService</code> (<code>core/tenant</code>), writing into <code>control.organizations.branding</code> — a JSONB column that existed in the schema with no Java mapping and no writer until this endpoint. Same server-proxied S3 upload pattern as staff photos, with one deliberate difference: a logo is meant to be public (brand identity, not personal data), so there's no access-control question to resolve the way there might be for other org-level uploads.</p>
+
+      <div class="endpoint" id="ep-org-logo-upload">
+        <div class="endpoint-head">
+          <span class="method method--post">POST</span>
+          <span class="ep-path">/api/v1/admin/organization/logo</span>
+          <span class="pill tag-tenant">ORG_ADMIN</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Uploads (or replaces) the calling admin's own organization's logo. Always targets the caller's own tenant — there's no path to target a different organization, since it's resolved from the same validated <code>X-Tenant-ID</code> + tenant JWT every other tenant-scoped endpoint uses.</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Auth required</dt><dd>Tenant JWT with <code>ORG_ADMIN</code> role + <code>X-Tenant-ID</code></dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>OrganizationBrandingService.uploadLogo()</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-bad"><span class="status-dot"></span> no mock exists</dd></div>
+          </div>
+          <h4>Request</h4>
+          <p>One multipart part, named exactly <code class="mono">file</code>. Accepted content types: <code>image/jpeg</code>, <code>image/png</code>, <code>image/webp</code>.</p>
+          <h4>Response — 200</h4>
+          <div class="snippet"><pre><code>{ "logoUrl": "https://ulwembu-app-storage-dev.s3.eu-north-1.amazonaws.com/org-logos/s3test21785754052.png" }</code></pre></div>
+          <p>Deterministic key — <code>org-logos/{tenant schema}.{ext}</code> — so a second upload for the same org overwrites the previous logo rather than orphaning it. Same known gap as staff photos: switching file types changes the key and leaves the old object behind.</p>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">400</td><td>Disallowed content type, missing <code>file</code> part, or a truncated/disconnected upload</td></tr>
+            <tr><td class="mono">401</td><td>Missing/invalid token</td></tr>
+            <tr><td class="mono">403</td><td>Caller isn't <code>ORG_ADMIN</code></td></tr>
+          </tbody></table></div>
+          <div class="why"><b>Verification status — fully confirmed now.</b> Wrong content type, no token, and correct org-resolution were already tested. The S3 write itself — previously untested for lack of a real bucket — is now confirmed too: a real upload returned a real <code>logoUrl</code>, fetched directly afterward and confirmed <code>200</code> with the image, same real-bucket test run as the staff photo endpoint above.</div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="ep-org-get-branding">
+        <div class="endpoint-head">
+          <span class="method method--get">GET</span>
+          <span class="ep-path">/api/v1/organization</span>
+          <span class="pill tag-tenant">Tenant · authenticated</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Reads back the caller's own organization's branding. Closes the gap this module used to have: a logo could be uploaded but nothing ever served it back, so a real, successfully persisted upload looked like it had vanished on every page reload. Any authenticated staff member can call this — deliberately not <code>ORG_ADMIN</code>-only, since a logo is meant to be seen by everyone in the org, same reasoning as <code>GET /api/v1/facilities</code> being open while only its <code>POST</code> is admin-gated.</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Auth required</dt><dd>Any authenticated tenant JWT + <code>X-Tenant-ID</code></dd></div>
+            <div class="ep-meta-item"><dt>Service</dt><dd><code>OrganizationBrandingService.getBranding()</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-good"><span class="status-dot"></span> real from the start — <code>getOrganizationBranding()</code>, no mock era</dd></div>
+          </div>
+          <h4>Response — 200</h4>
+          <div class="snippet"><pre><code>{ "logoUrl": "https://ulwembu-app-storage-dev.s3.eu-north-1.amazonaws.com/org-logos/reloadtest1785759899.png", "primaryColor": null, "shortName": null }</code></pre></div>
+          <p>Before any logo has ever been uploaded, <code>logoUrl</code> is <code>null</code> — confirmed by testing, not assumed. <code>primaryColor</code>/<code>shortName</code> are mapped in the same <code>OrganizationBranding</code> record but have no writer anywhere yet, so they're always <code>null</code> today regardless of upload history.</p>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">401</td><td>Missing/invalid token</td></tr>
+          </tbody></table></div>
+          <div class="why"><b>Verification status.</b> Confirmed with a real sequence: fetched before any upload (<code>logoUrl: null</code>), uploaded a real logo, fetched again — same real S3 URL persisted and returned. Uploaded a second time (replace path) and fetched once more — still correctly persisted. All against the real backend, real database, real bucket, not asserted from reading the code.</div>
+        </div>
+      </div>
+
+      <!-- ============ MODULE: ROLES ============ -->
+      <h3 class="module-title" id="mod-roles">Roles</h3>
+      <p>Backed directly by <code>RoleRepository</code> — no service layer, since this is a plain read with no business logic attached.</p>
+
+      <div class="endpoint" id="ep-roles-list">
+        <div class="endpoint-head">
+          <span class="method method--get">GET</span>
+          <span class="ep-path">/api/v1/roles</span>
+          <span class="pill tag-tenant">Tenant · authenticated</span>
+          <span class="pill tag-good">Tested</span>
+        </div>
+        <div class="endpoint-body">
+          <p class="ep-purpose">Lists every role — exists to feed the staff-creation form's role dropdown. Full role management (create, edit, assign permissions) is out of scope for this slice.</p>
+          <div class="ep-meta-grid">
+            <div class="ep-meta-item"><dt>Auth required</dt><dd>Any authenticated tenant JWT (not admin-only) + <code>X-Tenant-ID</code></dd></div>
+            <div class="ep-meta-item"><dt>Frontend mock</dt><dd class="status-good"><span class="status-dot"></span> fixed — real UUIDs now, calls the real endpoint</dd></div>
+          </div>
+          <h4>Response — 200</h4>
+          <div class="snippet"><pre><code>{
+  "items": [
+    { "id": "6c7d8e9f-0a1b-4c2d-9e3f-4a5b6c7d8e9f", "name": "Professional Nurse" },
+    { "id": "8e9f0a1b-2c3d-4e4f-0a1b-6c7d8e9f0a1b", "name": "ORG_ADMIN" }
+  ]
+}</code></pre></div>
+          <h4>Errors</h4>
+          <div class="table-scroll"><table><thead><tr><th>Status</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono">401</td><td>Missing/invalid token — tightened from fully public during this session's testing; see Section 6</td></tr>
+          </tbody></table></div>
+          <div class="drift-note"><b>Drift:</b> <code>MOCK_ROLES</code> uses small integer-string IDs, not UUIDs — same category of drift as facilities, above.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5 -->
+    <section class="doc-section" id="sec5">
+      <h2><span class="num">5</span> Error catalog</h2>
+      <p>Every error from this API — with one deliberate exception (419, written directly by <code>IdleLockFilter</code>) — uses the same body shape: <code>{ "message": string, "fieldErrors": object | null }</code>. This table is every status this backend can return, in one place, so client error-handling code can be written once against the full set rather than discovered endpoint-by-endpoint.</p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Status</th><th>Meaning here</th><th>fieldErrors?</th><th>Typical trigger</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">400</td><td>Bad request — validation failure, malformed body/enum, bad path variable type, or a business-rule rejection with no more specific status (e.g. wrong reset code)</td><td>Sometimes — populated only for <code>@Valid</code> field failures</td><td>Missing required field, bad phone/email format, invalid enum value</td></tr>
+            <tr><td class="mono">401</td><td>Not authenticated, or credentials wrong</td><td>No</td><td>Missing/expired/invalid token; wrong login password</td></tr>
+            <tr><td class="mono">403</td><td>Authenticated, but not authorized for this action</td><td>No</td><td>Non-admin token hitting an <code>ORG_ADMIN</code>-only endpoint</td></tr>
+            <tr><td class="mono">404</td><td>Resource/tenant not found</td><td>No</td><td>Unknown <code>X-Tenant-ID</code> — this is the one that surprises people, since it fires before auth even runs</td></tr>
+            <tr><td class="mono">405</td><td>Wrong HTTP method for this path</td><td>No</td><td class="mono">DELETE /api/v1/auth/login</td></tr>
+            <tr><td class="mono">406 / 415</td><td>Unacceptable / unsupported content type</td><td>No</td><td>Sending <code>Content-Type: text/plain</code> to a JSON endpoint</td></tr>
+            <tr><td class="mono">409</td><td>Conflicts with existing data</td><td>Sometimes — set when the field is known (e.g. slug), null otherwise</td><td>Duplicate email/employee number/contact/slug — including races the application-level check alone can't catch</td></tr>
+            <tr><td class="mono">413</td><td>Upload too large</td><td>No</td><td>Photo upload &gt; 5MB</td></tr>
+            <tr><td class="mono">419</td><td><i>(non-standard, deliberate)</i> Session idle-locked</td><td>N/A — different body shape, written by <code>IdleLockFilter</code> directly</td><td>15+ minutes of inactivity on a tenant session</td></tr>
+            <tr><td class="mono">423</td><td>Account locked out</td><td>No — <code>Retry-After</code> header set instead</td><td>5 failed login attempts within 1 hour</td></tr>
+            <tr><td class="mono">429</td><td>Rate limited</td><td>No</td><td><code>RateLimitExceededException</code> — reserved for endpoints that need it; not currently triggered by any endpoint above under normal use</td></tr>
+            <tr><td class="mono">500</td><td>Unhandled server error</td><td>No</td><td>Always logged server-side (<code>log.error("Unhandled exception", ex)</code>) — a 500 reaching a client should always have a matching log line to go find</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="why"><b>Why extend <code>ResponseEntityExceptionHandler</code> instead of listing exceptions one at a time?</b> Spring's own base class already recognizes roughly 20 framework-level exceptions — wrong HTTP method, unacceptable content type, a malformed path variable, and more — each with a protected, overridable hook. Rather than keep discovering these one at a time through real testing (which is exactly how the 405/406/415/malformed-UUID cases above were found) and adding a new handler each time, <code>GlobalExceptionHandler</code> now extends that base class directly, so the next undiscovered one is already covered instead of waiting to be found the same way. See <code>GlobalExceptionHandler.java</code>'s class-level comment for the full reasoning, including a real "Ambiguous @ExceptionHandler method" startup crash hit while making this change (declaring a plain <code>@ExceptionHandler</code> for a type the base class's own dispatch already claims doesn't compile — it has to be a protected <code>@Override</code> instead).</div>
+    </section>
+
+    <!-- 6 -->
+    <section class="doc-section" id="sec6">
+      <h2><span class="num">6</span> Frontend / backend drift</h2>
+      <p>Every drift finding from Section 4, collected in one place. "Drifted" means the mock exists but no longer matches the real contract; "missing" means the real endpoint has no mock at all yet — the frontend has literally never called anything like it, even fake. "Fixed" means this was drifted or breaking as of the first version of this document and has since been corrected — kept in the table rather than deleted so the history of what changed stays visible.</p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Real endpoint</th><th>Mock file</th><th>Status</th><th>Issue</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">POST /platform/organizations</td><td class="mono">platform.ts</td><td><span class="pill tag-good">Fixed</span></td><td>Was single-admin shape; mock request/response now use <code>admins: [...]</code> in and out, matching the real endpoint, with <code>ProvisionOrganizationScreen.tsx</code> reworked to a dynamic admin list</td></tr>
+            <tr><td class="mono">GET /platform/organizations</td><td class="mono">platform.ts</td><td><span class="pill tag-good">Fixed</span></td><td>Real endpoint gained <code>q</code>/<code>status</code>/<code>sort</code> query params (<code>Specification</code>-based search+filter+sort on <code>OrganizationRepository</code>); <code>listOrganizations(params)</code> and <code>PlatformDashboard.tsx</code>'s search/status/sort controls wired to match</td></tr>
+            <tr><td class="mono">POST /platform/organizations/{id}/admins</td><td class="mono">platform.ts</td><td><span class="pill tag-good">Fixed</span></td><td>Was single-admin; <code>addOrganizationAdmins()</code> (renamed, plural) now takes a list, with <code>AddOrganizationAdminScreen.tsx</code> reworked to match</td></tr>
+            <tr><td class="mono">POST /platform/auth/login</td><td class="mono">platform.ts</td><td><span class="pill tag-good">Fixed</span></td><td>Mock credentials now match <code>PlatformOperatorBootstrap</code>'s real default (<code>ops@ulwembu.example</code> / <code>ChangeMe123!</code>); lockout still not modeled (low value without real lockout state to exercise)</td></tr>
+            <tr><td class="mono">GET /platform/organizations/{id}</td><td class="mono">platform.ts</td><td><span class="pill tag-warn">Drifted</span></td><td>Mock uses string IDs (<code>"org-1"</code>), real IDs are UUIDs — unchanged, out of scope for this pass</td></tr>
+            <tr><td class="mono">POST /api/v1/admin/staff</td><td class="mono">staff.ts</td><td><span class="pill tag-good">Fixed</span></td><td>Mock request type now carries every real field and <code>AddStaffScreen.tsx</code> captures all of them, except <code>managerId</code>/<code>additionalFacilityIds</code> (type-only — no staff-list or multi-facility picker exists in this frontend to drive one). Also gained a real side effect the mock never had: creating staff now sends a real welcome email with sign-in details via <code>EmailService.sendStaffAccountCreatedEmail()</code> (previously only org-admin accounts got one)</td></tr>
+            <tr><td class="mono">POST /api/v1/admin/staff/{id}/photo</td><td class="mono">staff.ts</td><td><span class="pill tag-good">Fixed</span></td><td>Wired to the real S3-backed endpoint — no more local <code>blob:</code> URL. <code>AddStaffScreen.tsx</code> now offers picking the photo (file upload or live webcam capture, via the new <code>PhotoCapture</code> component) directly on the create form instead of only after submit; the upload itself still requires the staff id from <code>createStaff()</code>, so it fires automatically the moment that call succeeds rather than needing a separate manual step</td></tr>
+            <tr><td class="mono">POST /api/v1/admin/staff/{id}/offboard</td><td class="mono">—</td><td><span class="pill tag-bad">Missing</span></td><td>No mock exists</td></tr>
+            <tr><td class="mono">POST /api/v1/admin/staff/{id}/compliance</td><td class="mono">—</td><td><span class="pill tag-bad">Missing</span></td><td>No mock exists</td></tr>
+            <tr><td class="mono">POST /api/v1/auth/login</td><td class="mono">auth.ts</td><td><span class="pill tag-warn">Drifted</span></td><td>Mock's <code>AuthenticatedUser</code> has a <code>role</code> field with no equivalent in the real <code>LoginResponse</code></td></tr>
+            <tr><td class="mono">POST /api/v1/auth/logout</td><td class="mono">—</td><td><span class="pill tag-bad">Missing</span></td><td>No mock exists</td></tr>
+            <tr><td class="mono">POST /api/v1/auth/unlock</td><td class="mono">—</td><td><span class="pill tag-bad">Missing</span></td><td>No mock exists — and no idle-lock (419) concept exists client-side at all yet</td></tr>
+            <tr><td class="mono">POST /api/v1/auth/password-reset/confirm</td><td class="mono">auth.ts</td><td><span class="pill tag-warn">Drifted</span></td><td>Mock accepts only a single hardcoded code, so real code-expiry/reuse behavior is untested even against the mock</td></tr>
+            <tr><td class="mono">GET /api/v1/facilities</td><td class="mono">facilities.ts</td><td><span class="pill tag-good">Fixed</span></td><td>Real from here on. This drift wasn't just cosmetic — the mock's non-UUID ids (e.g. "60") got submitted as facilityId to the real POST /api/v1/admin/staff, which 400'd on every attempt with no clear reason why, silently blocking staff creation before its success screen (and the staff-photo upload control on it) was ever reached. Found by testing the actual submitted form values, not by inspection.</td></tr>
+            <tr><td class="mono">POST /api/v1/facilities</td><td class="mono">—</td><td><span class="pill tag-bad">Missing</span></td><td>No mock exists — mock module has no create function</td></tr>
+            <tr><td class="mono">POST /api/v1/admin/organization/logo</td><td class="mono">organization.ts</td><td><span class="pill tag-good">Fixed</span></td><td>Real from the start, no mock era — <code>uploadOrganizationLogo()</code> calls the real endpoint directly</td></tr>
+            <tr><td class="mono">GET /api/v1/organization</td><td class="mono">organization.ts</td><td><span class="pill tag-good">Fixed</span></td><td>New endpoint, real from the start — <code>getOrganizationBranding()</code>; closes the "logo vanishes on reload" gap by actually reading persisted branding back instead of only trusting the upload response's local state</td></tr>
+            <tr><td class="mono">GET /api/v1/roles</td><td class="mono">roles.ts</td><td><span class="pill tag-good">Fixed</span></td><td>Real from here on — same fix, same root cause as GET /api/v1/facilities above (non-UUID mock roleId values 400ing against the real staff-creation endpoint).</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="warn"><b>The frontend has never made a real HTTP call to <code>api/</code>.</b> Every one of the above is currently invisible at runtime — the app only ever exercises its own mocks. None of this drift will surface as a bug report until the day something actually gets pointed at the real backend; this table exists so that day goes faster, not to imply anything is broken today.</div>
+    </section>
+
+    <!-- 7 -->
+    <section class="doc-section" id="sec7">
+      <h2><span class="num">7</span> Local test data &amp; setup</h2>
+      <p>Everything needed to stand up a working local instance and get a first token, without inventing values that only meant something during this session's own testing.</p>
+
+      <h3>1. Start Postgres and the app</h3>
+      <div class="snippet"><pre><code>createdb ulwembu   # role/db as configured in application.yml
+cd api && mvn spring-boot:run</code></pre></div>
+      <p>On startup, <code>StartupMigrations</code> (<code>@Order(0)</code>) runs the control-schema Flyway migrations, and <code>PlatformOperatorBootstrap</code> (<code>@Profile("dev")</code>, <code>@Order(1)</code>) creates the very first platform operator if none exists yet — using <code>app.platform.bootstrap.*</code>, which defaults to:</p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Setting</th><th>Env var</th><th>Local default</th></tr></thead>
+          <tbody>
+            <tr><td>Email</td><td class="mono">PLATFORM_BOOTSTRAP_EMAIL</td><td class="mono">ops@ulwembu.example</td></tr>
+            <tr><td>Password</td><td class="mono">PLATFORM_BOOTSTRAP_PASSWORD</td><td class="mono">ChangeMe123!</td></tr>
+            <tr><td>First name</td><td class="mono">PLATFORM_BOOTSTRAP_FIRST_NAME</td><td class="mono">Platform</td></tr>
+            <tr><td>Last name</td><td class="mono">PLATFORM_BOOTSTRAP_LAST_NAME</td><td class="mono">Operator</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>This mechanism, not a hardcoded seed row, is the reproducible way to get a first platform login on any fresh database — override the env vars for anything beyond local dev.</p>
+
+      <h3>2. Provision a test organization</h3>
+      <p>Log in as the bootstrap operator (Section 4, <a href="#ep-platform-login">platform login</a>), then call <a href="#ep-org-create">create organization</a> with at least one admin. That admin's <code>temporaryPassword</code> — returned exactly once in that response — is what you use for the first <a href="#ep-auth-login">tenant login</a>, with <code>X-Tenant-ID</code> set to the <code>slug</code> you chose.</p>
+
+      <h3>3. Reading captured emails</h3>
+      <p>Every outbound email — admin-account-created notices, password-reset codes — is written to disk before the real SMTP send is attempted, regardless of whether that send succeeds. Controlled by <code>app.notifications.capture-dir</code>, default <code class="mono">./data/emails</code> relative to wherever the app was started. This is the one and only place to find a real password-reset code in this environment; it is not recoverable from the database, which only ever stores its BCrypt hash.</p>
+      <div class="snippet"><pre><code>ls ./data/emails/
+cat "./data/emails/&lt;most recent file&gt;.eml"</code></pre></div>
+      <div class="why"><b>Why capture-to-disk instead of skipping the send entirely?</b> <code>spring.mail.*</code> points at <code>localhost:587</code> with no real SMTP server behind it in this environment, and 3-second timeouts (deliberately short) so a failed send fails fast rather than hanging. <code>EmailService</code> writes the file first, then attempts the real send, catches and logs any failure, and never lets a mail failure affect the outcome of the operation that triggered it (account creation still succeeds even though the email itself couldn't be delivered). This means the content of every email this system sends is verifiable today, in an environment with no mail server at all, without mocking the send path out of the code.</div>
+
+      <h3>4. Multi-tenancy sanity check</h3>
+      <p>The same email address can exist in two different organizations' schemas simultaneously — that's correct tenant isolation, not a duplicate-detection bug. The <code>409</code> in the error catalog only fires for a duplicate <i>within</i> the same tenant schema. If a "should have been a 409" check unexpectedly returns 201, confirm you're actually re-using the same <code>X-Tenant-ID</code> before treating it as a regression.</p>
+    </section>
+  </article>
+</div>
+</body>
+</html>

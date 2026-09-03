@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create a New Tenant — Implementation &amp; Testing Guide — ulwembu</title>
+<style>
+  :root {
+    --paper: #f3f4f1; --paper-raised: #fbfbfa; --ink: #1b211f; --muted: #5b615a;
+    --line: #d8dbd6; --line-strong: #b9bdb6; --accent: #1f6f63; --accent-ink: #12463d;
+    --accent-soft: #dceae6; --amber: #a8641d; --amber-soft: #f1e2cd;
+    --external: #3f5e72; --external-soft: #dde6ea; --danger: #a13d2e; --danger-soft: #f2ddd7;
+    --good: #1f6f63; --good-soft: #dceae6; --warn: #a8641d; --warn-soft: #f1e2cd;
+    --bad: #a13d2e; --bad-soft: #f2ddd7;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #14181a; --paper-raised: #1a1f21; --ink: #e8ece9; --muted: #97a099;
+      --line: #2b322f; --line-strong: #3a423e; --accent: #52b8a6; --accent-ink: #bfe9df;
+      --accent-soft: #1c3733; --amber: #d89b4a; --amber-soft: #3a2e1a;
+      --external: #8db0c4; --external-soft: #22333d; --danger: #d97a63; --danger-soft: #3a221d;
+      --good: #52b8a6; --good-soft: #1c3733; --warn: #d89b4a; --warn-soft: #3a2e1a;
+      --bad: #d97a63; --bad-soft: #3a221d;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #14181a; --paper-raised: #1a1f21; --ink: #e8ece9; --muted: #97a099;
+    --line: #2b322f; --line-strong: #3a423e; --accent: #52b8a6; --accent-ink: #bfe9df;
+    --accent-soft: #1c3733; --amber: #d89b4a; --amber-soft: #3a2e1a;
+    --external: #8db0c4; --external-soft: #22333d; --danger: #d97a63; --danger-soft: #3a221d;
+    --good: #52b8a6; --good-soft: #1c3733; --warn: #d89b4a; --warn-soft: #3a2e1a;
+    --bad: #d97a63; --bad-soft: #3a221d;
+  }
+  :root[data-theme="light"] {
+    --paper: #f3f4f1; --paper-raised: #fbfbfa; --ink: #1b211f; --muted: #5b615a;
+    --line: #d8dbd6; --line-strong: #b9bdb6; --accent: #1f6f63; --accent-ink: #12463d;
+    --accent-soft: #dceae6; --amber: #a8641d; --amber-soft: #f1e2cd;
+    --external: #3f5e72; --external-soft: #dde6ea; --danger: #a13d2e; --danger-soft: #f2ddd7;
+    --good: #1f6f63; --good-soft: #dceae6; --warn: #a8641d; --warn-soft: #f1e2cd;
+    --bad: #a13d2e; --bad-soft: #f2ddd7;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font-sans); font-size: 15.5px; line-height: 1.65; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent-ink); }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .docheader { border-bottom: 1px solid var(--line); padding: 22px 24px; display: flex; align-items: baseline; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  .wordmark { font-family: var(--font-mono); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.02em; }
+  .wordmark span { color: var(--muted); font-weight: 400; }
+  .docmeta { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); display: flex; gap: 18px; flex-wrap: wrap; }
+
+  .layout { max-width: 1220px; margin: 0 auto; padding: 36px 24px 120px; display: grid; grid-template-columns: 250px 1fr; gap: 44px; align-items: start; }
+  .toc { position: sticky; top: 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper-raised); padding: 16px; max-height: calc(100vh - 48px); overflow-y: auto; }
+  .toc h4 { margin: 0 0 10px; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .toc ol { list-style: none; margin: 0 0 16px; padding: 0; counter-reset: toc; }
+  .toc li { counter-increment: toc; margin-bottom: 2px; }
+  .toc a { display: block; padding: 5px 8px; border-radius: 5px; font-size: 0.81rem; color: var(--ink); text-decoration: none; }
+  .toc a::before { content: counter(toc) ". "; color: var(--accent-ink); font-family: var(--font-mono); font-size: 0.76rem; }
+  .toc a:hover { background: var(--accent-soft); }
+  .toc .toc-sub { list-style: none; margin: 0 0 16px; padding: 0; }
+  .toc .toc-sub li { counter-increment: none; margin-bottom: 1px; }
+  .toc .toc-sub a { font-size: 0.74rem; padding: 3px 8px 3px 16px; color: var(--muted); }
+  .toc .toc-sub a::before { content: ""; }
+  .toc .toc-sub a:hover { color: var(--ink); }
+
+  article { min-width: 0; }
+  h1.title { font-size: clamp(1.5rem, 3vw, 2.05rem); line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; text-wrap: balance; }
+  p.dek { color: var(--muted); font-size: 0.95rem; max-width: 74ch; margin: 0 0 16px; }
+  .howto { border-left: 3px solid var(--accent); background: var(--paper-raised); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 4px 0 40px; font-size: 0.87rem; max-width: 74ch; }
+
+  section.doc-section { margin-bottom: 56px; scroll-margin-top: 20px; }
+  h2 { font-size: 1.3rem; margin: 0 0 6px; padding-bottom: 12px; border-bottom: 2px solid var(--ink); display: flex; align-items: baseline; gap: 10px; }
+  h2 .num { font-family: var(--font-mono); font-size: 0.85rem; color: var(--accent-ink); font-weight: 400; }
+  h3 { font-size: 1.05rem; margin: 32px 0 6px; }
+  h4 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 22px 0 8px; }
+
+  p { max-width: 74ch; margin: 0 0 14px; }
+  section.doc-section > p:first-of-type { margin-top: 14px; }
+  ul.plain, ol.plain { max-width: 74ch; padding-left: 22px; margin: 0 0 14px; }
+  ul.plain li, ol.plain li { margin-bottom: 6px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; margin: 10px 0 22px; }
+  .table-scroll { overflow-x: auto; margin: 10px 0 22px; }
+  .table-scroll table { margin: 0; min-width: 560px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  thead th { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line-strong); font-weight: 600; }
+  tbody tr:hover { background: var(--paper-raised); }
+  td.mono, th.mono { font-family: var(--font-mono); font-size: 0.78rem; }
+
+  .why { border-left: 3px solid var(--accent); background: var(--paper-raised); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 4px 0 22px; font-size: 0.87rem; max-width: 74ch; }
+  .why b { color: var(--accent-ink); }
+  .warn { border-left: 3px solid var(--danger); background: var(--danger-soft); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 4px 0 22px; font-size: 0.87rem; max-width: 74ch; }
+  .warn b { color: var(--danger); }
+  .concept { border-left: 3px solid var(--external); background: var(--external-soft); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 4px 0 22px; font-size: 0.87rem; max-width: 74ch; }
+  .concept b { color: var(--external); }
+  .must { border-left: 3px solid var(--amber); background: var(--amber-soft); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 4px 0 22px; font-size: 0.87rem; max-width: 74ch; }
+  .must b { color: var(--amber); }
+
+  code { font-family: var(--font-mono); font-size: 0.85em; background: var(--paper-raised); padding: 1px 5px; border-radius: 4px; }
+  pre.tree { font-family: var(--font-mono); font-size: 0.79rem; line-height: 1.6; background: var(--paper-raised); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; overflow-x: auto; margin: 10px 0 20px; }
+  pre.tree code { background: none; padding: 0; }
+
+  .pill { display: inline-block; font-family: var(--font-mono); font-size: 0.65rem; padding: 2px 7px; border-radius: 9px; white-space: nowrap; }
+  .tag-config { background: var(--paper); color: var(--muted); border: 1px solid var(--line-strong); }
+  .tag-good { background: var(--good-soft); color: var(--good); }
+  .tag-warn { background: var(--warn-soft); color: var(--warn); }
+  .tag-bad { background: var(--bad-soft); color: var(--bad); }
+
+  .snippet { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 10px 0 20px; }
+  .snippet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 12px; background: var(--paper-raised); border-bottom: 1px solid var(--line); }
+  .snippet-file { font-family: var(--font-mono); font-size: 0.74rem; color: var(--muted); }
+  .snippet pre { margin: 0; border: none; border-radius: 0; background: var(--paper-raised); }
+
+  .endpoint { border: 1px solid var(--line); border-radius: 10px; margin: 18px 0 34px; overflow: hidden; scroll-margin-top: 20px; }
+  .endpoint-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; background: var(--paper-raised); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .ep-path { font-family: var(--font-mono); font-size: 0.95rem; font-weight: 600; }
+  .endpoint-body { padding: 18px; }
+  .ep-purpose { font-size: 0.95rem; margin: 0 0 14px; max-width: 74ch; }
+
+  .ac-status { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 0.72rem; padding: 3px 9px; border-radius: 9px; white-space: nowrap; font-weight: 700; }
+  .ac-pass { background: var(--good-soft); color: var(--good); }
+  .ac-partial { background: var(--warn-soft); color: var(--warn); }
+  .ac-fail { background: var(--bad-soft); color: var(--bad); }
+
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+    .toc { position: static; max-height: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="docheader">
+  <div class="wordmark">ulwembu <span>/ engineering</span></div>
+  <div class="docmeta">
+    <span>Create a new tenant — implementation &amp; testing guide</span>
+    <span>SADM-US-001 &middot; Epic EP-01 SADM &middot; Feature SADM-F01</span>
+  </div>
+</div>
+
+<div class="layout">
+  <nav class="toc">
+    <h4>Contents</h4>
+    <ol>
+      <li><a href="#sec0">The story as given</a></li>
+      <li><a href="#sec1">Reality check — status per AC</a></li>
+      <li><a href="#sec2">What's implemented — test this now</a></li>
+      <li><a href="#sec3">What's missing or wrong — implement this</a>
+        <ul class="toc-sub">
+          <li><a href="#fix-sector">3.1 sector_type field</a></li>
+          <li><a href="#fix-dup">3.2 Duplicate check on name, not just slug</a></li>
+          <li><a href="#fix-audit">3.3 Correct, atomic audit event</a></li>
+        </ul>
+      </li>
+      <li><a href="#sec4">Definition of done</a></li>
+    </ol>
+  </nav>
+
+  <article>
+    <h1 class="title">Create a New Tenant — Implementation &amp; Testing Guide</h1>
+    <p class="dek">Backend only. Every claim below was checked directly against the current source — the code in this codebase today, not the design in the story. Where the two disagree, this doc says so precisely and tells you which one to fix.</p>
+
+    <section class="doc-section" id="sec0">
+      <h2><span class="num">0</span> The story as given</h2>
+      <div class="endpoint">
+        <div class="endpoint-body">
+          <p class="ep-purpose">As a Super Admin, I want create a new tenant organisation with its name, sector type and contact details, so that a new client can be onboarded without a code change or deployment.</p>
+          <h4>Acceptance criteria</h4>
+          <ul class="plain">
+            <li>Given I am authenticated as Super Admin, when I submit a valid new-tenant form, then a tenant record is created with a system-generated <code>tenant_id</code> and status = Active.</li>
+            <li>Given I submit a tenant name that already exists, when I save, then the system rejects it with a duplicate-name validation error.</li>
+            <li>Given a tenant is created, when the transaction commits, then an AUDT event of type <code>TENANT_CREATED</code> is written in the same transaction.</li>
+          </ul>
+          <p style="margin-top:14px;"><b>5 points &middot; Must &middot; Foundation squad &middot; BRD trace BR-SADM-010</b></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="doc-section" id="sec1">
+      <h2><span class="num">1</span> Reality check — status per AC</h2>
+      <p>Read this table before touching any code. It tells you exactly what to test versus what to build.</p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>AC</th><th>Status</th><th>What's actually true</th></tr></thead>
+          <tbody>
+            <tr><td>AC1 — tenant created, system-generated ID, status Active</td><td><span class="ac-status ac-pass">PASS</span></td><td>Fully correct today. Test it, don't touch it.</td></tr>
+            <tr><td>AC2 — duplicate name rejected</td><td><span class="ac-status ac-partial">PARTIAL</span></td><td>The real check is on <b><code>slug</code></b>, not <code>displayName</code>. Two tenants can have the identical name today if their slugs differ. Fix in 3.2.</td></tr>
+            <tr><td>AC3 — <code>TENANT_CREATED</code> audit event, same transaction</td><td><span class="ac-status ac-fail">FAIL</span></td><td>An audit event <i>is</i> written, but as <code>"ORGANIZATION_PROVISIONED"</code>, not <code>TENANT_CREATED</code> — and not atomically. Fix in 3.3.</td></tr>
+            <tr><td>"sector type" (story narrative, not a numbered AC)</td><td><span class="ac-status ac-fail">FAIL</span></td><td>No <code>sector_type</code> field exists anywhere. Fix in 3.1.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="concept"><b>"Contact details" (story narrative) has no dedicated field either — and that's correct as-is, not a gap.</b> The real endpoint captures the first admin's full contact details (name, email, phone) as part of the same call, which is what "contact details" means in practice: there's no separate phone/email field on the tenant itself in the FRS's own data model either. Don't add one — nothing in the acceptance criteria asks for it.</div>
+    </section>
+
+    <section class="doc-section" id="sec2">
+      <h2><span class="num">2</span> What's implemented — test this now</h2>
+      <div class="must"><b>You must run every test in this section and confirm the result before writing any new code.</b> Don't assume AC1 passes because this document says so — run it yourself, on this codebase, today. If any of these fail, stop and report it before proceeding to Part 3 — something has regressed since this doc was written.</div>
+
+      <div class="endpoint">
+        <div class="endpoint-head">
+          <span class="ep-path">POST /platform/organizations</span>
+          <span class="pill tag-good">Implemented</span>
+        </div>
+        <div class="endpoint-body">
+          <p><code>OrganizationProvisioningService.provisionOrganization()</code>, called from <code>PlatformController.create()</code>. Requires a valid platform-operator JWT (<code>X-Platform-Key</code> header).</p>
+
+          <h4>Test 1 — AC1: creation succeeds with generated ID and Active status</h4>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">curl</span></div>
+            <pre class="tree"><code>curl -s -X POST http://localhost:8081/platform/organizations \
+  -H "Content-Type: application/json" \
+  -H "X-Platform-Key: $TOKEN" \
+  -d '{
+    "slug": "test-tenant-001",
+    "displayName": "Test Tenant 001",
+    "admins": [{
+      "firstName": "Test", "lastName": "Admin", "employeeNumber": "T001",
+      "email": "test.admin@example.com", "contactNumber": "+27821234567",
+      "gender": "FEMALE"
+    }]
+  }'</code></pre>
+          </div>
+          <p><b>Expected:</b> <code>201</code>, response body includes a UUID <code>organizationId</code>. Then confirm status directly: <code>GET /platform/organizations/{id}</code> → <code>"status": "ACTIVE"</code>.</p>
+
+          <h4>Test 2 — AC2 as currently implemented: duplicate <i>slug</i> rejected</h4>
+          <p>Repeat the exact same request above a second time (same slug). <b>Expected:</b> <code>409</code>, error mentions <code>slug</code>. This proves the slug-uniqueness path works — it does not prove name-uniqueness, because that path doesn't exist yet (see 3.2).</p>
+
+          <h4>Test 3 — an audit event is written (partially satisfies AC3)</h4>
+          <p>After Test 1, query the control schema directly:</p>
+          <div class="snippet">
+            <pre class="tree"><code>SELECT action, organization_id, created_at FROM control.platform_audit_log
+ORDER BY created_at DESC LIMIT 1;</code></pre>
+          </div>
+          <p><b>Expected today:</b> one row, <code>action = 'ORGANIZATION_PROVISIONED'</code>, matching the <code>organizationId</code> from Test 1. This confirms an event is written — it does not confirm the AC, because the action name is wrong and the write isn't atomic with the tenant row. Both are fixed in 3.3.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="doc-section" id="sec3">
+      <h2><span class="num">3</span> What's missing or wrong — implement this</h2>
+
+      <div class="endpoint" id="fix-sector">
+        <div class="endpoint-head">
+          <span class="ep-path">3.1 sector_type field</span>
+          <span class="pill tag-bad">Not built</span>
+        </div>
+        <div class="endpoint-body">
+          <p><b>Model — new enum.</b></p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">core/tenant/SectorType.java (new file)</span></div>
+            <pre class="tree"><code>package co.ehealth.platform.core.tenant;
+
+public enum SectorType {
+    PUBLIC, PRIVATE, OCCUPATIONAL
+}</code></pre>
+          </div>
+
+          <p><b>Model — extend the entity.</b></p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">core/tenant/Organization.java (add)</span></div>
+            <pre class="tree"><code>@Enumerated(EnumType.STRING)
+@Column(name = "sector_type", nullable = false, length = 20)
+private SectorType sectorType;</code></pre>
+          </div>
+          <p>Add the matching constructor parameter and getter — follow exactly how <code>status</code> is already declared and initialized on this same class, same annotations, same style.</p>
+
+          <p><b>Migration.</b></p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">db/migration/control/V3__organization_sector_type.sql (new file — confirm V3 is actually free before using it, see note below)</span></div>
+            <pre class="tree"><code>ALTER TABLE control.organizations
+    ADD COLUMN sector_type VARCHAR(20) NOT NULL DEFAULT 'PRIVATE'
+    CHECK (sector_type IN ('PUBLIC', 'PRIVATE', 'OCCUPATIONAL'));</code></pre>
+          </div>
+          <div class="warn"><b>Check <code>db/migration/control/</code> for the real next version number before writing this file.</b> If another ticket has already claimed <code>V3</code>, use the next one — do not both write <code>V3</code>.</div>
+
+          <p><b>Controller — request and response.</b></p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">platform/PlatformController.java — ProvisionOrganizationRequest</span></div>
+            <pre class="tree"><code>public record ProvisionOrganizationRequest(
+        @NotBlank @Pattern(regexp = "^[a-z][a-z0-9-]{1,61}[a-z0-9]$") String slug,
+        @NotBlank String displayName,
+        @NotNull SectorType sectorType,
+        @NotEmpty List&lt;@Valid AdminRequest&gt; admins) {
+}</code></pre>
+          </div>
+          <p>Add <code>sectorType</code> to <code>OrganizationSummary</code> too, so <code>GET /platform/organizations</code> and <code>GET /platform/organizations/{id}</code> both return it — a field the API accepts on write but never returns on read is half a feature.</p>
+
+          <p><b>Service — pass it through.</b></p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">platform/OrganizationProvisioningService.java — provisionOrganization()</span></div>
+            <pre class="tree"><code>Organization organization = new Organization(slug, schemaName, cmd.displayName(), cmd.sectorType());</code></pre>
+          </div>
+          <p>Add <code>sectorType</code> to <code>ProvisionOrganizationCommand</code> the same way <code>displayName</code> is already there.</p>
+
+          <div class="must"><b>Test before moving on:</b> <code>POST /platform/organizations</code> with <code>"sectorType": "OCCUPATIONAL"</code> → <code>201</code>, then <code>GET</code> the same org back and confirm the response includes <code>"sectorType": "OCCUPATIONAL"</code>. Also confirm the request is <b>rejected with 400</b> if <code>sectorType</code> is omitted or an invalid string — <code>@NotNull</code> plus Jackson's enum deserialization should already give you both for free; prove it rather than assuming it.</div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="fix-dup">
+        <div class="endpoint-head">
+          <span class="ep-path">3.2 Duplicate check on name, not just slug</span>
+          <span class="pill tag-warn">Partially built — extend it</span>
+        </div>
+        <div class="endpoint-body">
+          <p><b>Keep the existing slug check. Add a name check alongside it — don't replace one with the other.</b> Slug uniqueness is structurally required (it becomes the Postgres schema name); name uniqueness is what the AC actually asks for. Both must hold.</p>
+
+          <p><b>Model — repository.</b></p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">core/tenant/OrganizationRepository.java (add)</span></div>
+            <pre class="tree"><code>boolean existsByDisplayNameIgnoreCase(String displayName);</code></pre>
+          </div>
+
+          <p><b>Service — check both, in this order.</b></p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">platform/OrganizationProvisioningService.java — provisionOrganization()</span></div>
+            <pre class="tree"><code>String slug = requireValidSlug(cmd.slug());
+if (organizationRepository.existsBySlug(slug)) {
+    throw new DuplicateFieldException("slug", "This slug is already in use.");
+}
+if (organizationRepository.existsByDisplayNameIgnoreCase(cmd.displayName())) {
+    throw new DuplicateFieldException("displayName", "This organization name is already in use.");
+}</code></pre>
+          </div>
+          <p>Slug check stays first — it's the cheaper, more structurally important check, and existing tests already assert its error message and field name; don't reorder past it.</p>
+
+          <div class="must"><b>Test before moving on:</b> create a tenant with slug <code>acme-health</code> and name "Acme Health". Attempt a second tenant with a <i>different</i> slug (e.g. <code>acme-health-2</code>) but the <i>same</i> name "Acme Health" → must now get <code>409</code> with <code>field: "displayName"</code>. Before this fix, that exact request would have succeeded — confirm you're actually testing the new behavior, not just re-running the old slug-collision test.</div>
+        </div>
+      </div>
+
+      <div class="endpoint" id="fix-audit">
+        <div class="endpoint-head">
+          <span class="ep-path">3.3 Correct, atomic audit event</span>
+          <span class="pill tag-bad">Two separate defects — fix both</span>
+        </div>
+        <div class="endpoint-body">
+          <p><b>Defect A — wrong event name.</b> The AC requires <code>TENANT_CREATED</code>; the code writes <code>"ORGANIZATION_PROVISIONED"</code>. Rename the constant used for this specific call. Don't rename it everywhere — <code>"ORGANIZATION_PROVISIONED"</code> is also passed into <code>createAdmins()</code> for a different purpose (tagging the admin-creation audit trail) and must keep that name; only the <code>recordPlatformAudit()</code> call at the end of <code>provisionOrganization()</code> changes.</p>
+
+          <p><b>Defect B — not atomic.</b> <code>provisionOrganization()</code> is deliberately not wrapped in one <code>@Transactional</code> — correctly so, since tenant-schema provisioning can't share a transaction with a control-schema write (see that method's own why-note). But that means the audit write, sitting at the very end of the method after schema migration and admin creation, isn't atomic with the <code>Organization</code> row either, and it should be — the AC only requires the tenant row and its own creation event to commit together, not the entire multi-step provisioning flow.</p>
+
+          <p><b>Fix: extract the org-row-plus-audit-event write into its own small, genuinely transactional method, and call it immediately, before the cross-schema steps that can't share a transaction.</b></p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-file">platform/OrganizationProvisioningService.java</span></div>
+            <pre class="tree"><code>public ProvisionedOrganization provisionOrganization(ProvisionOrganizationCommand cmd, UUID actingOperatorId) {
+    String slug = requireValidSlug(cmd.slug());
+    if (organizationRepository.existsBySlug(slug)) {
+        throw new DuplicateFieldException("slug", "This slug is already in use.");
+    }
+    if (organizationRepository.existsByDisplayNameIgnoreCase(cmd.displayName())) {
+        throw new DuplicateFieldException("displayName", "This organization name is already in use.");
+    }
+    String schemaName = slug.replace('-', '_');
+
+    // Both writes are control-schema and nothing else here is — safe to
+    // wrap together, unlike the rest of this method.
+    Organization organization = createOrganizationRecord(slug, schemaName, cmd.displayName(),
+            cmd.sectorType(), actingOperatorId);
+
+    migrationRunner.provisionTenantSchema(schemaName);
+
+    List&lt;ProvisionedAdmin&gt; admins = createAdmins(cmd.admins(), schemaName, cmd.displayName(), slug,
+            "ORGANIZATION_PROVISIONED", organization.getId());
+
+    return new ProvisionedOrganization(organization.getId(), slug, schemaName, admins);
+}
+
+// The one piece of this flow that actually can be atomic: the tenant
+// row and its own creation event, both control-schema, both-or-neither.
+@Transactional
+private Organization createOrganizationRecord(String slug, String schemaName, String displayName,
+                                                SectorType sectorType, UUID actingOperatorId) {
+    Organization organization = new Organization(slug, schemaName, displayName, sectorType);
+    organizationRepository.save(organization);
+    recordPlatformAudit(actingOperatorId, "TENANT_CREATED", organization.getId());
+    return organization;
+}</code></pre>
+          </div>
+          <div class="why">This does not change the method-level why-note's existing conclusion — the <i>whole</i> provisioning flow (tenant row + schema migration + admin creation) still can't be one transaction, and that's still correct, still documented, still true. What changes is narrower and correct: the two control-schema writes that <i>can</i> share a transaction now do, closing exactly the gap AC3 describes without pretending to solve the larger, structurally-impossible atomicity problem this class's own comment already explains.</div>
+
+          <div class="must"><b>Test before moving on — this one needs a real failure injection, not just a happy-path call:</b>
+            <ol class="plain" style="margin-top:8px;">
+              <li>Happy path: provision a tenant, confirm exactly one <code>platform_audit_log</code> row with <code>action = 'TENANT_CREATED'</code> and the correct <code>organization_id</code>, created within the same second as the <code>Organization</code> row.</li>
+              <li>Failure injection: temporarily throw an exception inside <code>createOrganizationRecord()</code> between <code>organizationRepository.save(organization)</code> and <code>recordPlatformAudit(...)</code> (a test-only hook or a debugger breakpoint both work). Confirm <b>zero</b> rows exist in <code>control.organizations</code> for that slug afterward — not just zero audit rows. Remove the injected failure once confirmed.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="doc-section" id="sec4">
+      <h2><span class="num">4</span> Definition of done</h2>
+      <p>This story is complete when all of the following are true — not before:</p>
+      <ul class="plain">
+        <li>All three tests in Part 2 still pass, unchanged.</li>
+        <li>3.1: <code>sectorType</code> is accepted on create, returned on read, rejected when missing or invalid.</li>
+        <li>3.2: a duplicate <i>name</i> with a different slug is rejected with <code>409</code> and <code>field: "displayName"</code>.</li>
+        <li>3.3: exactly one <code>TENANT_CREATED</code> audit row per successful creation, and the failure-injection test in 3.3 proves it doesn't exist when the tenant row doesn't either.</li>
+        <li>No regressions in <code>addAdmins()</code>, <code>listAdmins()</code>, <code>suspend()</code>/<code>reactivate()</code> — run the existing test suite for <code>OrganizationProvisioningService</code>, not just the new cases above.</li>
+      </ul>
+    </section>
+
+  </article>
+</div>
+</body>
+</html>
