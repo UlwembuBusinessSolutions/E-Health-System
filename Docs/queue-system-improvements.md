@@ -31,10 +31,9 @@ against that starting point, not a clean slate.
 - **Facility-local "today."** Compute the daily boundary from the facility's
   timezone, not the app server's. A clinic near a timezone edge or during a
   DST change is exactly when a server-local "midnight" bug shows up.
-- **Per-station reset**, once a `Station` entity exists — right now numbering
-  is per-facility, so two counters at the same facility already share one
-  sequence. Per-station daily sequences are the more realistic model for a
-  multi-counter clinic.
+- **One collision-safe sequence per facility and local day.** The queue does
+  not split into station/counter queues. Concurrent issuers at the same
+  facility share the sequence, backed by a database uniqueness guarantee.
 - **Ticket number vs token identity.** The human-facing number (`T-014`) can
   and should reset to 1 each day; the underlying token ID stays permanent so
   history, search, and audit trails never collide across days.
@@ -61,6 +60,13 @@ against that starting point, not a clean slate.
   explicit position rather than letting the frontend re-derive ordering.
 - **Auto-promotion for the most acute tier** (e.g. Red/Orange triage) straight
   to the front, with override still possible but logged.
+- **Boost action on each eligible waiting token.** Boosting changes the
+  existing token; it must never issue a duplicate token for the same visit.
+  The user selects a common reason first (Clinical concern, Elderly patient,
+  Pregnancy, Disability/mobility assistance, Young child, Returned after a
+  missed call, or Clinician request). Selecting **Other** reveals a required
+  free-text reason. Store both the reason code and optional note in the event
+  log, together with the old and new priority.
 
 ## 3. Out-and-back (patient steps out and returns)
 
@@ -100,10 +106,29 @@ ISSUED → CALLED → (patient responds) → IN_SERVICE → COMPLETED
   a staff member actually has in hand when someone asks "have you seen my
   patient / where's ticket 12."
 - **Filter by status** (Waiting / Called / Missed / In service / Completed /
-  Cancelled) and by priority tier, so the list isn't just one long undifferentiated
-  scroll once a clinic has been running a few hours.
+  Cancelled) and by priority tier. Status chips should show counts and may be
+  combined, for example **Called + Completed**. "All statuses" remains
+  available for supervisors and history review.
+- **Filter by facility-local business date.** Default to Today, with Previous
+  day / Next day controls and a date picker so staff can view tickets from an
+  earlier day. Future dates return an empty queue rather than today's data.
+- **Paginate on the server.** Default to 25 rows per page, allow 25/50/100,
+  and return `page`, `pageSize`, `totalElements`, and `totalPages`. Reset to
+  page 1 whenever search, status, priority, facility, or date changes.
 - **Show the computed position and the "why ahead" badge** from §2 in the same
   row, not just token number and name.
+- **Per-token Call action.** In addition to **Call next**, an authorised user
+  can call a specific eligible waiting token from its row. Calling a token
+  that is not next is treated as an ordering override: require the same common
+  reason picker (including **Other → required free text**) and audit who bypassed
+  the normal order. A `CALLED` row exposes **Replay call**, which announces it
+  again without changing its status or original call timestamp.
+- **Controlled Reactivate action.** A same-day `MISSED` or `CANCELLED` token
+  may be returned to `ISSUED` by an authorised user with a required reason.
+  `COMPLETED` tokens are immutable and cannot be reactivated. A prior-day token
+  must use the explicit carry-over flow, receiving today's display number while
+  retaining a link to the original token; it must not silently re-enter today's
+  queue under yesterday's number.
 - **Keep it live** — polling is fine for v1 (5s, as today), but flag staleness
   visibly ("last updated 12s ago… reconnecting") rather than letting the list
   silently go stale, especially once it's also driving the speaker.
@@ -114,7 +139,8 @@ ISSUED → CALLED → (patient responds) → IN_SERVICE → COMPLETED
 
 - **Cheapest version, no new backend infrastructure:** trigger the browser's
   built-in `SpeechSynthesis` API on a successful "call next," e.g. *"Token 42,
-  please proceed to Station 2,"* plus a short chime first. Runs through
+  please proceed to Consulting Room 2,"* plus a short chime first. The room is
+  an optional destination label, not a separate queue. Runs through
   whatever speakers are attached to the device showing the queue screen — in
   practice, a dedicated kiosk PC wired into the waiting-room PA.
 - **Make the call event durable, not fire-and-forget.** If the kiosk reloads
@@ -123,6 +149,9 @@ ISSUED → CALLED → (patient responds) → IN_SERVICE → COMPLETED
 - **Controls that matter in a real waiting room:** replay-last-call, mute,
   a volume test, and a text-only fallback (the on-screen display already
   showing the number) for when audio isn't practical.
+- **Call from the token row.** Both **Call** and **Replay call** publish the
+  same durable announcement event used by **Call next**, so the speaker and
+  public display behave consistently regardless of where the action started.
 - **Language.** If the clinic serves a multilingual population, the
   announcement language should be configurable per facility, not hardcoded.
 - **Later, not v1:** pre-recorded professional voice clips instead of
@@ -150,10 +179,11 @@ ISSUED → CALLED → (patient responds) → IN_SERVICE → COMPLETED
 1. **Expand `TokenStatus`** to add `IN_SERVICE`, `COMPLETED`, `CANCELLED`,
    `MISSED`, `STOPPED` — this single change unblocks daily hygiene (§1),
    "served today" counts, and the entire out-and-back flow (§3).
-2. **Search + filters** on the existing queue list endpoint — no new entities,
-   self-contained, immediately useful.
-3. **Recall flow** (§3) on top of the new statuses.
-4. **Multi-tier priority + "why ahead" display** (§2).
+2. **Search, status/date filters, and server-side pagination** on the queue
+   list endpoint — self-contained and immediately useful.
+3. **Recall + controlled reactivation** (§3/§4) on top of the new statuses.
+4. **Multi-tier priority, reason picker, per-token call, and "why ahead"
+   display** (§2/§4).
 5. **Speaker call-out** (§5) — standalone, no new entities, pairs naturally
    with the live/public display work in §4.
 

@@ -14,9 +14,27 @@
 **/.env.local
 **/.env.*.local
 
+# Production deploy scripts — contain generated DB/JWT secrets
+/deploy/
+
+# One-off production-server diagnostic scripts — contain real domain names,
+# real TLS certificate thumbprints, and real Windows server paths from the
+# jobs.ulwembu.com/ehealth.ulwembu.com deployment investigation. Never
+# meant to ship with the app; kept locally only.
+/gather-server-info.ps1
+/gather-server-info-2.ps1
+
 # Local data / logs
 **/data/
 *.log
+
+# Build artifacts that don't belong in source control (a jar built into
+# Backend/target/ is already covered above — this catches copies that
+# ended up somewhere else, e.g. Frontend/platform.jar)
+*.jar
+
+# Test/tooling output — Playwright screenshots, PDFs, and run logs
+test-results/
 
 # Editor / OS
 .idea/
