@@ -25,6 +25,55 @@ must be revised before implementation.
 
 ## 1. What's already built (Sprint 2)
 
+### Appointment delivery update (2026-09-22)
+
+The staff appointment slice is now implemented. Earlier statements in this
+document that APPT has no code describe the original planning baseline and are
+superseded by this update; the remaining APPT backlog is still planned.
+
+- **Settings > Appointments** (`/app/settings?section=appointments`): organization
+  administrators set a positive daily visit limit per facility, or explicitly
+  choose **No daily limit**. The default is unlimited until configured.
+- **Appointments** (`/app/appointments`): reception staff (`Admin Staff`, which
+  already has `APPT:MANAGE`) can view a facility's daily diary, search registered
+  patients, book, reschedule, and cancel with a reason. Roles with `APPT:VIEW`
+  can view the diary without booking controls. Desktop and mobile navigation
+  include the page.
+- The diary displays booked appointments, the daily limit, and remaining places,
+  including a full-day notice. It refreshes every 15 seconds; backend checks are
+  authoritative if another receptionist takes the last place first.
+- Facility-local dates define capacity. Booking, rescheduling, cancellation, and
+  settings updates serialize on the facility row in a database transaction.
+  Booking retries reuse a request UUID; changes carry a version to reject stale
+  edits. Cancellation releases capacity; same-day rescheduling does not consume
+  another place. Lowering a limit preserves existing bookings.
+- Migration `V38__appointments.sql` adds appointment storage and the facility
+  limit. Settings changes and appointment mutations write audit events.
+- Booking now has its own **Appointment date**, **Appointment time**, and
+  **Appointment with** controls. Capacity follows the date chosen in the form;
+  the diary opens that date after saving. A full diary date does not prevent
+  opening the form and choosing another date.
+- `V39__appointment_staff.sql` persists an optional assigned staff member.
+  Reception can select active staff assigned to the facility (including additional
+  facility assignments), see their name in the diary, and change the assignment
+  when rescheduling. The backend rejects staff from another facility or inactive
+  staff; historical bookings retain the assigned person's name. The lookup
+  `GET /api/v1/facilities/{facilityId}/appointment-staff` returns names and
+  designations without exposing the admin HR payload. This does not yet enforce
+  individual staff availability or overlapping appointment times.
+- API: `GET/PATCH /api/v1/admin/appointment-settings[/{facilityId}]` and
+  `GET/POST /api/v1/facilities/{facilityId}/appointments`, with
+  `POST .../{id}/reschedule` and `POST .../{id}/cancel` commands.
+- Verified with real PostgreSQL migration/service tests (including two concurrent
+  bookings competing for the last place), controller validation tests, and
+  `Frontend/tests/appointments.smoke.mjs` using synthetic browser fixtures.
+
+**Still planned:** online booking, operating-hour/holiday enforcement, resource
+slot durations and overlap rules, check-in/appointment-to-visit conversion,
+reminders, and additional lifecycle statuses. The implemented statuses are
+`CONFIRMED` and `CANCELLED`. This daily appointment limit does not cap walk-in
+visits or emergency intake.
+
 | Piece | Where | Notes |
 |---|---|---|
 | `Visit` entity | `Backend/.../visit/Visit.java` | `id, patientId, facilityId, visitType, serviceStream, visitDateTime, createdByUserId`. No status field — a visit is just the record that spawned a queue token. |
@@ -420,6 +469,67 @@ Recurring operating hours, dated closures/holidays, station overrides, clinician
 leave, and temporary capacity changes should feed one availability service. Both
 staff and public booking APIs must call that service so they cannot disagree about
 which slots are open.
+
+#### 5.3.1 Daily appointment limit in Settings
+
+**Implemented requirement (2026-09-22; staff booking slice):** add
+**Settings > Appointments > Daily visit limit**. An organization administrator
+sets the maximum number of appointments allowed for a day. Once the count
+**reaches** that limit, receptionists cannot book another appointment for that
+date. For example, a limit of 50 allows booking number 50 and rejects number 51.
+This extends APPT-US-007 and must ship with the staff booking flow, not as a
+settings field that appears to enforce a limit before booking exists.
+
+Implemented capacity rules (additional lifecycle states apply when introduced):
+
+- Store a positive whole-number limit per facility, managed from organization
+  Settings. Each facility's local appointment date has its own count. This follows
+  the existing facility-based capacity model; it is not a count of bookings made
+  today for appointments on other dates.
+- Provide an explicit **No daily limit** option for facilities that have not
+  configured a cap. Do not interpret an empty value or zero ambiguously; reject
+  negative, fractional, and invalid values.
+- Count appointments in `REQUESTED`, `CONFIRMED`, `CHECKED_IN`, `IN_PROGRESS`,
+  `COMPLETED`, and `NO_SHOW` states against their scheduled date. Cancellation
+  releases capacity. Checking in or completing an appointment does not free a
+  second booking place, and converting it to a visit must not count it twice.
+- This setting limits scheduled appointments. Walk-in visit intake remains a
+  separate policy; do not block emergency or walk-in registration by treating
+  this as a cap on all `Visit` records.
+- Show receptionists **Booked / Daily limit / Remaining** for the selected
+  facility and appointment date. At capacity, disable booking and display:
+  "Daily appointment limit reached (50 of 50). Choose another date."
+- Enforce the same rule in the backend booking transaction, including staff
+  bookings, future online bookings, and rescheduling into a full date. A disabled
+  button alone is insufficient. Return a clear capacity conflict and refresh
+  availability if another receptionist takes the last place first.
+- Reserve capacity atomically using a database lock or equivalent guarantee.
+  Two requests competing for the last place must produce exactly one booking.
+  An unsuccessful reschedule must preserve the original appointment. Moving an
+  appointment within the same date must not consume another daily place.
+- Only organization administrators may change the setting; receptionists may
+  view capacity but cannot raise or bypass it. Audit changes with the actor,
+  facility, previous limit, new limit, and timestamp.
+- Lowering the limit below an already-booked day's count preserves those
+  appointments and blocks additional bookings until the count falls below the
+  limit. Explain this effect in Settings before saving; never cancel existing
+  appointments automatically.
+
+Acceptance checks for delivery:
+
+1. An administrator can save and reload a valid daily limit; invalid values and
+   unauthorized updates are rejected by the server.
+2. With a limit of 50 and 49 counted appointments, one more booking succeeds;
+   the next is rejected, including through a direct API request.
+3. Concurrent requests for the last place cannot exceed the configured limit.
+4. Different dates and facilities have independent capacity, calculated in the
+   facility timezone rather than the browser or server timezone.
+5. Cancellation frees one place; check-in, completion, no-show, retries, and
+   appointment-to-visit conversion do not incorrectly free or duplicate places.
+6. A reschedule into a full date fails without losing the original booking;
+   a same-date change at capacity remains possible without double counting.
+7. Lowering a limit preserves existing bookings, and the booking UI explains
+   when a selected day has reached or exceeded the new cap.
 
 ### 5.4 Public booking security and privacy
 

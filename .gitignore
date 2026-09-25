@@ -24,6 +24,11 @@
 /gather-server-info.ps1
 /gather-server-info-2.ps1
 
+# Local push helper — contains a real GitHub personal access token
+# (hardcoded on purpose so it's a one-line edit to rotate). Never meant to
+# be committed; each dev keeps their own local copy.
+/push-to-github.ps1
+
 # Local data / logs
 **/data/
 *.log
