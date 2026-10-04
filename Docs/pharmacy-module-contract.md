@@ -1,0 +1,200 @@
+# Pharmacy module — build contract (Phase 2–4)
+
+This is the single source of truth every backend and frontend agent builds against.
+It extends `pharmacy-stock-ledger-plan.md` (Phase 1 shipped: products, batches, receipts,
+immutable ledger). **Design reference:** `C:\Users\ephra\Downloads\5 · Add a product-html\*.dc.html`
+(open `Stock`, `Receive`, `Collect`, `Ledger`, `AddProduct`, `StockCount`, `Reorder`, `Suppliers`,
+`Register`, `OpeningStock` — treat them as visual/behaviour mockups, not code to copy).
+
+## 0. Ground rules (apply to every change)
+
+- **Clean, human-readable code.** Small functions with one job, intention-revealing names, no dead code,
+  no commented-out code, no copy-paste blocks. Comments explain *why*, not *what* (match the existing
+  "why-note" style in `PharmacyStockLedgerService`). No clever one-liners.
+- **Never write stock quantities outside `PharmacyStockLedgerService.postEntries()`.** Every quantity change
+  is an immutable ledger entry with an idempotency key. Corrections are new entries (reversal), never edits.
+- **Migrations:** additive Flyway only, in `Backend/src/main/resources/db/migration/tenant/`.
+  Versions are pre-assigned below — never take another agent's number, never edit an applied migration
+  (V1–V40 are applied).
+- **Do NOT start the Spring app or run Flyway against the shared dev database.** Compile with
+  `mvn -q -DskipTests compile`; unit-test pure logic with plain JUnit/Mockito (no DB).
+  The integrator runs the full app once after merging.
+- **Frontend:** React 19 + TypeScript + Tailwind 4 + TanStack Query + react-hook-form/zod.
+  Reuse `Frontend/src/shared/components/*` (Card, Button, Input, Select, Switch, PageHeader, StatusPill,
+  toast). Use the existing token classes (`bg-surface-raised`, `text-text-secondary`, `border-border-subtle`,
+  `brand-*`, `danger-*`, `amber-*`, `success-*`). Verify with `npm run build` (tsc + vite) and `npm run lint`.
+- **Responsive & accessible:** every page works from 360 px up. Tables become stacked cards below `md`.
+  44 px touch targets, real `<button>/<label>/<input>`, visible focus, `aria-label` on icon buttons,
+  never colour alone for status. Respect `prefers-reduced-motion`.
+- **Optimised:** debounce search (250 ms), server-side pagination/filtering for lists > 50 rows,
+  `staleTime` on read queries, invalidate precisely (no blanket refetch), no N+1 queries in services
+  (use fetch-joins / batched `IN` lookups).
+- **Errors:** use the existing exception → problem-JSON pattern in `GlobalExceptionHandler`
+  (409 conflict, 422 validation, 403 permission). Messages are plain language a pharmacist can act on.
+- **Permissions:** existing `PHRM:VIEW` (read) / `PHRM:MANAGE` (write). Dispensing additionally requires
+  a current SAPC registration (existing `StaffService.getLicenseStatus()` check).
+- **Dates:** expiry is always a full calendar day (`YYYY-MM-DD`, `ExpiryPrecision.DAY`). Display `D Mon YYYY`.
+- **Money:** none in this module.
+
+## 1. Domain additions (names are final)
+
+### Product tracking
+Existing `PharmacyProduct` keeps `batchTracked` / `expiryTracked`. Add:
+
+| Column | Meaning |
+| --- | --- |
+| `serial_tracked boolean` | one ledger identity per unit (devices). Mutually exclusive with `batchTracked` |
+| `schedule varchar(2) null` | `S5` or `S6` for scheduled medicines, else null |
+| `cold_chain boolean` | 2–8 °C on receipt required |
+| `preferred_supplier_id uuid null` | usual supplier (FK `pharmacy_suppliers`) |
+
+Tracking presets seen in the UI: **Lot + expiry** (`batchTracked=expiryTracked=true`), **Serial number**
+(`serialTracked=true`), **Quantity only** (all false). `StockBaseUnit` gains `BOX`, `KIT`.
+`StockCategory` gains `DEVICE`.
+
+### Suppliers
+`pharmacy_suppliers(id, name, name_key unique, phone, email, status ACTIVE|ARCHIVED, merged_into_id null,
+created_by, created_at, updated_at)`. `name_key` = lower-case, strip `pty|ltd|limited|the|and|co|cc`
+and non-alphanumerics. Receipts reference `supplier_id` (keep `supplier_name` as the recorded-at-time text).
+
+### Serials
+`pharmacy_serial_units(id, product_id, batch_id null, serial_number, status IN_STOCK|REMOVED, received_entry_id,
+removed_entry_id null)` unique `(product_id, serial_number)`.
+
+### Dispensing
+- `prescription_items.product_id uuid null` — the stock product this item is dispensed from
+  (nullable for legacy rows). `pharmacy_drug_mappings(drug_name_key unique, product_id)` remembers a
+  pharmacist's confirmed mapping so the same drug name pre-selects next time.
+- `pharmacy_dispense_allocations(id, prescription_item_id, batch_id, quantity, stock_transaction_id)`.
+- `prescription_items.dispensed_quantity int` (supports partial dispensing; remaining = quantity − dispensed).
+- `prescription_collections(id, prescription_id, collected_by_patient boolean, collector_name, collector_id_type,
+  collector_id_number, relationship, phone, authorisation_type, proof_document_ref, signature_ref, id_verified,
+  notes, handed_over_by, handed_over_at)` — one per hand-over event.
+- `prescription_returns(id, prescription_item_id, quantity, condition UNOPENED|DAMAGED|WRONG_ITEM, reason,
+  restocked boolean, stock_transaction_id null, recorded_by, recorded_at)`.
+- `prescription_substitutions(id, prescription_item_id, substitute_product_id, status REQUESTED|APPROVED|REJECTED,
+  requested_by, requested_at)`.
+
+### Counts
+`pharmacy_stock_counts(id, facility_id, scope ALL|AREA|PRODUCT, scope_label, blind boolean, status DRAFT|POSTED|CANCELLED,
+started_by, started_at, posted_at, reference)` and `pharmacy_stock_count_lines(id, count_id, product_id, batch_id null,
+baseline_quantity, counted_quantity null, reason null, baseline_taken_at)`.
+`baseline_quantity` is the system quantity **at the moment the line was counted** — later dispensing never
+creates a false variance. A found lot not in the ledger is a line with `batch_id null` + `lot_number`, `expiry_date`.
+
+### Scheduled register
+`pharmacy_schedule_register_entries(id, facility_id, product_id, entry_at, rx_serial null, patient_name null,
+patient_id_ref null, prescriber_name null, prescriber_reg_no null, quantity_in, quantity_out, balance_after,
+dispensed_by, witnessed_by null, lot_number, kind DISPENSED|RECEIVED|DESTROYED|LOST|RETURNED|OPENING,
+ledger_transaction_id null)` — append-only (no UPDATE/DELETE grants in service; DB trigger blocks update/delete).
+`pharmacy_schedule_day_closes(id, facility_id, product_id, business_date, opening, dispensed, received,
+expected, counted, variance, variance_reason null, closed_by, closed_at)` unique `(facility_id, product_id, business_date)`.
+
+## 2. Migration numbers (pre-assigned)
+
+| Version | Owner | Contents |
+| --- | --- | --- |
+| `V41__pharmacy_ledger_operations.sql` | B1 | ledger filter indexes, adjustment reasons, `reverses_transaction_id` usage |
+| `V42__pharmacy_suppliers_and_tracking.sql` | B2 | suppliers, serial units, product columns, receipt supplier FK + flagged-line columns, enum/CHECK widening |
+| `V43__pharmacy_stock_dispensing.sql` | B3 | item product mapping, allocations, collections, returns, substitutions |
+| `V44__pharmacy_counts_and_register.sql` | B4 | counts, count lines, schedule register, day closes |
+
+CHECK constraints backing enums must be widened in the same migration (see memory note: new enum values
+need a matching CHECK change).
+
+## 3. API (all under `/api/v1/pharmacy` unless noted; `facilityId` scopes every stock query)
+
+Pagination: `?page=0&size=50` → `{items, page, size, totalItems, hasMore}` (existing `PagedResult`).
+Write endpoints needing exactly-once semantics take `Idempotency-Key` (existing mechanism).
+
+### B1 — Ledger operations & worklists
+| Method + path | Purpose |
+| --- | --- |
+| `POST /adjustments` | `{facilityId, productId, batchId?, serialNumbers?, mode: ADD\|REMOVE, quantity, reason, note?}`. Reasons — REMOVE: `EXPIRED, DAMAGED, RECALLED, LOST_OR_STOLEN, WRONG_ENTRY, OTHER`; ADD: `FOUND_IN_COUNT, RETURNED_BY_PATIENT, RETURNED_FROM_WARD, WRONG_ENTRY, OTHER`. `OTHER` needs a note (≥3 chars). REMOVE cannot exceed lot balance. Posts `WRITE_OFF`/`ADJUSTMENT_NEGATIVE`/`ADJUSTMENT_POSITIVE`. |
+| `POST /transactions/{id}/reverse` | `{reason, note?}` — linked REVERSAL; rejected (409, actionable) if the receipt's stock was already used. |
+| `GET /ledger` | existing + filters: `productId, type, supplierId, patientId, q, from, to`. Each entry adds `supplierName, supplierId, patientName, patientId, prescriptionSerial, lotNumber, expiryDate, reason, reversedByTransactionId`. |
+| `GET /products/{id}/history` | per-product ledger history with running balance (same entry shape). |
+| `GET /stock` | existing + `?q=&status=LOW\|OUT\|EXPIRING&page=&size=`; row adds `nextExpiry, reorderThreshold, serialTracked, schedule, lotCount, archived`. |
+| `GET /dashboard` | `{lowCount, outCount, expiringCount, expiredCount, awaitingCollectionCount}` |
+| `GET /expiry` | lots expiring ≤ N days (`?days=90`) and expired lots with remaining quantity. |
+
+### B2 — Suppliers, receiving, serials, reorder, opening stock
+| Method + path | Purpose |
+| --- | --- |
+| `GET/POST /suppliers`, `PATCH /suppliers/{id}` | list (`?q=&status=`) / create / edit. Create returns 409 `{code: DUPLICATE_SUPPLIER, existing:{id,name}, similar: bool}` on exact/near name match. |
+| `POST /suppliers/{id}/archive`, `/reactivate` | lifecycle |
+| `POST /suppliers/{id}/merge` | `{intoSupplierId}` — re-points receipts, archives source with `merged_into_id`. |
+| `GET /suppliers/{id}/receipts` | recent receipts for the expand row. |
+| `GET /receipts`, `GET /receipts/{id}` | list (`?supplierId=&q=&from=&to=`) with `{id, receiptNumber, supplierId, supplierName, invoiceNumber, receivedAt, receivedByName, lineCount, totalUnits, status, usedStock}`; detail adds lines (product, lot, expiry, quantity, state ON_SHELF\|PARTLY_USED\|REVERSED, flags). |
+| `POST /receipts` | existing, extended: `supplierId`, `invoiceNumber`; lines gain `serialNumbers[]`, `expiryDate` (DAY, required for expiry-tracked), `temperatureC`, `coldBoxIntact`, `flag {reason: DAMAGED\|SHORT\|WRONG_ITEM\|NEAR_EXPIRY, note, acceptedQuantity}`. Rejected quantity is not stocked. Cold-chain products outside 2–8 °C or box not intact must carry a flag. |
+| `POST /receipts/{id}/reverse` | reverse the whole receipt (all lines atomically) — same rule as above. |
+| `POST /products`, `PATCH /products/{id}` | extended with `serialTracked, schedule, coldChain, preferredSupplierId`. |
+| `GET /reorder?supplierId=` | `{supplier, lines:[{productId,name,sub,packSize,onHand,reorderThreshold,targetQuantity,suggestedQuantity,status}]}`; suggested = round-up-to-pack(target − onHand). Includes the supplier's linked products; low/out pre-suggested. |
+| `PUT /suppliers/{id}/products/{productId}` / `DELETE` | link / unlink a product to a supplier's order list. |
+| `POST /opening-stock/validate` | `{facilityId, rows:[{sku,lot,expiry,quantity}]}` → per-row `{status: OK\|UNKNOWN_PRODUCT\|BAD_EXPIRY\|DUPLICATE_LOT\|BAD_QUANTITY, hint, product?}` |
+| `POST /opening-stock` | posts validated rows as `OPENING_BALANCE` once per facility (409 if already loaded). |
+
+### B3 — Dispensing integration (`/api/v1/prescriptions/...`, plus mappings)
+| Method + path | Purpose |
+| --- | --- |
+| `GET /prescriptions/queue?facilityId=` | existing, items now carry `productId, mappedProductName, remainingQuantity, dispensedQuantity, suggestedLot {batchId, lot, expiryDate, available}, usableLots[], skippedExpiredLots[], stockStatus (IN_STOCK\|LOW\|NONE), isScheduled/schedule, substitutionStatus` |
+| `GET /prescriptions/search?q=&state=ALL\|QUEUE\|OUT_OF_STOCK\|DISPENSED&facilityId=` | RX serial, patient name, patient MPI; returns summary rows incl. queue state |
+| `PUT /prescriptions/{id}/items/{itemId}/product` | `{productId}` confirm/override mapping (saves `pharmacy_drug_mappings`) |
+| `POST /prescriptions/{id}/items/{itemId}/dispense` | existing path, **now stock-backed**: `{quantity?, batchId?}` (default = remaining, FEFO, never an expired lot). Deducts atomically with the dispensing record, writes allocation + ledger `DISPENSE` entry carrying patient/prescription reference. Partial allowed. 409 on insufficient stock / expired lot. |
+| `POST /prescriptions/{id}/collect` | `{items?: [itemId], collectedByPatient, collector?: {...}, idVerified, signature?, proof?}` — hands over every in-stock pending item atomically, records the collection, Schedule 5/6 + third party requires written authorisation (422 for verbal). |
+| `POST /prescriptions/{id}/items/{itemId}/return` | `{quantity, condition, reason}` → restock (UNOPENED/WRONG_ITEM) or waste (DAMAGED) ledger entry. |
+| `POST /prescriptions/{id}/items/{itemId}/substitution` | request prescriber approval (emails via existing message mechanism); `PATCH` to record approve/reject. |
+| `GET /pharmacy/stock-arrivals?facilityId=` | out-of-stock items whose product now has usable stock. |
+| `GET /patients/{patientId}/dispensing` | per-patient dispensing history incl. lot + expiry. |
+
+### B4 — Counts, register
+| Method + path | Purpose |
+| --- | --- |
+| `GET /counts?facilityId=&status=`, `POST /counts` | list (drafts + past) / start `{facilityId, scope, areaLabel?, productQuery?, blind}` |
+| `GET /counts/{id}` | lines with `baselineQuantity` hidden while `blind && status=DRAFT` |
+| `PUT /counts/{id}/lines/{lineId}` | `{countedQuantity}` — records baseline = current system quantity at that moment |
+| `POST /counts/{id}/found-lots` | `{productId, lotNumber, expiryDate, quantity}` |
+| `PUT /counts/{id}/lines/{lineId}/reason` | `{reason}` |
+| `POST /counts/{id}/post` | requires a reason on every variance line; posts one `ADJUSTMENT_*` transaction per variance (baseline-relative); uncounted lines untouched; idempotent. |
+| `POST /counts/{id}/cancel` | discard draft |
+| `GET /schedule-register?facilityId=&productId=` | entries (append-only) + running balance |
+| `POST /schedule-register/entries` | `{productId, kind, quantity, rxSerial?, patientName?, prescriber?, lotNumber, witnessStaffId?, witnessPin?}` — S6 requires a witness distinct from the actor |
+| `GET /schedule-register/day-close?facilityId=&productId=&date=` , `POST` | reconciliation card / sign-and-close (variance needs a reason ≥5 chars) |
+
+Dispensing a Schedule 5/6 item automatically appends a register entry (inside the dispensing transaction).
+
+## 4. Frontend structure
+
+```
+Frontend/src/pharmacy/
+  components/        shared primitives (F0): SearchInput, StatusPill-variants, Modal, Drawer, ConfirmDialog,
+                     QuantityInput, ReasonPicker, ExpiryText, StockStatusPill, EmptyState, ResponsiveTable
+  lib/               format.ts (dates D Mon YYYY, units), units.ts, debounce hook, usePagedSearch
+  stock/             StockPage + parts, AdjustStockDialog, EditProductDialog, ProductHistoryTab
+  products/          AddProductPage (presets + copy), (existing list/detail kept or merged into stock)
+  receiving/         ReceiveStockPage, SupplierPicker, AddProductPanel, FlagLineControl
+  suppliers/         SuppliersPage, MergeSuppliersDialog, SupplierDialog
+  reorder/           ReorderPage, PurchaseOrderView
+  ledger/            LedgerPage (Movements | Receipts tabs), ReverseDialog
+  counts/            StockCountPage (3 steps), CountDrafts
+  register/          ScheduleRegisterPage
+  opening-stock/     OpeningStockPage
+  dispensing/        DispensingQueuePage, PrescriptionCard, ItemRow, CollectionDrawer, SearchPanel
+  PharmacyLayout.tsx  tab nav: Dispensing | Stock | Receive | Reorder | Ledger (+ "More": Count, Suppliers, Register)
+Frontend/src/shared/api/
+  pharmacy.ts            (prescriptions — B3/F3)
+  pharmacyStock.ts       (stock, products, ledger — F1)
+  pharmacyReceiving.ts   (receipts, suppliers, reorder, opening stock — F2)
+  pharmacyCounts.ts      (counts, register — F4)
+```
+Routes (added to `app/router.tsx` by the integrator): `/app/pharmacy` (dispensing), `/stock`, `/products/new`,
+`/receive`, `/suppliers`, `/reorder`, `/ledger`, `/counts`, `/register`, `/opening-stock`.
+
+## 5. Acceptance (must hold after integration)
+
+Receive 3 packs × 30 → exactly 90; retry with same key → no second movement; remove with reason writes one
+negative entry and the lot balance matches; reverse an unused receipt works, a used one is refused with a clear
+message; dispensing deducts from the oldest non-expired lot and never goes negative; partial dispense leaves the
+remainder pending; Schedule 6 dispense without a witness is refused; stock-count variance ignores movements made
+after the line was counted; two users can't dispense the last unit twice; wrong-facility/tenant reads are denied;
+UI works at 390 px and 1280 px.
