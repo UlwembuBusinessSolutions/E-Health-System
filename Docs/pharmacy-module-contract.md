@@ -217,3 +217,18 @@ existing SKU or confirms it is new. Serial-tracked, cold-chain and archived prod
 Suppliers are matched by the same name key as the Suppliers page and never created by an import. A cancelled
 receipt (including an undone import) writes a REVERSED entry to the scheduled register so its balance stays true.
 
+## Prescribing from stock (migration V48)
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/prescribing/medicines?q=` (PHRM:VIEW) | Searches the pharmacy's products (min 2 characters). Each result: `available` (usable lots only, expired excluded), `level` IN_STOCK / LOW (at or under reorder level) / OUT, `nearestExpiry`, and for OUT products in-stock `alternatives` with the same generic name. Also returns which pharmacy prescriptions go to. |
+| Sign / amend consultation, `POST /prescriptions` | Items may carry `productId` (picked from the list) and the request may carry `purchaseItems` (medicines the patient buys). |
+
+Rules enforced on the server inside the sign transaction: lines with a `productId` may not ask for more than the
+shelf holds (lines of one product add up); a `purchaseItems` line for a product the shelf could still cover, after the
+dispensed lines, is refused; the reason (OUT_OF_STOCK, SHORT_STOCK, NOT_STOCKED) is decided by the server, never the
+client. A picked product arrives at the pharmacist already matched (mapping CONFIRMED). Buy lines live in
+`prescription_purchase_items`, apart from `prescription_items`, so dispensing, partial dispensing and the queue never
+see them; a prescription with only buy lines is complete at once. They appear on the pharmacy screens and on the
+printed prescription under "To buy at a pharmacy".
+

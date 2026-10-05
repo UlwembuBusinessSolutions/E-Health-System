@@ -12,6 +12,8 @@ Run in order (state is passed through `state.json`, git-ignored):
     node partial-dispensing.mjs  # short stock: dispense part now, the rest after a restock (needs psql)
     node import.mjs       # CSV import: check verdicts, products created, receipts per invoice, register, undo (needs psql)
     node import-ui.mjs    # CSV import screens in a real browser
+    node prescribing.mjs  # doctor searches stock, stock limits, buy list, pharmacy sync (creates a clinic and doctor; needs psql)
+    node prescribing-ui.mjs  # the prescribing screen, pharmacist screen and printed prescription in a browser (run prescribing.mjs first)
     node ui-check.mjs     # every pharmacy page at phone and desktop width
     node ui-flow.mjs      # real-browser stock adjustment
 
