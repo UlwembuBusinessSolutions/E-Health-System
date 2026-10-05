@@ -14,6 +14,7 @@ Run in order (state is passed through `state.json`, git-ignored):
     node import-ui.mjs    # CSV import screens in a real browser
     node prescribing.mjs  # doctor searches stock, stock limits, buy list, pharmacy sync (creates a clinic and doctor; needs psql)
     node prescribing-ui.mjs  # the prescribing screen, pharmacist screen and printed prescription in a browser (run prescribing.mjs first)
+    node offline-ui.mjs   # offline dialog, bar and back-online notice in a browser
     node ui-check.mjs     # every pharmacy page at phone and desktop width
     node ui-flow.mjs      # real-browser stock adjustment
 
