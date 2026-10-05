@@ -9,6 +9,7 @@ Run in order (state is passed through `state.json`, git-ignored):
     node stock.mjs        # suppliers, products, receiving, adjustments, ledger, concurrency
     node dispensing.mjs   # FEFO, partial dispensing, collection, witness, register (needs psql)
     node operations.mjs   # counts, purchase orders, opening balance, register, serials
+    node partial-dispensing.mjs  # short stock: dispense part now, the rest after a restock (needs psql)
     node ui-check.mjs     # every pharmacy page at phone and desktop width
     node ui-flow.mjs      # real-browser stock adjustment
 
