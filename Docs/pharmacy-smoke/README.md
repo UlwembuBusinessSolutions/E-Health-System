@@ -1,0 +1,16 @@
+# Pharmacy smoke tests
+
+Node scripts that exercise the pharmacy module against a **running backend** (and Vite for the UI scripts).
+Use a scratch database, never a real one: the scripts create staff, suppliers, products and stock.
+
+Run in order (state is passed through `state.json`, git-ignored):
+
+    node setup.mjs        # org admin, Main Pharmacy facility, two licensed pharmacists
+    node stock.mjs        # suppliers, products, receiving, adjustments, ledger, concurrency
+    node dispensing.mjs   # FEFO, partial dispensing, collection, witness, register (needs psql)
+    node operations.mjs   # counts, purchase orders, opening balance, register, serials
+    node ui-check.mjs     # every pharmacy page at phone and desktop width
+    node ui-flow.mjs      # real-browser stock adjustment
+
+Environment: `API_BASE` (default http://localhost:8095), `WEB_BASE` (http://localhost:5174),
+`PSQL` (path to psql), `PGPORT` (5543), `PLAYWRIGHT_MODULE` (path to the playwright package).
