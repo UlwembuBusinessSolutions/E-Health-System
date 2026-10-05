@@ -11,7 +11,7 @@ const routes = [
   ["dispensing", "/app/pharmacy"], ["stock", "/app/pharmacy/stock"], ["add-product", "/app/pharmacy/products/new"],
   ["receive", "/app/pharmacy/receive"], ["suppliers", "/app/pharmacy/suppliers"], ["reorder", "/app/pharmacy/reorder"],
   ["ledger", "/app/pharmacy/ledger"], ["counts", "/app/pharmacy/counts"], ["register", "/app/pharmacy/register"],
-  ["opening-stock", "/app/pharmacy/opening-stock"],
+  ["opening-stock", "/app/pharmacy/opening-stock"], ["import", "/app/pharmacy/import"],
 ];
 const sizes = [["phone", 390, 844], ["desktop", 1280, 900]];
 

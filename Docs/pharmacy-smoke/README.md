@@ -10,6 +10,8 @@ Run in order (state is passed through `state.json`, git-ignored):
     node dispensing.mjs   # FEFO, partial dispensing, collection, witness, register (needs psql)
     node operations.mjs   # counts, purchase orders, opening balance, register, serials
     node partial-dispensing.mjs  # short stock: dispense part now, the rest after a restock (needs psql)
+    node import.mjs       # CSV import: check verdicts, products created, receipts per invoice, register, undo (needs psql)
+    node import-ui.mjs    # CSV import screens in a real browser
     node ui-check.mjs     # every pharmacy page at phone and desktop width
     node ui-flow.mjs      # real-browser stock adjustment
 

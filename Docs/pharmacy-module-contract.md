@@ -179,6 +179,7 @@ Frontend/src/pharmacy/
   counts/            StockCountPage (3 steps), CountDrafts
   register/          ScheduleRegisterPage
   opening-stock/     OpeningStockPage
+  import/            ImportPage (choose file, match columns, check rows, done + undo)
   dispensing/        DispensingQueuePage, PrescriptionCard, ItemRow, CollectionDrawer, SearchPanel
   PharmacyLayout.tsx  tab nav: Dispensing | Stock | Receive | Reorder | Ledger (+ "More": Count, Suppliers, Register)
 Frontend/src/shared/api/
@@ -188,7 +189,7 @@ Frontend/src/shared/api/
   pharmacyCounts.ts      (counts, register — F4)
 ```
 Routes (added to `app/router.tsx` by the integrator): `/app/pharmacy` (dispensing), `/stock`, `/products/new`,
-`/receive`, `/suppliers`, `/reorder`, `/ledger`, `/counts`, `/register`, `/opening-stock`.
+`/receive`, `/suppliers`, `/reorder`, `/ledger`, `/counts`, `/register`, `/opening-stock`, `/import`.
 
 ## 5. Acceptance (must hold after integration)
 
@@ -198,3 +199,21 @@ message; dispensing deducts from the oldest non-expired lot and never goes negat
 remainder pending; Schedule 6 dispense without a witness is refused; stock-count variance ignores movements made
 after the line was counted; two users can't dispense the last unit twice; wrong-facility/tenant reads are denied;
 UI works at 390 px and 1280 px.
+
+## CSV import (products and stock)
+
+`/api/v1/pharmacy/import`, all PHRM:MANAGE. Migrations V46 (import batches) and V47 (register kind REVERSED).
+
+| Call | What it does |
+|---|---|
+| `POST /import/check` | `{supplierId?, invoiceNumber?, rows:[{sku,name,category,unit,packSize,schedule,lot,expiry,quantity,supplier,invoice,confirmNewProduct}]}` → per-row `{status: RESTOCK\|NEW_PRODUCT\|PROBLEM, problem, hint, suggestion, warning, ...}` plus a summary. Saves nothing. Max 2000 rows. |
+| `POST /import` | Same body plus `facilityId`, `fileName`. Refused (422) while any row is a problem. In one transaction: creates the missing products, then one receipt per supplier/invoice group through the normal receiving service. |
+| `POST /import/{id}/undo` | Reverses the import's receipts and archives the products it created. 409 if already undone, past 24 hours, or if any imported stock has been used (nothing changes). |
+| `GET /import/recent?facilityId=` | Last 20 imports with `canUndo`. |
+
+Rules: a row with no quantity creates the product only (medicines default to lot and expiry tracking); a known SKU
+with no quantity is flagged. A look-alike SKU (typo distance 2 or containment) is held back until the user picks the
+existing SKU or confirms it is new. Serial-tracked, cold-chain and archived products are sent to Receive stock.
+Suppliers are matched by the same name key as the Suppliers page and never created by an import. A cancelled
+receipt (including an undone import) writes a REVERSED entry to the scheduled register so its balance stays true.
+
