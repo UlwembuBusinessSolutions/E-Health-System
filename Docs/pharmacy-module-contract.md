@@ -232,3 +232,12 @@ client. A picked product arrives at the pharmacist already matched (mapping CONF
 see them; a prescription with only buy lines is complete at once. They appear on the pharmacy screens and on the
 printed prescription under "To buy at a pharmacy".
 
+## Only the prescriber chooses the medicine (migration V49)
+
+The pharmacist can no longer match a typed drug name to a stock product. `PUT /prescriptions/{id}/items/{itemId}/product`,
+the remembered-name suggestions (`pharmacy_drug_mappings`) and the picker on the dispensing screen are removed.
+A line is either CONFIRMED (the prescriber picked the product when writing the prescription) or UNMAPPED (an older
+free-text line). An UNMAPPED line cannot be dispensed (422 naming the prescriber); the pharmacist uses "Message prescriber"
+to ask for a correction. What the pharmacist still decides is how much of the prescribed medicine to hand over now
+(partial dispensing) and which usable lot, first-expiring by default; a substitute still needs the prescriber's approval.
+

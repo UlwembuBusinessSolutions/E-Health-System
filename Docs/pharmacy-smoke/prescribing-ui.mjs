@@ -127,6 +127,9 @@ await pharmacist.goto(`${WEB}/app/pharmacy?facilityId=${pharmacyId}`, { waitUnti
 await pharmacist.getByText(prescription.serialNumber).first().waitFor({ timeout: 10000 });
 check("the pharmacist sees the 'patient buys these' section", (await pharmacist.getByText(/The patient buys these/).count()) >= 1);
 check("with the buy lines listed", (await pharmacist.getByText("Vitamin C 500 mg").count()) >= 1);
+check("the pharmacist's screen has no way to choose a medicine", (await pharmacist.getByLabel("Search stock products").count()) === 0 && (await pharmacist.getByText(/Choose the stock product/).count()) === 0);
+const legacyNote = pharmacist.getByText(/The prescriber did not choose a stock medicine for this line/).first();
+if (await legacyNote.count()) check("a legacy free-text line explains it must go back to the prescriber", await legacyNote.isVisible());
 await pharmacist.screenshot({ path: `${shots}prescribing-5-pharmacist.png`, fullPage: true });
 
 console.log("\n== The printable prescription");

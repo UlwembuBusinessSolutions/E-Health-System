@@ -39,8 +39,9 @@ function seedPrescription(serial, items) {
     values ('${patientId}', '${facilityId}', 'WALK_IN', 'GENERAL', now()) returning id`).split("\n")[0];
   const rxId = sql(`insert into demo_clinic.prescriptions (serial_number, visit_id, patient_id, facility_id, prescriber_id)
     values ('RX-${stamp}-${serial}', '${visitId}', '${patientId}', '${facilityId}', '${p1.id}') returning id`).split("\n")[0];
-  for (const [drug, dose, qty] of items) {
-    sql(`insert into demo_clinic.prescription_items (prescription_id, drug_name, dosage, quantity) values ('${rxId}', '${drug}', '${dose}', ${qty})`);
+  // The fourth value is the product the prescriber chose; without it the line is a legacy free-text one.
+  for (const [drug, dose, qty, productId] of items) {
+    sql(`insert into demo_clinic.prescription_items (prescription_id, drug_name, dosage, quantity, product_id) values ('${rxId}', '${drug}', '${dose}', ${qty}, ${productId ? `'${productId}'` : "null"})`);
   }
   return { rxId, patientId, serial: `RX-${stamp}-${serial}` };
 }
@@ -51,19 +52,16 @@ const queueItem = async (rxId, drug) => {
 };
 
 
-const mapItem = async (rxId, drug, productId) => {
-  const { item } = await queueItem(rxId, drug);
-  expectStatus(`map ${drug}`, await rx("PUT", `/${rxId}/items/${item.id}/product`, { body: { productId } }), 200);
-  return item.id;
-};
+// The prescriber chose the product when the prescription was written, so there is nothing to match here.
+const itemIdOf = async (rxId, drug) => (await queueItem(rxId, drug)).item.id;
 const dispense = (rxId, itemId, body = {}) => rx("POST", `/${rxId}/items/${itemId}/dispense`, { body });
 const inQueue = async (rxId) => (await rx("GET", `/queue?facilityId=${facilityId}`)).body.items.some((p) => p.id === rxId);
 
 console.log("\n== A. One medicine, stock covers only part of it");
 const amox = await product("AMX", `Amoxicillin ${stamp}`);
 await receive(amox.id, "AMX-1", 20, 300);
-const rA = seedPrescription("11", [[`Amoxicillin caps ${stamp}`, "1 three times daily", 60]]);
-const amoxItem = await mapItem(rA.rxId, `Amoxicillin caps ${stamp}`, amox.id);
+const rA = seedPrescription("11", [[`Amoxicillin caps ${stamp}`, "1 three times daily", 60, amox.id]]);
+const amoxItem = await itemIdOf(rA.rxId, `Amoxicillin caps ${stamp}`);
 const amoxView = async () => (await queueItem(rA.rxId, `Amoxicillin caps ${stamp}`)).item;
 let view = await amoxView();
 check("queue shows 20 available against 60 prescribed", view.availableQuantity === 20 && view.remainingQuantity === 60, JSON.stringify(view));
@@ -94,9 +92,9 @@ console.log("\n== B. Two medicines, one is out of stock");
 const ibu = await product("IBU", `Ibuprofen ${stamp}`);
 const cet = await product("CET", `Cetirizine ${stamp}`);
 await receive(ibu.id, "IBU-1", 50, 300);
-const rB = seedPrescription("12", [[`Ibuprofen tabs ${stamp}`, "1 as needed", 30], [`Cetirizine tabs ${stamp}`, "1 at night", 14]]);
-const ibuItem = await mapItem(rB.rxId, `Ibuprofen tabs ${stamp}`, ibu.id);
-const cetItem = await mapItem(rB.rxId, `Cetirizine tabs ${stamp}`, cet.id);
+const rB = seedPrescription("12", [[`Ibuprofen tabs ${stamp}`, "1 as needed", 30, ibu.id], [`Cetirizine tabs ${stamp}`, "1 at night", 14, cet.id]]);
+const ibuItem = await itemIdOf(rB.rxId, `Ibuprofen tabs ${stamp}`);
+const cetItem = await itemIdOf(rB.rxId, `Cetirizine tabs ${stamp}`);
 const cetView = (await queueItem(rB.rxId, `Cetirizine tabs ${stamp}`)).item;
 check("out-of-stock item reports 0 available", cetView.availableQuantity === 0, JSON.stringify(cetView));
 const noCet = await dispense(rB.rxId, cetItem);

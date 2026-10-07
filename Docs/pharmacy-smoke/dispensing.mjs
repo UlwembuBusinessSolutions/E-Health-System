@@ -1,4 +1,4 @@
-// Dispensing acceptance checks against the real running API: mapping, FEFO, expired lots,
+// Dispensing acceptance checks against the real running API: prescriber-chosen products, FEFO, expired lots,
 // partial dispensing, collection, returns, Schedule 6 witness rule, patient-linked history.
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -40,8 +40,9 @@ function seedPrescription(serial, items) {
     values ('${patientId}', '${facilityId}', 'WALK_IN', 'GENERAL', now()) returning id`).split("\n")[0];
   const rxId = sql(`insert into demo_clinic.prescriptions (serial_number, visit_id, patient_id, facility_id, prescriber_id)
     values ('RX-${stamp}-${serial}', '${visitId}', '${patientId}', '${facilityId}', '${p1.id}') returning id`).split("\n")[0];
-  for (const [drug, dose, qty] of items) {
-    sql(`insert into demo_clinic.prescription_items (prescription_id, drug_name, dosage, quantity) values ('${rxId}', '${drug}', '${dose}', ${qty})`);
+  // The fourth value is the product the prescriber chose; without it the line is a legacy free-text one.
+  for (const [drug, dose, qty, productId] of items) {
+    sql(`insert into demo_clinic.prescription_items (prescription_id, drug_name, dosage, quantity, product_id) values ('${rxId}', '${drug}', '${dose}', ${qty}, ${productId ? `'${productId}'` : "null"})`);
   }
   return { rxId, patientId, serial: `RX-${stamp}-${serial}` };
 }
@@ -60,13 +61,18 @@ sql(`update demo_clinic.pharmacy_batches set expiry_date = current_date - 5 wher
 check("stock before dispensing = 180", (await available(metformin.id)) === 180);
 
 console.log("\n== Mapping, FEFO and partial dispensing");
-const r1 = seedPrescription("01", [[`Metformin tabs ${stamp}`, "1 twice daily", 60]]);
+// A legacy free-text line: only the prescriber chooses medicines, so the pharmacist can neither pick one nor dispense it.
+const legacy = seedPrescription("00", [[`Legacy name ${stamp}`, "1 daily", 5]]);
+const legacyItem = (await queueItem(legacy.rxId, `Legacy name ${stamp}`)).item;
+check("a free-text line shows as UNMAPPED, with no suggestion", legacyItem.mappingStatus === "UNMAPPED" && legacyItem.productId === null, JSON.stringify(legacyItem));
+const refusedLegacy = await rx("POST", `/${legacy.rxId}/items/${legacyItem.id}/dispense`, { body: {} });
+check("dispensing it is refused and the message points at the prescriber", refusedLegacy.status === 422 && /prescriber/i.test(refusedLegacy.body.message ?? ""), `(got ${refusedLegacy.status}: ${JSON.stringify(refusedLegacy.body)})`);
+const pharmacistPick = await rx("PUT", `/${legacy.rxId}/items/${legacyItem.id}/product`, { body: { productId: metformin.id } });
+check("the pharmacist can no longer choose a product for it (endpoint is gone)", pharmacistPick.status === 404 || pharmacistPick.status === 405, `(got ${pharmacistPick.status})`);
+
+const r1 = seedPrescription("01", [[`Metformin tabs ${stamp}`, "1 twice daily", 60, metformin.id]]);
 let { item } = await queueItem(r1.rxId, `Metformin tabs ${stamp}`);
-check("queue shows the item, unmapped", item && item.mappingStatus === "UNMAPPED", JSON.stringify(item));
-const unmapped = await rx("POST", `/${r1.rxId}/items/${item.id}/dispense`, { body: {} });
-check("dispensing an unmapped item is refused (422)", unmapped.status === 422, `(got ${unmapped.status})`);
-expectStatus("confirm the product mapping", await rx("PUT", `/${r1.rxId}/items/${item.id}/product`, { body: { productId: metformin.id } }), 200);
-({ item } = await queueItem(r1.rxId, `Metformin tabs ${stamp}`));
+check("a prescriber-chosen line arrives CONFIRMED with its product", item && item.mappingStatus === "CONFIRMED" && item.productId === metformin.id, JSON.stringify(item));
 check("suggested lot is the soonest non-expired lot (EXP-OLD)", item.suggestedLot?.lot === "EXP-OLD", JSON.stringify(item.suggestedLot));
 check("the expired lot is listed as skipped", item.skippedExpiredLots?.some((l) => l.lot === "EXP-GONE"), JSON.stringify(item.skippedExpiredLots));
 check("only usable stock (150) is offered", item.availableQuantity === 150, `(got ${item.availableQuantity})`);
@@ -103,12 +109,7 @@ check("returning more than was dispensed refused (422)", tooBig.status === 422, 
 
 console.log("\n== Collection: skip items without stock, never fail the whole hand-over");
 const scarce = await product("SCR", `Scarce ${stamp}`);
-const r2 = seedPrescription("02", [[`Metformin tabs ${stamp}`, "1 daily", 10], [`Scarce ${stamp}`, "1 daily", 5]]);
-const q2 = (await rx("GET", `/queue?facilityId=${facilityId}`)).body.items.find((p) => p.id === r2.rxId);
-for (const i of q2.items) {
-  const target = i.drugName.startsWith("Metformin") ? metformin.id : scarce.id;
-  await rx("PUT", `/${r2.rxId}/items/${i.id}/product`, { body: { productId: target } });
-}
+const r2 = seedPrescription("02", [[`Metformin tabs ${stamp}`, "1 daily", 10, metformin.id], [`Scarce ${stamp}`, "1 daily", 5, scarce.id]]);
 const collect = await rx("POST", `/${r2.rxId}/collect`, { body: { collectedByPatient: true, idVerified: true } });
 expectStatus("collect with one item out of stock", collect, 200);
 check("one item handed over, one skipped for no stock", collect.body.handedOver?.length === 1 && collect.body.skipped?.length === 1 && collect.body.skipped[0].reason === "NO_USABLE_STOCK", JSON.stringify(collect.body));
@@ -120,10 +121,9 @@ const morphine = await product("MOR", `Morphine ${stamp}`, { schedule: "S6" });
 await receive(morphine.id, "MOR-1", 50, 400);
 const intake = await api("GET", `/schedule-register?facilityId=${facilityId}&productId=${morphine.id}`);
 check("receiving a scheduled medicine put it in the register automatically (balance 50)", intake.body.currentBalance === 50 && intake.body.items[0]?.kind === "RECEIVED", JSON.stringify(intake.body).slice(0, 250));
-const r3 = seedPrescription("03", [[`Morphine tabs ${stamp}`, "1 at night", 5]]);
+const r3 = seedPrescription("03", [[`Morphine tabs ${stamp}`, "1 at night", 5, morphine.id]]);
 const q3 = (await rx("GET", `/queue?facilityId=${facilityId}`)).body.items.find((p) => p.id === r3.rxId);
 const mi = q3.items[0];
-await rx("PUT", `/${r3.rxId}/items/${mi.id}/product`, { body: { productId: morphine.id } });
 const noWitness = await rx("POST", `/${r3.rxId}/items/${mi.id}/dispense`, { body: {} });
 check("S6 dispense without a witness refused (422)", noWitness.status === 422, `(got ${noWitness.status}: ${JSON.stringify(noWitness.body)})`);
 const self = await rx("POST", `/${r3.rxId}/items/${mi.id}/dispense`, { body: { witnessStaffId: p1.id, witnessPassword: "ChangeMe123!" } });

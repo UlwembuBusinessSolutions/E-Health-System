@@ -161,6 +161,8 @@ console.log("\n== Typed-name lines still work");
 const v6 = await readyVisit();
 const typed = expectStatus("sign with a typed medicine (no product picked)", await sign(v6.consultationId, { pharmacyItems: [{ drugName: "Some old name", dosage: "x", quantity: 3 }] }), 200);
 const typedRx = (await queue()).find((p) => p.patientId === v6.patientId);
-check("it reaches the pharmacist unmatched, exactly as before", typedRx?.items[0].mappingStatus === "UNMAPPED", JSON.stringify(typedRx?.items?.[0]?.mappingStatus));
+check("it reaches the pharmacist unmatched", typedRx?.items[0].mappingStatus === "UNMAPPED", JSON.stringify(typedRx?.items?.[0]?.mappingStatus));
+const typedDispense = await call("POST", `/api/v1/prescriptions/${typedRx.id}/items/${typedRx.items[0].id}/dispense`, { token: p1.token, body: {} });
+check("and the pharmacist cannot dispense it: only the prescriber chooses the medicine (422, names the prescriber)", typedDispense.status === 422 && /prescriber/i.test(typedDispense.body.message ?? ""), `(got ${typedDispense.status}: ${JSON.stringify(typedDispense.body)})`);
 
 summary();
