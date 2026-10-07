@@ -15,6 +15,7 @@ Run in order (state is passed through `state.json`, git-ignored):
     node prescribing.mjs  # doctor searches stock, stock limits, buy list, pharmacy sync (creates a clinic and doctor; needs psql)
     node prescribing-ui.mjs  # the prescribing screen, pharmacist screen and printed prescription in a browser (run prescribing.mjs first)
     node offline-ui.mjs   # offline dialog, bar and back-online notice in a browser
+    node seed-demo.mjs    # adds realistic prescriptions to the dispensing queue (run prescribing.mjs first)
     node ui-check.mjs     # every pharmacy page at phone and desktop width
     node ui-flow.mjs      # real-browser stock adjustment
 
