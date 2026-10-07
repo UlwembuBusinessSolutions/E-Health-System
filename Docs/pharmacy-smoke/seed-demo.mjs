@@ -63,7 +63,7 @@ for (const rx of prescriptions) {
   seed += 7;
   const patient = expectStatus(`patient ${rx.first} ${rx.last}`, await call("POST", "/api/v1/patients", { token: adminToken, body: { firstName: rx.first, lastName: rx.last, idNumber: saIdNumber(seed, rx.birth), address: "12 Protea Street, Soweto", contactNumber: `0${["82", "83", "84", "72", "76"][seed % 5]}${String(Date.now()).slice(-7)}` } }), 201);
   const visit = expectStatus("visit", await call("POST", "/api/v1/visits", { token: adminToken, body: { patientId: patient.body.id, facilityId: clinic.id, visitType: "NEW", serviceStream: "GENERAL" } }), 201);
-  const consultation = expectStatus("consultation", await call("POST", `/api/v1/visits/${visit.body.visit.id}/consultations`, { token: doctor, body: {} }), 201);
+  const consultation = expectStatus("consultation", await call("POST", `/api/v1/visits/${visit.body.visit.id}/consultations`, { token: doctor, body: { vitalsBypassReason: "FOLLOW_UP_NO_CHANGE" } }), 201);
   expectStatus(`prescribe for ${rx.first} ${rx.last}`, await call("POST", `/api/v1/consultations/${consultation.body.id}/sign`, { token: doctor, body: { outcome: "SEND_TO_PHARMACY", pharmacyItems: rx.items, purchaseItems: rx.buy ?? [] } }), 200);
 }
 

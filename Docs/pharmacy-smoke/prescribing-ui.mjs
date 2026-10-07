@@ -39,7 +39,7 @@ function saIdNumber(seed) {
 }
 const patient = expectStatus("patient", await call("POST", "/api/v1/patients", { token: adminToken, body: { firstName: "Uma", lastName: `Browser${stamp}`, idNumber: saIdNumber(Number(stamp.slice(-4)) % 4000 + 50), address: "1 Test St", contactNumber: `08277${stamp}`.slice(0, 10) } }), 201);
 const visit = expectStatus("visit", await call("POST", "/api/v1/visits", { token: adminToken, body: { patientId: patient.body.id, facilityId: clinic.id, visitType: "NEW", serviceStream: "GENERAL" } }), 201);
-expectStatus("consultation draft", await call("POST", `/api/v1/visits/${visit.body.visit.id}/consultations`, { token: doctor, body: {} }), 201);
+expectStatus("consultation draft", await call("POST", `/api/v1/visits/${visit.body.visit.id}/consultations`, { token: doctor, body: { vitalsBypassReason: "FOLLOW_UP_NO_CHANGE" } }), 201);
 
 // --- the browser ------------------------------------------------------------------------------
 const browser = await chromium.launch({ headless: true });

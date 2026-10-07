@@ -58,7 +58,7 @@ async function readyVisit() {
   const patient = expectStatus("patient registered", await call("POST", "/api/v1/patients", { token: adminToken, body: { firstName: "Pat", lastName: `Rx${patientCounter}`, idNumber, address: "1 Test St", contactNumber: `08299${String(Date.now()).slice(-5)}${patientCounter}`.slice(0, 10) } }), 201);
   const visit = expectStatus("visit opened", await call("POST", "/api/v1/visits", { token: adminToken, body: { patientId: patient.body.id, facilityId: clinic.id, visitType: "NEW", serviceStream: "GENERAL" } }), 201);
   const visitId = visit.body.visit?.id ?? visit.body.visitId ?? visit.body.id;
-  const consultation = expectStatus("consultation draft", await rx("POST", `/api/v1/visits/${visitId}/consultations`, { body: {} }), 201);
+  const consultation = expectStatus("consultation draft", await rx("POST", `/api/v1/visits/${visitId}/consultations`, { body: { vitalsBypassReason: "FOLLOW_UP_NO_CHANGE" } }), 201);
   return { visitId, consultationId: consultation.body.id, patientId: patient.body.id };
 }
 const sign = (consultationId, body) => rx("POST", `/api/v1/consultations/${consultationId}/sign`, { body: { outcome: "SEND_TO_PHARMACY", ...body } });

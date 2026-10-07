@@ -241,3 +241,11 @@ free-text line). An UNMAPPED line cannot be dispensed (422 naming the prescriber
 to ask for a correction. What the pharmacist still decides is how much of the prescribed medicine to hand over now
 (partial dispensing) and which usable lot, first-expiring by default; a substitute still needs the prescriber's approval.
 
+
+## Starting a consultation without vitals (migration V50)
+
+`POST /visits/{visitId}/consultations` takes an optional body `{vitalsBypassReason: EMERGENCY | FOLLOW_UP_NO_CHANGE | OTHER, vitalsBypassNote}`.
+A visit with an active vitals assessment starts as before. A visit without one is refused (400) unless a reason is given;
+OTHER also needs a note of at least 3 characters. The reason and note are saved on the consultation (and returned as
+`vitalsBypassReason` / `vitalsBypassNote`), written to the `CONSULTATION_DRAFT_CREATED` audit entry, and kept even if vitals are
+taken later. Asking again for the same visit returns the existing draft with its original reason.
