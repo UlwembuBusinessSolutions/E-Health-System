@@ -277,3 +277,8 @@ shortly after the last change, so closing the record or switching device loses n
 - `consultations.continued_from_consultation_id` records the link; consultation responses carry it as `continuedFrom` (same shape as the `continuable` item).
 - The diagnosis summary counts a diagnosis once per episode: a diagnosis a continued consultation inherited from the one it continues is not counted again.
 - Choosing "Start a new problem" in the screen is the ordinary start (vitals bypass rules apply).
+
+## All of a patient's consultations
+
+- `GET /api/v1/patients/{patientId}/consultations` (RECQ:VIEW) lists the patient's consultations across every visit, newest first, at most 100: those in progress (DRAFT) and signed ones. An amended consultation appears once, as its latest version (`supersedesConsultationId` is set); the earlier versions stay in that visit's own history. Each item is `{ consultation, visitDateTime, facilityName }`, the consultation in the same shape as everywhere else, diagnoses included.
+- The Consultation tab shows this list under the current consultation, searchable by diagnosis name or code. It also works with no visit open. **Open** shows a signed consultation from another visit (with Amend); **Continue editing** opens a draft. Nothing is edited in the list itself: editing happens in the same draft and amend screens as for the current visit.

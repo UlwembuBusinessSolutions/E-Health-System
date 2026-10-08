@@ -55,7 +55,7 @@ check("typing a code finds it too", true);
 
 console.log("\n== Pick one");
 await page.getByRole("option", { name: /J20\.9/ }).click();
-await page.getByText("J20.9", { exact: true }).waitFor();
+await page.getByText("J20.9", { exact: true }).first().waitFor();
 check("picking adds it straight away, showing its code", (await page.getByText("Acute bronchitis").count()) >= 1);
 check("and the box is cleared for the next one", (await box.inputValue()) === "");
 let saved = (await current()).diagnoses;
@@ -70,7 +70,7 @@ await page.screenshot({ path: `${shots}diagnoses-2-add-new.png` });
 await box.press("ArrowDown");
 check("it is the only choice, so the keyboard lands on it", (await addNew.getAttribute("aria-selected")) === "true");
 await box.press("Enter");
-await page.getByText(newName, { exact: true }).waitFor();
+await page.getByText(newName, { exact: true }).first().waitFor();
 saved = (await current()).diagnoses;
 const added = saved.find((d) => d.diagnosisText === newName);
 check("Enter adds it as a new diagnosis with no code, still linked to the catalogue", added && added.code === null && added.codingSystem === "CUSTOM" && !!added.diagnosisId && !added.isPrimary, JSON.stringify(added));

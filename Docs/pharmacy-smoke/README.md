@@ -22,6 +22,8 @@ Run in order (state is passed through `state.json`, git-ignored):
     node diagnoses-ui.mjs      # the diagnosis search box in a browser
     node continue-consultation.mjs     # carrying on after a transfer: offer, copy of notes and diagnoses, counts (run prescribing.mjs first)
     node continue-consultation-ui.mjs  # the same in a browser
+    node patient-consultations.mjs     # the patient's consultations across visits, amended ones, other patients (run prescribing.mjs first)
+    node patient-consultations-ui.mjs  # the list, search by diagnosis, opening and editing from it in a browser
     node ui-check.mjs     # every pharmacy page at phone and desktop width
     node ui-flow.mjs      # real-browser stock adjustment
 
