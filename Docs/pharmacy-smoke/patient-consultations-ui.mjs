@@ -96,6 +96,19 @@ check("a draft can be carried on from the list", (await page.locator("textarea")
 check("with a Close button to return", (await page.getByRole("button", { name: "Close", exact: true }).count()) === 1);
 await page.screenshot({ path: `${shots}history-3-no-visit-draft.png` });
 
+console.log("\n== Finding it again from the Patients page and the dashboard");
+for (const [name, path] of [["Patients page", "/app/patients"], ["dashboard", "/app"]]) {
+  await page.goto(`${WEB}${path}`, { waitUntil: "networkidle" });
+  const inProgress = page.getByRole("region", { name: /Consultations in progress/ });
+  await inProgress.waitFor();
+  check(`the ${name} lists the unsigned consultation with the patient`, (await inProgress.getByText(`Hist Browser${stamp}`).count()) === 1);
+}
+await page.goto(`${WEB}/app/patients`, { waitUntil: "networkidle" });
+await page.getByRole("region", { name: /Consultations in progress/ }).getByRole("link", { name: new RegExp(`Hist Browser${stamp}`) }).click();
+await page.getByRole("button", { name: "Sign & choose next step" }).waitFor();
+check("clicking it opens the patient straight onto that consultation, ready to edit", (await page.locator("textarea").evaluateAll((boxes) => boxes.map((box) => box.value))).includes("Muscle spasm"));
+await page.screenshot({ path: `${shots}history-4-reopened.png` });
+
 console.log("\n== A phone");
 await page.setViewportSize({ width: 390, height: 844 });
 await open(true);

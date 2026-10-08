@@ -282,3 +282,8 @@ shortly after the last change, so closing the record or switching device loses n
 
 - `GET /api/v1/patients/{patientId}/consultations` (RECQ:VIEW) lists the patient's consultations across every visit, newest first, at most 100: those in progress (DRAFT) and signed ones. An amended consultation appears once, as its latest version (`supersedesConsultationId` is set); the earlier versions stay in that visit's own history. Each item is `{ consultation, visitDateTime, facilityName }`, the consultation in the same shape as everywhere else, diagnoses included.
 - The Consultation tab shows this list under the current consultation, searchable by diagnosis name or code. It also works with no visit open. **Open** shows a signed consultation from another visit (with Amend); **Continue editing** opens a draft. Nothing is edited in the list itself: editing happens in the same draft and amend screens as for the current visit.
+
+## Consultations in progress
+
+- `GET /api/v1/consultations/in-progress` (RECQ:VIEW) lists the signed-in clinician's own unsigned consultations, most recently saved first, at most 50: consultation, visit, patient (name, MPI), facility and when it was saved. Someone who has started none gets an empty list.
+- The Dashboard and the Patients page show them as "Consultations in progress", each linking to `/app/patients/{patientId}?visitId={visitId}&tab=consultation`, which opens the patient straight onto that consultation. The panel is hidden when the list is empty or cannot be read.

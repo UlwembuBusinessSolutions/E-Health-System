@@ -63,4 +63,14 @@ expectStatus("start", await start(otherVisit, { vitalsBypassReason: "EMERGENCY" 
 check("another patient's consultation is not in the list", (await list(patient.id)).items.every((e) => e.consultation.visitId !== otherVisit));
 check("and theirs has just their own", (await list(other.id)).items.length === 1);
 
+console.log("\n== Consultations in progress");
+const mine = (await api("GET", "/api/v1/consultations/in-progress")).body.items;
+const mineHere = mine.find((e) => e.consultationId === second.id);
+check("the doctor's unsigned consultation is listed with the patient, the visit and where", !!mineHere && mineHere.patientId === patient.id && mineHere.visitId === secondVisit && mineHere.patientName.includes("History") && mineHere.facilityName === "Test Clinic" && !!mineHere.patientMpi && !!mineHere.updatedAt, JSON.stringify(mineHere));
+check("signed consultations are not", mine.every((e) => e.consultationId !== first.id && e.consultationId !== amended.body.id));
+check("the other patient's unsigned one is there too, most recently saved first", mine.some((e) => e.visitId === otherVisit) && mine.every((e, i, all) => i === 0 || all[i - 1].updatedAt >= e.updatedAt));
+expectStatus("sign", await api("POST", `/api/v1/consultations/${second.id}/sign`, { body: { outcome: "FINISH_NO_MEDICATION" } }), 200);
+check("once signed it leaves the list", (await api("GET", "/api/v1/consultations/in-progress")).body.items.every((e) => e.consultationId !== second.id));
+check("someone who has not started any sees an empty list", (await call("GET", "/api/v1/consultations/in-progress", { token: adminToken })).body.items.length === 0);
+
 summary();
