@@ -249,3 +249,14 @@ A visit with an active vitals assessment starts as before. A visit without one i
 OTHER also needs a note of at least 3 characters. The reason and note are saved on the consultation (and returned as
 `vitalsBypassReason` / `vitalsBypassNote`), written to the `CONSULTATION_DRAFT_CREATED` audit entry, and kept even if vitals are
 taken later. Asking again for the same visit returns the existing draft with its original reason.
+
+## Structured prescription entry and saved draft (migration V51)
+
+A prescription line carries its directions as separate fields: `directions {strengthForm, dose, route, frequency, duration,
+quantityUnit, instructions}` on both pharmacy lines and buy lines, in addition to `dosage`, the readable sentence the
+pharmacy screens and the printout show (now up to 300 characters). Both are returned in the prescription views.
+
+The doctor's unsigned prescription is saved with the draft consultation: `PATCH /consultations/{id}` accepts
+`prescriptionDraft` (JSON text, up to 100 000 characters), `GET .../consultations/current` returns it, an omitted field leaves
+what is saved untouched and an empty string clears it. The consultation screen autosaves notes and prescription together
+shortly after the last change, so closing the record or switching device loses nothing.

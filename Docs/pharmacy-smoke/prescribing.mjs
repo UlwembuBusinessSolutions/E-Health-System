@@ -165,4 +165,29 @@ check("it reaches the pharmacist unmatched", typedRx?.items[0].mappingStatus ===
 const typedDispense = await call("POST", `/api/v1/prescriptions/${typedRx.id}/items/${typedRx.items[0].id}/dispense`, { token: p1.token, body: {} });
 check("and the pharmacist cannot dispense it: only the prescriber chooses the medicine (422, names the prescriber)", typedDispense.status === 422 && /prescriber/i.test(typedDispense.body.message ?? ""), `(got ${typedDispense.status}: ${JSON.stringify(typedDispense.body)})`);
 
+console.log("\n== Structured directions are kept and shown");
+const v7 = await readyVisit();
+const directions = { strengthForm: "250 mg tablet", dose: "1 tablet", route: "Oral", frequency: "Once daily", duration: "3 days", quantityUnit: "tablets", instructions: "Take with food" };
+expectStatus("sign with structured directions", await sign(v7.consultationId, {
+  pharmacyItems: [{ drugName: `Ibuprofen 400 mg ${stamp}`, dosage: "1 tablet, oral, once daily, for 3 days. Take with food", quantity: 6, productId: ibu.id, directions }],
+  purchaseItems: [{ drugName: "Lozenges", dosage: "1 every 3 hours", quantity: 24, directions: { strengthForm: "lozenge", dose: "1 lozenge", route: "Oral", frequency: "Every 3 hours", duration: "2 days", quantityUnit: "units" } }] }), 200);
+const rx7 = (await queue()).find((p) => p.patientId === v7.patientId);
+check("the pharmacist sees the directions as separate fields", rx7?.items[0].directions?.route === "Oral" && rx7.items[0].directions.duration === "3 days" && rx7.items[0].directions.instructions === "Take with food", JSON.stringify(rx7?.items[0].directions));
+check("and the readable sentence", /once daily/.test(rx7?.items[0].dosage ?? ""));
+check("buy lines keep their directions too", rx7?.purchaseItems[0].directions?.frequency === "Every 3 hours");
+const tooLong = await sign((await readyVisit()).consultationId, { pharmacyItems: [{ drugName: "x", dosage: "y".repeat(301), quantity: 1 }] });
+check("a sentence over 300 characters is refused (400)", tooLong.status === 400, `(got ${tooLong.status})`);
+
+console.log("\n== The unsigned prescription is saved with the draft");
+const v8 = await readyVisit();
+const draftJson = JSON.stringify({ prescribe: true, entries: [{ key: "k1", name: "Ibuprofen", strengthForm: "400 mg tablet", dose: "1 tablet", quantity: 10 }] });
+const saved = await rx("PATCH", `/api/v1/consultations/${v8.consultationId}`, { body: { allergyStatus: "UNKNOWN", prescriptionDraft: draftJson } });
+check("the draft prescription is stored", saved.status === 200 && saved.body.prescriptionDraft === draftJson, `(got ${saved.status})`);
+const reopened = await rx("GET", `/api/v1/visits/${v8.visitId}/consultations/current`);
+check("reopening the record returns it", reopened.body.item?.prescriptionDraft === draftJson);
+const notesOnly = await rx("PATCH", `/api/v1/consultations/${v8.consultationId}`, { body: { allergyStatus: "UNKNOWN", examinationNotes: "Chest clear" } });
+check("saving only notes leaves the saved prescription untouched", notesOnly.body.prescriptionDraft === draftJson);
+const cleared = await rx("PATCH", `/api/v1/consultations/${v8.consultationId}`, { body: { allergyStatus: "UNKNOWN", prescriptionDraft: "" } });
+check("an empty draft clears it", cleared.body.prescriptionDraft === null);
+
 summary();
