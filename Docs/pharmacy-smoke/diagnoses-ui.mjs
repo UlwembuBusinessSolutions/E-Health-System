@@ -18,7 +18,9 @@ const doctor = doctorLogin.body.accessToken;
 const clinic = ((await call("GET", "/api/v1/facilities", { token: adminToken })).body.items ?? []).find((f) => f.name === "Test Clinic");
 
 function saIdNumber(seed) {
-  const body = `900101${String(5000 + (seed % 4000)).padStart(4, "0")}08`;
+  // A random birth date as well as a sequence number: the scratch database fills up with earlier runs' patients.
+  const pick = (low, high) => String(low + Math.floor(Math.random() * (high - low + 1))).padStart(2, "0");
+  const body = `${pick(40, 99)}${pick(1, 12)}${pick(1, 28)}${String(5000 + (seed % 4000)).padStart(4, "0")}08`;
   let sum = 0;
   [...body].reverse().forEach((digit, index) => { let v = Number(digit); if (index % 2 === 0) { v *= 2; if (v > 9) v -= 9; } sum += v; });
   return body + String((10 - (sum % 10)) % 10);

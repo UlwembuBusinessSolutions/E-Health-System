@@ -269,3 +269,11 @@ shortly after the last change, so closing the record or switching device loses n
 - A consultation diagnosis is added with either `diagnosisId` (picked) or `diagnosisText` (typed). A typed name that is not in the catalogue is added to it as CUSTOM; one that is reuses the existing entry. `consultation_diagnoses.diagnosis_id` links each recorded diagnosis to its entry, and `code`/`coding_system` are copied from it. The same applies to `diagnoses` on amend.
 - `GET /api/v1/diagnoses/summary?from&to` (default last 30 days) counts how often each diagnosis was recorded on consultations signed in the period, most frequent first. This is the base for later analysis.
 - Existing free-text diagnoses were turned into CUSTOM entries and linked by the migration.
+
+## Carrying on after a transfer (migration V53)
+
+- A transfer creates a new visit that points back at the visit it replaced (`transferred_from_visit_id`). `GET /api/v1/visits/{visitId}/consultations/continuable` follows those links (up to 10 visits back) and returns the nearest earlier **signed** consultation of the episode: where and when it was signed, who signed it, the outcome, its diagnoses, and `vitalsVisitId` (the nearest visit in the chain, this one first, with vitals). `item` is null when this visit already has a consultation or nothing earlier was signed.
+- `POST /api/v1/visits/{visitId}/consultations` accepts `continueFromConsultationId`. The id must be the one `continuable` offers for that visit, otherwise 400. The new draft gets a copy of the history, medications, allergies, examination, investigations and treatment plan, and of the diagnoses (with their catalogue links). The prescription is not copied. If any visit in the chain has vitals, no vitals-bypass reason is needed. The earlier consultation is not changed.
+- `consultations.continued_from_consultation_id` records the link; consultation responses carry it as `continuedFrom` (same shape as the `continuable` item).
+- The diagnosis summary counts a diagnosis once per episode: a diagnosis a continued consultation inherited from the one it continues is not counted again.
+- Choosing "Start a new problem" in the screen is the ordinary start (vitals bypass rules apply).
