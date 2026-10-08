@@ -260,3 +260,12 @@ The doctor's unsigned prescription is saved with the draft consultation: `PATCH 
 `prescriptionDraft` (JSON text, up to 100 000 characters), `GET .../consultations/current` returns it, an omitted field leaves
 what is saved untouched and an empty string clears it. The consultation screen autosaves notes and prescription together
 shortly after the last change, so closing the record or switching device loses nothing.
+
+
+## Diagnosis catalogue (migration V52)
+
+- `diagnoses` holds one row per condition: ICD-10 entries seeded by the migration (`source = ICD10`, with a `code`) and entries a clinician added by typing a name (`source = CUSTOM`, no code). `name_key` (lower case, spaces collapsed) is unique, so the same name typed twice is one entry.
+- `GET /api/v1/diagnoses?q=` (RECQ:VIEW) searches by name or code as the doctor types: at least 2 characters, at most 15 results, exact code first. `%`, `_` and `\` in the text are not wildcards.
+- A consultation diagnosis is added with either `diagnosisId` (picked) or `diagnosisText` (typed). A typed name that is not in the catalogue is added to it as CUSTOM; one that is reuses the existing entry. `consultation_diagnoses.diagnosis_id` links each recorded diagnosis to its entry, and `code`/`coding_system` are copied from it. The same applies to `diagnoses` on amend.
+- `GET /api/v1/diagnoses/summary?from&to` (default last 30 days) counts how often each diagnosis was recorded on consultations signed in the period, most frequent first. This is the base for later analysis.
+- Existing free-text diagnoses were turned into CUSTOM entries and linked by the migration.

@@ -18,6 +18,8 @@ Run in order (state is passed through `state.json`, git-ignored):
     node seed-demo.mjs    # adds realistic prescriptions to the dispensing queue (run prescribing.mjs first)
     node vitals-bypass.mjs     # starting a consultation with and without vitals (run prescribing.mjs first)
     node vitals-bypass-ui.mjs  # the same in a browser
+    node diagnoses.mjs         # diagnosis search, adding a new one, counts (run prescribing.mjs first)
+    node diagnoses-ui.mjs      # the diagnosis search box in a browser
     node ui-check.mjs     # every pharmacy page at phone and desktop width
     node ui-flow.mjs      # real-browser stock adjustment
 
