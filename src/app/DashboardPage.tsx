@@ -1,4 +1,4 @@
-import { useRef, type ChangeEvent, type ComponentType } from "react";
+import { useRef, type ChangeEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Camera, LayoutGrid, ShieldCheck, UserPlus, Users as UsersIcon } from "lucide-react";
@@ -11,25 +11,11 @@ import { StatCard } from "@/shared/components/StatCard";
 import { StatusPill } from "@/shared/components/StatusPill";
 import { PageHeader } from "@/shared/components/PageHeader";
 import { InProgressConsultations } from "@/patient/InProgressConsultations";
-import { ClinicalDashboard } from "./ClinicalDashboard";
-import { PharmacyDashboard } from "./PharmacyDashboard";
+import { usesClinicianDashboard } from "@/auth/roles";
+import { ClinicianDashboardPage } from "@/clinician/ClinicianDashboardPage";
 
 function sectorLabel(sector: string): string {
   return sector.charAt(0) + sector.slice(1).toLowerCase();
-}
-
-// Which dashboard someone lands on is their role's: a doctor opens the
-// clinical screen, a pharmacist the pharmacy one, and everyone else the
-// organization overview below.
-const ROLE_DASHBOARDS: Record<string, ComponentType> = {
-  Doctor: ClinicalDashboard,
-  Pharmacist: PharmacyDashboard,
-};
-
-export function DashboardPage() {
-  const { user } = useAuth();
-  const RoleDashboard = user?.role ? ROLE_DASHBOARDS[user.role] : undefined;
-  return RoleDashboard ? <RoleDashboard /> : <OrganizationDashboard />;
 }
 
 // The real dashboard DashboardPlaceholder.tsx stood in for — same
@@ -40,6 +26,17 @@ export function DashboardPage() {
 // stat/card the prototype has: this app's schema-per-org tenancy has no
 // clinic sub-entity to count, unlike the prototype's tenant-with-clinics
 // model.
+// Clinical roles get their own working dashboard (who to see next, notes to
+// sign, their appointments); it falls back to this organisation dashboard if
+// the server won't show that role the queue. Everyone else sees this one.
+export function DashboardPage() {
+  const { user } = useAuth();
+  if (usesClinicianDashboard(user?.role)) {
+    return <ClinicianDashboardPage fallback={<OrganizationDashboard />} />;
+  }
+  return <OrganizationDashboard />;
+}
+
 function OrganizationDashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
