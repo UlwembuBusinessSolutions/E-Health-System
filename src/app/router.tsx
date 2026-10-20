@@ -20,8 +20,10 @@ import { OrganizationSettingsPage } from "@/settings/OrganizationSettingsPage";
 import { AuditTrailPage } from "@/audit/AuditTrailPage";
 import { AppointmentsPage } from "@/appointments/AppointmentsPage";
 import { PatientLoginScreen } from "@/patient-portal/PatientLoginScreen";
+import { PatientForgotPasswordScreen } from "@/patient-portal/PatientForgotPasswordScreen";
 import { PatientRegisterScreen } from "@/patient-portal/PatientRegisterScreen";
 import { PatientPortalPage } from "@/patient-portal/PatientPortalPage";
+import { PatientBookingPage } from "@/patient-portal/PatientBookingPage";
 import { RequirePatientPortalAuth } from "@/patient-portal/RequirePatientPortalAuth";
 import { TenantHomePage } from "@/tenant-site/TenantHomePage";
 import { AppShell } from "./AppShell";
@@ -49,6 +51,7 @@ import { PlatformShell } from "@/platform/components/PlatformShell";
 import { OverviewPage } from "@/platform/OverviewPage";
 import { OrganizationsPage } from "@/platform/OrganizationsPage";
 import { OrganizationDetailPage } from "@/platform/OrganizationDetailPage";
+import { OrganizationRolePermissionsPage } from "@/platform/OrganizationRolePermissionsPage";
 import { ProvisionOrganizationScreen } from "@/platform/ProvisionOrganizationScreen";
 import { AddOrganizationAdminScreen } from "@/platform/AddOrganizationAdminScreen";
 import { AddClinicScreen } from "@/platform/AddClinicScreen";
@@ -75,7 +78,9 @@ export function AppRouter() {
       <Route path="/org/:tenantSlug/forgot-password" element={<ForgotPasswordScreen />} />
       {/* The patient portal's own identity space. */}
       <Route path="/org/:tenantSlug/patient/login" element={<PatientLoginScreen />} />
+      <Route path="/org/:tenantSlug/patient/forgot-password" element={<PatientForgotPasswordScreen />} />
       <Route path="/org/:tenantSlug/patient/register" element={<PatientRegisterScreen />} />
+      <Route path="/org/:tenantSlug/patient/book" element={<RequirePatientPortalAuth><PatientBookingPage /></RequirePatientPortalAuth>} />
       <Route
         path="/org/:tenantSlug/patient/portal"
         element={
@@ -214,6 +219,7 @@ export function AppRouter() {
           <Route path="organizations" element={<OrganizationsPage />} />
           <Route path="organizations/new" element={<ProvisionOrganizationScreen />} />
           <Route path="organizations/:id" element={<OrganizationDetailPage />} />
+          <Route path="organizations/:id/roles" element={<OrganizationRolePermissionsPage />} />
           <Route path="organizations/:id/admins/new" element={<AddOrganizationAdminScreen />} />
           <Route path="organizations/:id/facilities/new" element={<AddClinicScreen />} />
           <Route path="users" element={<UsersPage />} />
