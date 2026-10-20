@@ -11,6 +11,7 @@ import { StatCard } from "@/shared/components/StatCard";
 import { StatusPill } from "@/shared/components/StatusPill";
 import { PageHeader } from "@/shared/components/PageHeader";
 import { InProgressConsultations } from "@/patient/InProgressConsultations";
+import { ClinicalDashboard } from "./ClinicalDashboard";
 
 function sectorLabel(sector: string): string {
   return sector.charAt(0) + sector.slice(1).toLowerCase();
@@ -25,6 +26,11 @@ function sectorLabel(sector: string): string {
 // clinic sub-entity to count, unlike the prototype's tenant-with-clinics
 // model.
 export function DashboardPage() {
+  const { user } = useAuth();
+  return user?.role === "Doctor" ? <ClinicalDashboard /> : <OrganizationDashboard />;
+}
+
+function OrganizationDashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
