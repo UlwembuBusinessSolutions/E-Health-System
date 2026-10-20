@@ -215,6 +215,104 @@ function unusualVitals(form: VitalsFormState): string[] {
   return warnings;
 }
 
+// Every field a vitals capture can be rejected for. The ids these build
+// (`vitals-heartRate`) are what the summary alert's links focus, so each one
+// must match the id handed to that field's control — including the ones
+// AdditionalVitalsForm renders, which is why it takes idPrefix="vitals".
+export type VitalsFieldKey =
+  | "emergencySignNote"
+  | "respiratoryRate"
+  | "heartRate"
+  | "systolicBp"
+  | "temperatureCelsius"
+  | "avpu"
+  | "mobility"
+  | "traumaPresent"
+  | "weightKg"
+  | "heightCm"
+  | "glucoseMmolL"
+  | "haemoglobinGdl"
+  | "confirmOutOfRange"
+  | "clinicianConfirmedColour"
+  | "colourConfirmationReason";
+
+export type VitalsFieldErrors = Partial<Record<VitalsFieldKey, string>>;
+
+export const vitalsFieldId = (key: VitalsFieldKey) => `vitals-${key}`;
+
+// What the summary alert calls each field — the on-screen label, so the line
+// a nurse reads names the box they are looking for.
+const VITALS_FIELD_LABELS: Record<VitalsFieldKey, string> = {
+  emergencySignNote: "Emergency sign",
+  respiratoryRate: "Respiratory rate",
+  heartRate: "Heart rate",
+  systolicBp: "Systolic BP",
+  temperatureCelsius: "Temperature",
+  avpu: "AVPU",
+  mobility: "Mobility",
+  traumaPresent: "Injury within the past 48 hours",
+  weightKg: "Weight",
+  heightCm: "Height / length",
+  glucoseMmolL: "Blood glucose",
+  haemoglobinGdl: "Haemoglobin",
+  confirmOutOfRange: "Unusual measurement confirmation",
+  clinicianConfirmedColour: "Clinician-confirmed final colour",
+  colourConfirmationReason: "Paediatric colour reason",
+};
+
+const REQUIRED_VITALS: ReadonlyArray<[VitalsFieldKey, keyof VitalsFormState, string]> = [
+  ["respiratoryRate", "respiratoryRate", "Enter the respiratory rate."],
+  ["heartRate", "heartRate", "Enter the heart rate."],
+  ["systolicBp", "systolicBp", "Enter the systolic BP."],
+  ["temperatureCelsius", "temperatureCelsius", "Enter the temperature."],
+  ["avpu", "avpu", "Select the level of consciousness."],
+  ["mobility", "mobility", "Select how the patient is moving."],
+];
+
+// Collects EVERY problem in one pass, keyed by field, rather than returning
+// at the first one: a nurse who left three boxes empty should be told that
+// once, with all three marked, instead of discovering them one failed save
+// at a time. Pure, so the caller can re-derive it on each keystroke and have
+// each message clear itself the moment its field is fixed.
+export function validateVitalsForm(form: VitalsFormState, paediatric: boolean): VitalsFieldErrors {
+  const errors: VitalsFieldErrors = {};
+
+  if (form.emergencySign) {
+    if (!form.emergencySignNote.trim()) errors.emergencySignNote = "Describe the emergency sign observed.";
+  } else {
+    for (const [key, field, message] of REQUIRED_VITALS) {
+      if (!form[field]) errors[key] = message;
+    }
+    if (!form.additional.traumaPresent) {
+      errors.traumaPresent = "Select whether an injury occurred within the past 48 hours.";
+    }
+    if (paediatric && (!form.clinicianConfirmedColour || !form.colourConfirmationReason.trim())) {
+      if (!form.clinicianConfirmedColour) {
+        errors.clinicianConfirmedColour = "Select the clinician-confirmed paediatric triage colour.";
+      }
+      if (!form.colourConfirmationReason.trim()) {
+        errors.colourConfirmationReason = "Give the clinical basis for that colour.";
+      }
+    }
+  }
+
+  // Kept wording the smoke test asserts on ("numbers greater than zero"),
+  // but now attached to the measurement that is actually wrong.
+  for (const key of ["weightKg", "heightCm", "glucoseMmolL", "haemoglobinGdl"] as const) {
+    const value = form.additional[key];
+    if (value !== "" && (!Number.isFinite(Number(value)) || Number(value) <= 0)) {
+      errors[key] = "Enter numbers greater than zero, or leave blank.";
+    }
+  }
+
+  const warnings = unusualVitals(form);
+  if (warnings.length > 0 && !form.confirmOutOfRange) {
+    errors.confirmOutOfRange = `Confirm the unusual measurements before saving: ${warnings.join(", ")}.`;
+  }
+
+  return errors;
+}
+
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" });
 }
@@ -890,13 +988,18 @@ export function PatientDetailPage() {
   const [isCapturingVitals, setIsCapturingVitals] = useState(false);
   const [vitalsForm, setVitalsForm] = useState<VitalsFormState>(EMPTY_VITALS_FORM);
   const [vitalsError, setVitalsError] = useState<string | null>(null);
+  // Bumped on every Save press. Nothing is marked wrong before the first
+  // press — a half-filled form a nurse is still working through shouldn't be
+  // covered in red — and bumping it again on a repeat press is what re-takes
+  // focus for a nurse who pressed Save a second time without fixing anything.
+  const [vitalsAttempt, setVitalsAttempt] = useState(0);
   const vitalsErrorRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (vitalsError) {
+    if (vitalsError || vitalsAttempt > 0) {
       vitalsErrorRef.current?.focus({ preventScroll: true });
       vitalsErrorRef.current?.scrollIntoView({ block: "nearest" });
     }
-  }, [vitalsError]);
+  }, [vitalsError, vitalsAttempt]);
   // One key per open of the form, not one per keystroke — a genuine new
   // capture (form dismissed and reopened) gets a fresh key, while retrying
   // the same submission (the mutation firing again for the same click)
@@ -922,6 +1025,30 @@ export function PatientDetailPage() {
   const earlierVitals = vitalsHistory.filter((a) => a.id !== latestVitals?.id).reverse();
   const [showVitalsHistory, setShowVitalsHistory] = useState(false);
 
+  // Hoisted out of the submit handler so the form's own paediatric-only
+  // fields and the validator agree on one answer.
+  const vitalsPaediatric = vitalsForm.scoringProfileOverride
+    ? vitalsForm.scoringProfileOverride.startsWith("PAEDIATRIC")
+    : isPaediatric(patientQuery.data?.dateOfBirth);
+
+  // Derived, not stored: re-running the pure validator each render is what
+  // makes a message disappear as soon as its field is filled in, with no
+  // per-field onChange bookkeeping to forget.
+  const vitalsFieldErrors: VitalsFieldErrors =
+    vitalsAttempt > 0 ? validateVitalsForm(vitalsForm, vitalsPaediatric) : {};
+  const vitalsProblems = (Object.keys(vitalsFieldErrors) as VitalsFieldKey[]).map(
+    (key) => [key, vitalsFieldErrors[key] as string] as const,
+  );
+
+  // The summary lists a field; clicking it should put the cursor in that box,
+  // wherever it sits in a form this long (including inside the collapsed
+  // "Additional measurements" section, hence scrolling it into the middle).
+  const focusVitalsField = (key: VitalsFieldKey) => {
+    const field = document.getElementById(vitalsFieldId(key));
+    field?.scrollIntoView({ block: "center" });
+    field?.focus({ preventScroll: true });
+  };
+
   const captureVitals = useMutation({
     mutationFn: (payload: CaptureTriagePayload) => captureTriage(activeVisitId as string, payload),
     onSuccess: (assessment) => {
@@ -929,6 +1056,7 @@ export function PatientDetailPage() {
         ...history.filter((item) => item.id !== assessment.id), assessment,
       ]);
       setVitalsError(null);
+      setVitalsAttempt(0);
       showToast("Vitals saved.", "success");
       setIsCapturingVitals(false);
       setVitalsForm(EMPTY_VITALS_FORM);
@@ -944,50 +1072,10 @@ export function PatientDetailPage() {
 
   const handleCaptureVitals = () => {
     setVitalsError(null);
-    if (vitalsForm.emergencySign && !vitalsForm.emergencySignNote.trim()) {
-      setVitalsError("Describe the emergency sign observed.");
-      return;
-    }
-    if (!vitalsForm.emergencySign) {
-      const missing =
-        !vitalsForm.respiratoryRate ||
-        !vitalsForm.heartRate ||
-        !vitalsForm.systolicBp ||
-        !vitalsForm.temperatureCelsius ||
-        !vitalsForm.avpu ||
-        !vitalsForm.mobility;
-      if (missing) {
-        setVitalsError(
-          "Respiratory rate, heart rate, systolic BP, temperature, AVPU, and mobility are all required " +
-            "(unless this is an emergency-sign capture).",
-        );
-        return;
-      }
-    }
-    if (!vitalsForm.emergencySign && !vitalsForm.additional.traumaPresent) {
-      setVitalsError("Select whether an injury occurred within the past 48 hours.");
-      return;
-    }
-    for (const key of ["weightKg", "heightCm", "glucoseMmolL", "haemoglobinGdl"] as const) {
-      const value = vitalsForm.additional[key];
-      if (value !== "" && (!Number.isFinite(Number(value)) || Number(value) <= 0)) {
-        setVitalsError("Additional measurements must be numbers greater than zero. Leave unmeasured values blank.");
-        return;
-      }
-    }
-    const warnings = unusualVitals(vitalsForm);
-    if (warnings.length > 0 && !vitalsForm.confirmOutOfRange) {
-      setVitalsError(`Confirm the unusual measurements before saving: ${warnings.join(", ")}`);
-      return;
-    }
-    const paediatricProfile = vitalsForm.scoringProfileOverride
-      ? vitalsForm.scoringProfileOverride.startsWith("PAEDIATRIC")
-      : isPaediatric(patientQuery.data?.dateOfBirth);
-    if (!vitalsForm.emergencySign && paediatricProfile
-        && (!vitalsForm.clinicianConfirmedColour || !vitalsForm.colourConfirmationReason.trim())) {
-      setVitalsError("Select and explain the clinician-confirmed paediatric triage colour.");
-      return;
-    }
+    setVitalsAttempt((attempt) => attempt + 1);
+    // vitalsFieldErrors is derived from the same validator, so this check and
+    // what the nurse sees marked on the form can never disagree.
+    if (Object.keys(validateVitalsForm(vitalsForm, vitalsPaediatric)).length > 0) return;
     captureVitals.mutate({
       additionalObservations: additionalPayload(vitalsForm.additional),
       emergencySign: vitalsForm.emergencySign,
@@ -1123,11 +1211,26 @@ export function PatientDetailPage() {
                           What emergency sign was observed? <span className="text-danger-500">*</span>
                         </span>
                         <textarea
-                          className="min-h-[70px] rounded-lg border border-border-default bg-surface-base px-3 py-2 text-[13.5px] text-text-primary outline-none focus:border-brand-500"
+                          id={vitalsFieldId("emergencySignNote")}
+                          aria-invalid={!!vitalsFieldErrors.emergencySignNote}
+                          aria-describedby={
+                            vitalsFieldErrors.emergencySignNote ? `${vitalsFieldId("emergencySignNote")}-error` : undefined
+                          }
+                          className={clsx(
+                            "min-h-[70px] rounded-lg border bg-surface-base px-3 py-2 text-[13.5px] text-text-primary outline-none",
+                            vitalsFieldErrors.emergencySignNote
+                              ? "border-danger-500 focus:border-danger-500"
+                              : "border-border-default focus:border-brand-500",
+                          )}
                           value={vitalsForm.emergencySignNote}
                           onChange={(e) => setVitalsForm((f) => ({ ...f, emergencySignNote: e.target.value }))}
                           placeholder="e.g. Airway obstruction, unresponsive, active seizure…"
                         />
+                        {vitalsFieldErrors.emergencySignNote && (
+                          <p id={`${vitalsFieldId("emergencySignNote")}-error`} className="text-[13px] text-danger-500">
+                            {vitalsFieldErrors.emergencySignNote}
+                          </p>
+                        )}
                       </label>
                     ) : (
                       <div className="flex flex-col gap-4">
@@ -1136,6 +1239,8 @@ export function PatientDetailPage() {
                             label="Respiratory rate (breaths/min)"
                             icon={<Wind className="size-4" aria-hidden />}
                             required
+                            id={vitalsFieldId("respiratoryRate")}
+                            error={vitalsFieldErrors.respiratoryRate}
                             type="number"
                             value={vitalsForm.respiratoryRate}
                             onChange={(e) => setVitalsForm((f) => ({ ...f, respiratoryRate: e.target.value }))}
@@ -1144,6 +1249,8 @@ export function PatientDetailPage() {
                             label="Heart rate (bpm)"
                             icon={<HeartPulse className="size-4" aria-hidden />}
                             required
+                            id={vitalsFieldId("heartRate")}
+                            error={vitalsFieldErrors.heartRate}
                             type="number"
                             value={vitalsForm.heartRate}
                             onChange={(e) => setVitalsForm((f) => ({ ...f, heartRate: e.target.value }))}
@@ -1151,6 +1258,8 @@ export function PatientDetailPage() {
                           <Input
                             label="Temperature (°C)"
                             required
+                            id={vitalsFieldId("temperatureCelsius")}
+                            error={vitalsFieldErrors.temperatureCelsius}
                             type="number"
                             step="0.1"
                             icon={<Thermometer className="size-4" aria-hidden />}
@@ -1161,6 +1270,8 @@ export function PatientDetailPage() {
                             label="Systolic BP (mmHg)"
                             icon={<Gauge className="size-4" aria-hidden />}
                             required
+                            id={vitalsFieldId("systolicBp")}
+                            error={vitalsFieldErrors.systolicBp}
                             type="number"
                             value={vitalsForm.systolicBp}
                             onChange={(e) => setVitalsForm((f) => ({ ...f, systolicBp: e.target.value }))}
@@ -1182,6 +1293,8 @@ export function PatientDetailPage() {
                           <Select
                             label="AVPU"
                             required
+                            id={vitalsFieldId("avpu")}
+                            error={vitalsFieldErrors.avpu}
                             options={AVPU_OPTIONS}
                             value={vitalsForm.avpu}
                             onChange={(e) => setVitalsForm((f) => ({ ...f, avpu: e.target.value as Avpu }))}
@@ -1192,6 +1305,9 @@ export function PatientDetailPage() {
                             <>
                               <Select
                                 label="Clinician-confirmed final colour"
+                                required
+                                id={vitalsFieldId("clinicianConfirmedColour")}
+                                error={vitalsFieldErrors.clinicianConfirmedColour}
                                 options={TRIAGE_COLOUR_OPTIONS}
                                 value={vitalsForm.clinicianConfirmedColour}
                                 onChange={(e) => setVitalsForm((f) => ({
@@ -1201,6 +1317,9 @@ export function PatientDetailPage() {
                               />
                               <Input
                                 label="Paediatric colour reason"
+                                required
+                                id={vitalsFieldId("colourConfirmationReason")}
+                                error={vitalsFieldErrors.colourConfirmationReason}
                                 placeholder="Clinical basis for the selected colour"
                                 value={vitalsForm.colourConfirmationReason}
                                 onChange={(e) => setVitalsForm((f) => ({ ...f, colourConfirmationReason: e.target.value }))}
@@ -1210,6 +1329,8 @@ export function PatientDetailPage() {
                           <Select
                             label="Mobility"
                             required
+                            id={vitalsFieldId("mobility")}
+                            error={vitalsFieldErrors.mobility}
                             options={MOBILITY_OPTIONS}
                             value={vitalsForm.mobility}
                             onChange={(e) => setVitalsForm((f) => ({ ...f, mobility: e.target.value as Mobility }))}
@@ -1289,7 +1410,7 @@ export function PatientDetailPage() {
                       </div>
                     )}
   
-                    <AdditionalVitalsForm value={vitalsForm.additional} traumaRequired={!vitalsForm.emergencySign} onChange={additional => setVitalsForm(f => ({ ...f, additional }))} />
+                    <AdditionalVitalsForm value={vitalsForm.additional} traumaRequired={!vitalsForm.emergencySign} onChange={additional => setVitalsForm(f => ({ ...f, additional }))} idPrefix="vitals" errors={vitalsFieldErrors} />
                     <label className="mt-4 flex flex-col gap-1.5">
                       <span className="text-[13px] font-medium text-text-primary">Presenting complaint</span>
                       <textarea
@@ -1301,9 +1422,19 @@ export function PatientDetailPage() {
                     </label>
   
                     {unusualVitals(vitalsForm).length > 0 && (
-                      <label className="mt-4 flex items-start gap-2 rounded-lg border border-warning-500/30 bg-warning-50 p-3">
+                      <label
+                        htmlFor={vitalsFieldId("confirmOutOfRange")}
+                        className={clsx(
+                          "mt-4 flex items-start gap-2 rounded-lg border p-3",
+                          vitalsFieldErrors.confirmOutOfRange
+                            ? "border-danger-500 bg-danger-50"
+                            : "border-warning-500/30 bg-warning-50",
+                        )}
+                      >
                         <input
                           type="checkbox"
+                          id={vitalsFieldId("confirmOutOfRange")}
+                          aria-invalid={!!vitalsFieldErrors.confirmOutOfRange}
                           checked={vitalsForm.confirmOutOfRange}
                           onChange={(e) => setVitalsForm((f) => ({ ...f, confirmOutOfRange: e.target.checked }))}
                           className="mt-0.5 size-4"
@@ -1316,7 +1447,15 @@ export function PatientDetailPage() {
                       </label>
                     )}
   
-                    {vitalsError && (
+                    {/* One alert for both kinds of failure — the fields the
+                        nurse still has to fix, and a save the server
+                        refused. It keeps role="alert", tabIndex and the
+                        focus/scroll from the save-feedback work, so the
+                        message is on screen on a phone too; what is new is
+                        that it names each field and offers to jump to it,
+                        instead of one sentence listing every required box
+                        whether or not it was the problem. */}
+                    {(vitalsError || vitalsProblems.length > 0) && (
                       <div
                         ref={vitalsErrorRef}
                         role="alert"
@@ -1324,7 +1463,30 @@ export function PatientDetailPage() {
                         className="mt-4 scroll-mt-24 rounded-lg border border-danger-500/30 bg-danger-50 p-3 text-[13.5px] text-danger-600 outline-none focus-visible:ring-2 focus-visible:ring-danger-500"
                       >
                         <p className="font-semibold">Vitals were not saved.</p>
-                        <p>{vitalsError}</p>
+                        {vitalsError && <p>{vitalsError}</p>}
+                        {vitalsProblems.length > 0 && (
+                          <>
+                            <p>
+                              {vitalsProblems.length === 1
+                                ? "One field still needs attention:"
+                                : `${vitalsProblems.length} fields still need attention:`}
+                            </p>
+                            <ul className="mt-1.5 flex flex-col gap-1">
+                              {vitalsProblems.map(([key, message]) => (
+                                <li key={key}>
+                                  <button
+                                    type="button"
+                                    onClick={() => focusVitalsField(key)}
+                                    className="font-semibold underline underline-offset-2 hover:no-underline"
+                                  >
+                                    {VITALS_FIELD_LABELS[key]}
+                                  </button>
+                                  {` — ${message}`}
+                                </li>
+                              ))}
+                            </ul>
+                          </>
+                        )}
                       </div>
                     )}
                     <div className="mt-4 flex flex-wrap gap-2">
@@ -1338,6 +1500,7 @@ export function PatientDetailPage() {
                         onClick={() => {
                           setIsCapturingVitals(false);
                           setVitalsError(null);
+                          setVitalsAttempt(0);
                         }}
                       >
                         Cancel
@@ -1376,7 +1539,10 @@ export function PatientDetailPage() {
                         variant="secondary"
                         size="md"
                         icon={<HeartPulse className="size-3.5" aria-hidden />}
-                        onClick={() => setIsCapturingVitals(true)}
+                        onClick={() => {
+                          setIsCapturingVitals(true);
+                          setVitalsAttempt(0);
+                        }}
                       >
                         {latestVitals ? "Take new reading" : "Take vitals"}
                       </Button>}
@@ -1694,6 +1860,7 @@ export function PatientDetailPage() {
                       onClick={() => {
                         setActiveTab("vitals");
                         setIsCapturingVitals(true);
+                        setVitalsAttempt(0);
                       }}
                     >
                       Take vitals

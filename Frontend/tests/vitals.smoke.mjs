@@ -56,6 +56,21 @@ page.on("pageerror", error => errors.push(error.message));
 try {
   await page.goto(`${process.env.VITALS_UI_URL || "http://127.0.0.1:5178"}/app/patients/patient-1?visitId=visit-1`);
   await page.getByRole("button", { name: "Take vitals", exact: true }).last().click();
+  // Nothing is marked before the first Save press, then every missing field
+  // is named at once — not one per failed save — each marked on the form and
+  // reachable from the summary.
+  assert.equal(await page.getByLabel(/Respiratory rate/).getAttribute("aria-invalid"), "false", "A form nobody has submitted yet is not covered in red");
+  await page.getByRole("button", { name: "Save vitals", exact: true }).click();
+  const problems = page.getByRole("alert").getByRole("listitem");
+  await assertVisibleFeedback(page, "fields still need attention");
+  assert.equal(await problems.count(), 7, "Every missing required field is listed at once");
+  assert.equal(await page.getByLabel(/Respiratory rate/).getAttribute("aria-invalid"), "true");
+  assert.equal(await page.getByLabel(/^AVPU/).getAttribute("aria-invalid"), "true");
+  await page.getByRole("alert").getByRole("button", { name: "Heart rate", exact: true }).click();
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "vitals-heartRate", "The summary puts the cursor in the field it names");
+  await page.getByLabel(/Heart rate/).fill("80");
+  assert.equal(await problems.count(), 6, "A corrected field drops off the list without another save");
+  assert.equal(await page.getByLabel(/Heart rate/).getAttribute("aria-invalid"), "false");
   for (const [label, value] of [[/Respiratory rate/, "18"], [/Heart rate/, "80"], [/Systolic BP/, "120"], [/Diastolic BP/, "80"], [/Temperature/, "37"], [/SpO2/, "98"]]) await page.getByLabel(label).fill(value);
   await page.getByLabel(/^AVPU/).selectOption("ALERT");
   await page.getByLabel(/^Mobility/).selectOption("WALKING");
@@ -129,7 +144,7 @@ try {
   await page.goto(`${process.env.VITALS_UI_URL || "http://127.0.0.1:5178"}/print/vitals/reading-1`);
   await page.getByText("Indeterminate", { exact: true }).waitFor();
   assert.deepEqual(errors, []);
-  console.log("PASS: visible/focused validation on desktop and mobile, required injury assessment, pending state, failed-save recovery, idempotent retry, success confirmation, reload/history, details and print.");
+  console.log("PASS: visible/focused validation on desktop and mobile, every missing field named/marked/linked at once and clearing as it is fixed, required injury assessment, pending state, failed-save recovery, idempotent retry, success confirmation, reload/history, details and print.");
 } catch (error) {
   console.error("Browser errors:", errors);
   console.error("Page:", (await page.locator("body").innerText()).slice(0, 3000));
