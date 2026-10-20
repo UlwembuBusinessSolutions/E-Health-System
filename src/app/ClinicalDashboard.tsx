@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Activity, Users, ClipboardList, FileText, ArrowRight, Clock, CircleCheck } from "lucide-react";
 import { getInProgressConsultations } from "@/shared/api/consultations";
-import "./clinical-dashboard.css";
+import "./role-dashboard.css";
 
 // Restore the clinical layout from dev-frontend (0295537), using the current
 // patient workflows and real unsigned consultations instead of its demo data.
@@ -31,52 +31,52 @@ export function ClinicalDashboard() {
   ];
 
   return (
-    <div className="clinical-dashboard-page">
-      <div className="clinical-dashboard-header">
+    <div className="role-dashboard-page">
+      <div className="role-dashboard-header">
         <div>
-          <div className="clinical-page-eyebrow">CLINICAL SERVICES</div>
+          <div className="role-page-eyebrow">CLINICAL SERVICES</div>
           <h1>Clinical Dashboard</h1>
           <p>Manage clinical activities, patient consultations, diagnoses and healthcare services.</p>
         </div>
-        <div className="clinical-header-icon"><Activity aria-hidden /></div>
+        <div className="role-header-icon"><Activity aria-hidden /></div>
       </div>
-      <div className="clinical-stat-grid">
+      <div className="role-stat-grid">
         {stats.map(({ label, value, hint, icon: Icon, tone }) => (
-          <div className="clinical-stat-card" key={label}>
-            <div className={`clinical-stat-icon ${tone}`}><Icon aria-hidden /></div>
+          <div className="role-stat-card" key={label}>
+            <div className={`role-stat-icon ${tone}`}><Icon aria-hidden /></div>
             <div><span>{label}</span><strong>{value}</strong><small>{hint}</small></div>
           </div>
         ))}
       </div>
-      <section className="clinical-section" aria-labelledby="clinical-modules-heading">
-        <div className="clinical-section-header">
-          <div><h2 id="clinical-modules-heading">Clinical Modules</h2><p>Select a clinical module to continue.</p></div>
+      <section className="role-section" aria-labelledby="role-modules-heading">
+        <div className="role-section-header">
+          <div><h2 id="role-modules-heading">Clinical Modules</h2><p>Select a clinical module to continue.</p></div>
         </div>
-        <div className="clinical-module-grid">
+        <div className="role-module-grid">
           {modules.map(({ title, description, icon: Icon, path }) => {
             const content = <>
-              <div className="clinical-module-icon"><Icon aria-hidden /></div>
-              <div className="clinical-module-content"><h3>{title}</h3><p>{description}</p></div>
-              {path && <div className="clinical-module-arrow"><ArrowRight aria-hidden /></div>}
+              <div className="role-module-icon"><Icon aria-hidden /></div>
+              <div className="role-module-content"><h3>{title}</h3><p>{description}</p></div>
+              {path && <div className="role-module-arrow"><ArrowRight aria-hidden /></div>}
             </>;
             return path
-              ? <Link key={title} className="clinical-module-card" to={path}>{content}</Link>
-              : <button key={title} type="button" className="clinical-module-card" disabled>{content}</button>;
+              ? <Link key={title} className="role-module-card" to={path}>{content}</Link>
+              : <button key={title} type="button" className="role-module-card" disabled>{content}</button>;
           })}
         </div>
       </section>
-      <section className="clinical-section" aria-labelledby="clinical-activity-heading">
-        <div className="clinical-section-header">
-          <div><h2 id="clinical-activity-heading">Clinical Activity</h2><p>Your consultations in progress.</p></div>
+      <section className="role-section" aria-labelledby="role-activity-heading">
+        <div className="role-section-header">
+          <div><h2 id="role-activity-heading">Clinical Activity</h2><p>Your consultations in progress.</p></div>
         </div>
-        <div className="clinical-activity-card">
+        <div className="role-activity-card">
           {consultations.isPending ? <p className="p-5">Loading consultations…</p>
             : consultations.isError ? <p className="p-5" role="alert">Could not load consultations. <button type="button" onClick={() => consultations.refetch()}>Try again</button></p>
             : consultations.data.length === 0 ? <p className="p-5">No consultations in progress.</p>
             : consultations.data.map((entry) => (
-              <Link className="clinical-activity-item" key={entry.consultationId}
+              <Link className="role-activity-item" key={entry.consultationId}
                 to={`/app/patients/${entry.patientId}?visitId=${entry.visitId}&tab=consultation`}>
-                <div className="clinical-activity-icon"><ClipboardList aria-hidden /></div>
+                <div className="role-activity-icon"><ClipboardList aria-hidden /></div>
                 <div><strong>{entry.patientName}</strong><span>{entry.patientMpi} · {entry.facilityName}</span></div>
                 <small>Continue consultation →</small>
               </Link>

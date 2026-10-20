@@ -1,9 +1,9 @@
 /* =========================================================
    ULWEMBU HEALTHCARE
-   TENANT - CLINICAL DASHBOARD
+   TENANT - ROLE DASHBOARDS (clinical, pharmacy)
 ========================================================= */
 
-.clinical-dashboard-page {
+.role-dashboard-page {
   display: grid;
   gap: 28px;
   padding: 4px 0 32px;
@@ -14,7 +14,7 @@
    HEADER
 ========================================================= */
 
-.clinical-dashboard-header {
+.role-dashboard-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -26,7 +26,7 @@
   box-shadow: var(--shadow, 0 8px 24px rgba(15, 23, 42, 0.06));
 }
 
-.clinical-page-eyebrow {
+.role-page-eyebrow {
   margin-bottom: 8px;
   font-size: 11px;
   font-weight: 800;
@@ -34,20 +34,20 @@
   color: var(--accent, #0f766e);
 }
 
-.clinical-dashboard-header h1 {
+.role-dashboard-header h1 {
   margin: 0;
   font-size: 30px;
   line-height: 1.15;
   color: var(--ink, #0f172a);
 }
 
-.clinical-dashboard-header p {
+.role-dashboard-header p {
   margin: 10px 0 0;
   color: var(--muted, #64748b);
   font-size: 14px;
 }
 
-.clinical-header-icon {
+.role-header-icon {
   width: 58px;
   height: 58px;
   flex-shrink: 0;
@@ -64,13 +64,13 @@
    STATISTICS
 ========================================================= */
 
-.clinical-stat-grid {
+.role-stat-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
 }
 
-.clinical-stat-card {
+.role-stat-card {
   display: flex;
   align-items: center;
   gap: 15px;
@@ -82,7 +82,7 @@
   box-shadow: var(--shadow, 0 8px 24px rgba(15, 23, 42, 0.05));
 }
 
-.clinical-stat-icon {
+.role-stat-icon {
   width: 46px;
   height: 46px;
   flex-shrink: 0;
@@ -94,34 +94,42 @@
   font-size: 20px;
 }
 
-.clinical-stat-icon.warning {
+.role-stat-icon.warning {
   background: #fff7ed;
   color: #c2410c;
 }
 
-.clinical-stat-icon.success {
+.role-stat-icon.success {
   background: #f0fdf4;
   color: #15803d;
 }
 
-.clinical-stat-card div:last-child {
+/* Reserved for a genuinely bad state — out of stock, expired — never for
+   a fourth decorative tone. Always paired with the tile's own label and
+   hint text, so the state never rides on colour alone. */
+.role-stat-icon.critical {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.role-stat-card div:last-child {
   display: grid;
   gap: 3px;
 }
 
-.clinical-stat-card span {
+.role-stat-card span {
   font-size: 12px;
   font-weight: 600;
   color: var(--muted, #64748b);
 }
 
-.clinical-stat-card strong {
+.role-stat-card strong {
   font-size: 25px;
   line-height: 1;
   color: var(--ink, #0f172a);
 }
 
-.clinical-stat-card small {
+.role-stat-card small {
   font-size: 11px;
   color: var(--muted, #64748b);
 }
@@ -131,24 +139,41 @@
    SECTIONS
 ========================================================= */
 
-.clinical-section {
+.role-section {
   display: grid;
   gap: 18px;
 }
 
-.clinical-section-header {
+.role-section-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
 
-.clinical-section-header h2 {
+/* The "open the full screen" affordance beside a section heading. Tailwind's
+   preflight resets anchor colour to inherit, so without this the link would
+   read as plain body text. */
+.role-section-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f766e;
+}
+
+.role-section-link:hover {
+  text-decoration: underline;
+}
+
+.role-section-header h2 {
   margin: 0;
   font-size: 19px;
   color: var(--ink, #0f172a);
 }
 
-.clinical-section-header p {
+.role-section-header p {
   margin: 5px 0 0;
   color: var(--muted, #64748b);
   font-size: 13px;
@@ -159,13 +184,13 @@
    CLINICAL MODULES
 ========================================================= */
 
-.clinical-module-grid {
+.role-module-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
 }
 
-.clinical-module-card {
+.role-module-card {
   position: relative;
   min-height: 185px;
   display: grid;
@@ -183,26 +208,26 @@
     border-color 0.18s ease;
 }
 
-.clinical-module-card:hover {
+.role-module-card:hover {
   transform: translateY(-3px);
   border-color: #99f6e4;
   box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
 }
 
-.clinical-module-card:disabled {
+.role-module-card:disabled {
   cursor: not-allowed;
   opacity: 0.6;
   transform: none;
   box-shadow: none;
 }
 
-.clinical-module-card:focus-visible,
-.clinical-activity-item:focus-visible {
+.role-module-card:focus-visible,
+.role-activity-item:focus-visible {
   outline: 2px solid #0f766e;
   outline-offset: 3px;
 }
 
-.clinical-module-icon {
+.role-module-icon {
   width: 44px;
   height: 44px;
   display: grid;
@@ -213,20 +238,20 @@
   font-size: 20px;
 }
 
-.clinical-module-content h3 {
+.role-module-content h3 {
   margin: 0;
   font-size: 16px;
   color: var(--ink, #0f172a);
 }
 
-.clinical-module-content p {
+.role-module-content p {
   margin: 7px 0 0;
   font-size: 12px;
   line-height: 1.6;
   color: var(--muted, #64748b);
 }
 
-.clinical-module-arrow {
+.role-module-arrow {
   position: absolute;
   right: 18px;
   bottom: 18px;
@@ -245,7 +270,7 @@
    ACTIVITY
 ========================================================= */
 
-.clinical-activity-card {
+.role-activity-card {
   overflow: hidden;
   background: var(--card, #ffffff);
   border: 1px solid var(--line, #e5e7eb);
@@ -253,7 +278,7 @@
   box-shadow: var(--shadow, 0 8px 24px rgba(15, 23, 42, 0.05));
 }
 
-.clinical-activity-item {
+.role-activity-item {
   display: grid;
   grid-template-columns: 42px 1fr auto;
   align-items: center;
@@ -262,11 +287,11 @@
   border-bottom: 1px solid var(--line, #e5e7eb);
 }
 
-.clinical-activity-item:last-child {
+.role-activity-item:last-child {
   border-bottom: none;
 }
 
-.clinical-activity-icon {
+.role-activity-icon {
   width: 38px;
   height: 38px;
   display: grid;
@@ -276,27 +301,27 @@
   color: #0f766e;
 }
 
-.clinical-activity-icon.warning {
+.role-activity-icon.warning {
   background: #fff7ed;
   color: #c2410c;
 }
 
-.clinical-activity-item div:nth-child(2) {
+.role-activity-item div:nth-child(2) {
   display: grid;
   gap: 4px;
 }
 
-.clinical-activity-item strong {
+.role-activity-item strong {
   font-size: 13px;
   color: var(--ink, #0f172a);
 }
 
-.clinical-activity-item span {
+.role-activity-item span {
   font-size: 12px;
   color: var(--muted, #64748b);
 }
 
-.clinical-activity-item small {
+.role-activity-item small {
   font-size: 11px;
   color: var(--muted, #64748b);
 }
@@ -307,39 +332,39 @@
 ========================================================= */
 
 @media (max-width: 1200px) {
-  .clinical-stat-grid {
+  .role-stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .clinical-module-grid {
+  .role-module-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 700px) {
-  .clinical-dashboard-header {
+  .role-dashboard-header {
     align-items: flex-start;
     padding: 22px;
   }
 
-  .clinical-dashboard-header h1 {
+  .role-dashboard-header h1 {
     font-size: 25px;
   }
 
-  .clinical-header-icon {
+  .role-header-icon {
     display: none;
   }
 
-  .clinical-stat-grid,
-  .clinical-module-grid {
+  .role-stat-grid,
+  .role-module-grid {
     grid-template-columns: 1fr;
   }
 
-  .clinical-activity-item {
+  .role-activity-item {
     grid-template-columns: 42px 1fr;
   }
 
-  .clinical-activity-item small {
+  .role-activity-item small {
     grid-column: 2;
   }
 }
