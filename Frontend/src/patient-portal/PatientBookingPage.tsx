@@ -15,6 +15,7 @@ import {
 } from "@/shared/api/patientBooking";
 import { usePatientAuth } from "./PatientAuthContext";
 import "./patient-booking.css";
+import { generateUUID } from "@/utils/uuid";
 
 const stepNames = ["Service", "Facility", "Provider", "Date & time", "Review"];
 
@@ -43,7 +44,7 @@ export function PatientBookingPage() {
   const { tenantSlug } = useParams<{ tenantSlug: string }>();
   const navigate = useNavigate();
   const { account } = usePatientAuth();
-  const requestId = useRef(crypto.randomUUID());
+  const requestId = useRef(generateUUID());
   const [started, setStarted] = useState(false);
   const [step, setStep] = useState(0);
   const [service, setService] = useState<PatientBookingService | null>(null);
@@ -81,7 +82,7 @@ export function PatientBookingPage() {
   const mutation = useMutation({
     mutationFn: bookPatientAppointment,
     onSuccess: () => {
-      requestId.current = crypto.randomUUID();
+      requestId.current = generateUUID();
       setConfirmed({
         date,
         time,
@@ -101,7 +102,7 @@ export function PatientBookingPage() {
     setStarted(true);
     setStep(0);
     setBookingError(null);
-    requestId.current = crypto.randomUUID();
+    requestId.current = generateUUID();
     window.setTimeout(() => document.getElementById("patient-booking-wizard")?.scrollIntoView({ behavior: "smooth" }), 20);
   };
 

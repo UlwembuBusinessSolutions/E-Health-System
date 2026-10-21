@@ -13,6 +13,7 @@ import { PageHeader } from "@/shared/components/PageHeader";
 import { Select } from "@/shared/components/Select";
 import { StatusPill } from "@/shared/components/StatusPill";
 import { useToast } from "@/shared/components/toast/ToastProvider";
+import { generateUUID } from "@/utils/uuid";
 
 const NOTES_MAX_LENGTH = 1000;
 const nativeSelectClasses =
@@ -281,7 +282,7 @@ function BookingForm({ facilityId, diary, close, onBooked }: { facilityId: strin
     mutationFn: () => {
       const trimmedNotes = notes.trim() || null;
       const payload = JSON.stringify({ patientId: patient!.id, date, time, assignedStaffId: assignedStaffId || null, notes: trimmedNotes });
-      const id = request?.payload === payload ? request.id : crypto.randomUUID();
+      const id = request?.payload === payload ? request.id : generateUUID();
       setRequest({ payload, id });
       return bookAppointment(facilityId, { requestId: id, patientId: patient!.id, date, time, assignedStaffId: assignedStaffId || null, notes: trimmedNotes });
     },

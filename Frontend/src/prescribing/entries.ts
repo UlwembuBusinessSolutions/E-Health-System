@@ -1,4 +1,5 @@
 import type { MedicineDirections, PharmacyItemPayload, PurchaseItemPayload } from "@/shared/api/consultations";
+import { generateUUID } from "@/utils/uuid";
 
 // The doctor's prescription as plain data, with the rules that protect it kept in one place:
 // the pharmacy only supplies what the doctor picked from its stock list and what the shelf holds,
@@ -52,7 +53,7 @@ export function unitForBaseUnit(baseUnit: string): string {
 }
 
 export function newKey(): string {
-  return crypto.randomUUID();
+  return generateUUID();
 }
 
 function sameMedicine(a: { name: string; strengthForm: string }, b: { name: string; strengthForm: string }): boolean {

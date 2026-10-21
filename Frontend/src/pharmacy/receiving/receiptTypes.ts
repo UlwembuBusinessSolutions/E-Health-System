@@ -1,5 +1,6 @@
 import type { PharmacyProduct } from "@/shared/api/pharmacyStock";
 import type { ReceiptFlagReason } from "@/shared/api/pharmacyLedger";
+import { generateUUID } from "@/utils/uuid";
 
 /**
  * The slice of a catalog product the receiving screen needs. It is also what a
@@ -73,7 +74,7 @@ export const FLAG_REASONS = Object.keys(FLAG_REASON_LABELS) as ReceiptFlagReason
 
 export function newReceiptLine(product: ReceivableProduct): ReceiptLineDraft {
   return {
-    key: crypto.randomUUID(),
+    key: generateUUID(),
     product,
     packs: 1,
     lotNumber: "",

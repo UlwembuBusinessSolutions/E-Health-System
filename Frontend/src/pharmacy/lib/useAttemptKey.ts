@@ -1,5 +1,6 @@
 import { useCallback, useRef } from "react";
 import { ApiError } from "@/shared/api/client";
+import { generateUUID } from "@/utils/uuid";
 
 /**
  * One idempotency key per submit ATTEMPT. Retrying the identical request
@@ -19,7 +20,7 @@ export function useAttemptKey() {
   const keyFor = useCallback((payload: unknown): string => {
     const fingerprint = JSON.stringify(payload);
     if (last.current?.fingerprint !== fingerprint) {
-      last.current = { fingerprint, key: crypto.randomUUID() };
+      last.current = { fingerprint, key: generateUUID() };
     }
     return last.current.key;
   }, []);
