@@ -1,6 +1,7 @@
 import { apiClient } from "./client";
 import { tenantAuthHeaders } from "./auth";
 import type { Patient, RegisterPatientPayload } from "./patients";
+import { generateUUID } from "@/utils/uuid";
 
 // Matches OfflineSyncController field-for-field.
 export type SyncOutcome = "SYNCED" | "CONFLICT" | "REJECTED" | "RESOLVED" | "RETRY_LATER";
@@ -27,7 +28,7 @@ export function getDeviceId(): string {
   try {
     let id = localStorage.getItem(DEVICE_KEY);
     if (!id) {
-      id = `web-${crypto.randomUUID?.() ?? Math.random().toString(36).slice(2)}`;
+      id = `web-${generateUUID()}`;
       localStorage.setItem(DEVICE_KEY, id);
     }
     return id;
