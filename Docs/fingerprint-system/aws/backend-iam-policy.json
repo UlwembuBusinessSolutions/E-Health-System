@@ -1,0 +1,29 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "FingerprintObjects",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:DeleteObject",
+        "s3:DeleteObjectVersion"
+      ],
+      "Resource": "arn:aws:s3:::company-fingerprints/fingerprints/*"
+    },
+    {
+      "Sid": "ListVersionsForDeletion",
+      "Effect": "Allow",
+      "Action": [ "s3:ListBucket", "s3:ListBucketVersions" ],
+      "Resource": "arn:aws:s3:::company-fingerprints",
+      "Condition": { "StringLike": { "s3:prefix": "fingerprints/*" } }
+    },
+    {
+      "Sid": "UseKmsKey",
+      "Effect": "Allow",
+      "Action": [ "kms:Encrypt", "kms:Decrypt", "kms:GenerateDataKey" ],
+      "Resource": "arn:aws:kms:af-south-1:ACCOUNT_ID:key/KEY_ID"
+    }
+  ]
+}

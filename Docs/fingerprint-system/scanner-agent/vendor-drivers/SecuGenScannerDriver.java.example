@@ -1,0 +1,119 @@
+package com.company.fingerprint.agent.driver;
+
+// ============================================================================
+//  EXAMPLE real-scanner driver (SecuGen Hamster, FDx SDK Pro for Java).
+//
+//  This file is NOT compiled. To use it:
+//    1. Install the SecuGen driver + FDx SDK Pro for Windows on the reception PC.
+//    2. Copy FDxSDKPro.jar into scanner-agent/lib and uncomment the dependency in pom.xml.
+//    3. Put the SDK's native DLLs (jnisgfplib.dll etc.) on the PATH or next to the agent exe.
+//    4. Rename this file to SecuGenScannerDriver.java, move it into
+//       src/main/java/com/company/fingerprint/agent/driver/, and enable it in DriverConfig.
+//    5. Check the method names below against the SDK version you install: they
+//       follow the FDx SDK Pro Java API but can differ slightly between versions.
+//
+//  Using a different vendor (ZKTeco, DigitalPersona, Futronic, Suprema, ...)?
+//  Use this as a template. Every vendor SDK has the same four steps:
+//  open device -> capture raw grayscale image -> get quality -> close.
+// ============================================================================
+
+import com.company.fingerprint.agent.config.AgentProperties;
+import SecuGen.FDxSDKPro.jni.JSGFPLib;
+import SecuGen.FDxSDKPro.jni.SGDeviceInfoParam;
+import SecuGen.FDxSDKPro.jni.SGFDxDeviceName;
+import SecuGen.FDxSDKPro.jni.SGFDxErrorCode;
+import SecuGen.FDxSDKPro.jni.SGPPPortAddr;
+
+import java.time.Duration;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+public class SecuGenScannerDriver extends BaseScannerDriver {
+
+    private final AgentProperties props;
+    private final JSGFPLib sdk = new JSGFPLib();
+    private SGDeviceInfoParam info;
+    private boolean open;
+
+    public SecuGenScannerDriver(AgentProperties props) {
+        this.props = props;
+        tryOpen();
+    }
+
+    private synchronized void tryOpen() {
+        if (open) return;
+        long err = sdk.Init(SGFDxDeviceName.SG_DEV_AUTO);
+        if (err != SGFDxErrorCode.SGFDX_ERROR_NONE) return;
+        err = sdk.OpenDevice(SGPPPortAddr.AUTO_DETECT);
+        if (err != SGFDxErrorCode.SGFDX_ERROR_NONE) return;
+        info = new SGDeviceInfoParam();
+        sdk.GetDeviceInfo(info);
+        open = true;
+    }
+
+    @Override
+    public String model() {
+        return "SecuGen " + (info != null ? info.deviceID : "(not connected)");
+    }
+
+    @Override
+    public synchronized boolean isConnected() {
+        if (!open) tryOpen();          // handles the scanner being plugged in after the agent started
+        return open;
+    }
+
+    @Override
+    protected CaptureResult doCapture(Duration timeout, ScanListener listener, AtomicBoolean cancelled)
+            throws ScanException {
+        int width = info.imageWidth;
+        int height = info.imageHeight;
+        byte[] raw = new byte[width * height];
+
+        listener.onStatus(ScanState.WAITING_FOR_FINGER);
+        long deadline = System.currentTimeMillis() + timeout.toMillis();
+
+        // Capture in short slices so "cancel" and the overall timeout are honoured,
+        // and so the user gets a fresh "press firmer" hint after each poor attempt.
+        while (System.currentTimeMillis() < deadline) {
+            if (cancelled.get()) throw new ScanException(ScanError.CANCELLED, "Scan cancelled");
+
+            sdk.SetLedOn(true);
+            long err = sdk.GetImageEx(raw, 2_000 /* ms */, 0, props.minQuality());
+            sdk.SetLedOn(false);
+
+            if (err == SGFDxErrorCode.SGFDX_ERROR_TIME_OUT) {
+                continue;                               // no finger yet, keep waiting
+            }
+            if (err != SGFDxErrorCode.SGFDX_ERROR_NONE) {
+                if (err == SGFDxErrorCode.SGFDX_ERROR_DEVICE_NOT_FOUND) {
+                    open = false;
+                    throw new ScanException(ScanError.NO_DEVICE, "Scanner disconnected");
+                }
+                throw new ScanException(ScanError.SDK_ERROR, "SecuGen error " + err);
+            }
+
+            listener.onStatus(ScanState.FINGER_DETECTED);
+            int[] quality = new int[1];
+            sdk.GetImageQuality(width, height, raw, quality);
+
+            if (quality[0] < props.minQuality()) {
+                listener.onQuality(quality[0], false, "Press a bit firmer and hold still");
+                continue;                               // ask for another attempt
+            }
+
+            listener.onQuality(quality[0], true, "Good quality");
+            listener.onStatus(ScanState.PROCESSING);
+            byte[] png = ImageUtil.grayToPng(raw, width, height);
+            return new CaptureResult(png, width, height, info.imageDPI, quality[0]);
+        }
+        throw new ScanException(ScanError.TIMEOUT, "No finger detected in time");
+    }
+
+    @Override
+    public synchronized void close() {
+        if (open) {
+            sdk.CloseDevice();
+            sdk.Close();
+            open = false;
+        }
+    }
+}

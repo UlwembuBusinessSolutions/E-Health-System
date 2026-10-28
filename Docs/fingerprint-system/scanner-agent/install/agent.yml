@@ -1,0 +1,8 @@
+# Per-desk settings. Copy to C:\ScannerAgent\agent.yml on each reception PC and edit.
+agent:
+  station-id: RECEPTION-01                    # unique per desk
+  allowed-origins:
+    - https://fingerprint.company.local       # EXACT address of your web app (scheme + host + port)
+  driver: mock                                # change to your vendor driver, e.g. secugen
+  min-quality: 50
+  default-timeout-ms: 15000

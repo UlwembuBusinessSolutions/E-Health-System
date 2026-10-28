@@ -1,0 +1,33 @@
+# Production settings. Secrets come from environment variables, never from this file.
+server:
+  port: 8080
+  # Serve over HTTPS on the local network (needed for the browser's localhost permission):
+  # ssl:
+  #   key-store: file:/opt/fingerprint/server.p12
+  #   key-store-password: ${SSL_KEYSTORE_PASSWORD}
+  #   key-store-type: PKCS12
+
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/fingerprint}
+    username: ${DB_USER:fingerprint}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: update        # fine to start; switch to Flyway/Liquibase migrations for production
+    open-in-view: false
+
+fingerprint:
+  storage: s3
+  s3:
+    bucket: ${S3_BUCKET:company-fingerprints}
+    region: af-south-1        # Cape Town: keeps biometric data in South Africa (POPIA)
+    kms-key-id: ${S3_KMS_KEY_ID:}
+    prefix: fingerprints
+  cache-dir: /var/lib/fingerprint/cache
+  encryption-key: ${FINGERPRINT_ENCRYPTION_KEY}
+  match-threshold: 40
+  min-quality: 50
+  duplicate-check: true
+  store-raw-image: false
+  cors-allowed-origins: []

@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <!-- Same Boot line as Backend/pom.xml, so one local Maven cache builds both. -->
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>3.3.4</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>co.ehealth</groupId>
+  <artifactId>scanner-agent</artifactId>
+  <version>1.0.0</version>
+  <name>Ulwembu fingerprint scanner agent</name>
+  <description>
+    Runs on each PC a fingerprint scanner is plugged into. Drives the USB scanner through the
+    Integrated Biometrics SDK and exposes it to the E-Health web app on 127.0.0.1 only.
+  </description>
+
+  <properties>
+    <!-- 17, not the backend's 21: IB's Windows SDK DLLs are 32-bit, and Java 17 is the
+         newest release still shipped as a 32-bit Windows runtime (Eclipse Temurin). With
+         IB's 64-bit SDK the same jar runs on any 64-bit Java 17+. -->
+    <java.version>17</java.version>
+    <!-- Where the IBScanUltimate SDK was unpacked. Its jars are vendor files with no Maven
+         artifact, and its licence doesn't let them live in git, so the build points at the
+         SDK folder instead of copying them in. Override with -Dibscan.sdk.dir=... -->
+    <ibscan.sdk.dir>${project.basedir}/../Docs/fingerprint-system/IBScanUltimateSDK</ibscan.sdk.dir>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-websocket</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>com.integratedbiometrics</groupId>
+      <artifactId>ibscanultimate</artifactId>
+      <version>sdk</version>
+      <scope>system</scope>
+      <systemPath>${ibscan.sdk.dir}/Lib/IBScanUltimate.jar</systemPath>
+    </dependency>
+    <dependency>
+      <groupId>com.integratedbiometrics</groupId>
+      <artifactId>ibscancommon</artifactId>
+      <version>sdk</version>
+      <scope>system</scope>
+      <systemPath>${ibscan.sdk.dir}/Lib/IBScanCommon.jar</systemPath>
+    </dependency>
+    <dependency>
+      <groupId>com.integratedbiometrics</groupId>
+      <artifactId>ibscannfiq2</artifactId>
+      <version>sdk</version>
+      <scope>system</scope>
+      <systemPath>${ibscan.sdk.dir}/Lib/IBScanNFIQ2.jar</systemPath>
+    </dependency>
+
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <finalName>scanner-agent</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <!-- Bundles the three SDK jars above into the runnable jar. The native DLLs they
+               load still have to sit next to it (see README). -->
+          <includeSystemScope>true</includeSystemScope>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

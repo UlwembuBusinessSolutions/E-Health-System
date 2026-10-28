@@ -1,0 +1,34 @@
+# Fingerprint scanner agent - one per PC that has a scanner plugged in.
+server:
+  # Only reachable from this PC, never from the network.
+  address: 127.0.0.1
+  port: ${AGENT_PORT:8099}
+
+agent:
+  # Shown on every capture so the record says which desk took it. Unique per PC.
+  station-id: ${AGENT_STATION_ID:RECEPTION-01}
+  # The exact origins the E-Health web app is served from. Anything else is refused.
+  allowed-origins: ${AGENT_ALLOWED_ORIGINS:http://localhost:5173}
+  # "ibscan" for the Integrated Biometrics Kojak; "mock" to work without a scanner.
+  driver: ${AGENT_DRIVER:mock}
+  default-timeout-ms: 30000
+  # NFIQ2 (0-100) at or above which the scanner lights a finger green rather than red.
+  # Matches the "Poor" cut-off the web app's review screen uses.
+  min-nfiq2: 30
+  # Tray icon by the clock, and a Windows notification when the program starts
+  # and whenever the scanner is plugged in or pulled out.
+  tray: ${AGENT_TRAY:true}
+  ibscan:
+    device-index: 0
+    # Presentation attack (fake finger) detection on every captured finger.
+    spoof-detection: true
+    # 1 (lenient) .. 10 (strict); IB's own sample defaults to 5.
+    spoof-level: 5
+  mock:
+    # Chance that any one mock finger comes back with a poor score, so the
+    # review screen's recapture path can be exercised without a real scanner.
+    poor-finger-chance: 0.15
+
+logging:
+  file:
+    name: logs/scanner-agent.log

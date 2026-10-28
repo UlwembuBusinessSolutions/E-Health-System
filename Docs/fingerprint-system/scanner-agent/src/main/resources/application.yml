@@ -1,0 +1,18 @@
+# Fingerprint scanner agent - one per reception PC.
+server:
+  address: 127.0.0.1        # IMPORTANT: only reachable from this PC, never from the network
+  port: 8099
+
+agent:
+  station-id: RECEPTION-01  # change per desk: RECEPTION-01, RECEPTION-02, ...
+  allowed-origins:          # the address the web app is served from
+    - https://fingerprint.company.local
+    - http://localhost:5173 # React dev server - remove in production
+  driver: mock              # "mock" for testing; your vendor driver in production
+  min-quality: 50
+  default-timeout-ms: 15000
+  mock-image-path: ""       # optional real fingerprint image for the mock driver
+
+logging:
+  file:
+    name: logs/scanner-agent.log

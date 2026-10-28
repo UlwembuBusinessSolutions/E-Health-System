@@ -1,0 +1,20 @@
+<!--
+  WinSW service definition (https://github.com/winsw/winsw).
+  Rename WinSW-x64.exe to ScannerAgent.exe, put it next to this file in C:\ScannerAgent, then run:
+      ScannerAgent.exe install
+      ScannerAgent.exe start
+-->
+<service>
+  <id>ScannerAgent</id>
+  <name>Fingerprint Scanner Agent</name>
+  <description>Connects the reception fingerprint scanner to the web app (localhost:8099).</description>
+  <executable>%BASE%\runtime\bin\java.exe</executable>
+  <arguments>-jar "%BASE%\scanner-agent-1.0.0.jar" --spring.config.additional-location=file:%BASE%\agent.yml</arguments>
+  <workingdirectory>%BASE%</workingdirectory>
+  <startmode>Automatic</startmode>
+  <onfailure action="restart" delay="10 sec"/>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>5</keepFiles>
+  </log>
+</service>

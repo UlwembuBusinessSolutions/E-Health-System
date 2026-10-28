@@ -1,0 +1,16 @@
+# Development profile: no AWS, no PostgreSQL needed.
+#   mvn spring-boot:run -Dspring-boot.run.profiles=local
+spring:
+  datasource:
+    url: jdbc:h2:file:./data/fingerprint-dev
+    username: sa
+    password: ""
+
+fingerprint:
+  storage: local
+  local-storage-path: ./data/storage
+  cache-dir: ./data/cache
+  # DEVELOPMENT KEY ONLY - generate a new one for production: openssl rand -base64 32
+  encryption-key: ZGV2LW9ubHkta2V5LWRvLW5vdC11c2UtaW4tcHJvZCE=
+  cors-allowed-origins:
+    - http://localhost:5173

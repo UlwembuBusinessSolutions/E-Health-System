@@ -1,0 +1,14 @@
+# Per-PC settings for the Ulwembu fingerprint scanner agent. Sits next to
+# scanner-agent.jar; anything here overrides the defaults built into the jar.
+agent:
+  # Unique per desk. Recorded with every fingerprint captured on this PC.
+  station-id: RECEPTION-01
+  # The exact address(es) the E-Health web app is opened from, scheme and port
+  # included. The agent refuses every other web page.
+  allowed-origins:
+    - https://ehealth.ulwembu.com
+  # ibscan = the Integrated Biometrics Kojak plugged into this PC.
+  driver: ibscan
+  ibscan:
+    spoof-detection: true
+    spoof-level: 5
