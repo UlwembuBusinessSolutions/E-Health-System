@@ -64,6 +64,16 @@ try {
   const problems = page.getByRole("alert").getByRole("listitem");
   await assertVisibleFeedback(page, "fields still need attention");
   assert.equal(await problems.count(), 7, "Every missing required field is listed at once");
+  await page.getByText("A few details to finish", { exact: true }).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Save vitals", exact: true }).click();
+  await assertVisibleFeedback(page, "fields still need attention");
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await mkdir("test-results", { recursive: true });
+  await page.screenshot({ path: "test-results/vitals-feedback-mobile.png" });
+  await page.getByRole("button", { name: "Go to first field", exact: true }).click();
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "vitals-respiratoryRate");
+  await page.setViewportSize({ width: 1440, height: 1100 });
   assert.equal(await page.getByLabel(/Respiratory rate/).getAttribute("aria-invalid"), "true");
   assert.equal(await page.getByLabel(/^AVPU/).getAttribute("aria-invalid"), "true");
   await page.getByRole("alert").getByRole("button", { name: "Heart rate", exact: true }).click();
