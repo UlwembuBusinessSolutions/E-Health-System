@@ -32,6 +32,7 @@ import { Input } from "@/shared/components/Input";
 import { Button } from "@/shared/components/Button";
 import { Card } from "@/shared/components/Card";
 import { FormRow } from "@/shared/components/FormRow";
+import { FingerprintsCard } from "@/shared/fingerprint/FingerprintsCard";
 
 // Same "bytes -> KB/MB" and "ISO -> relative day" formatting as
 // PatientDetailPage's own document card — kept as its own small copy here
@@ -492,6 +493,10 @@ export function EditStaffScreen() {
             </ul>
           )}
         </Card>
+      )}
+
+      {staffQuery.data && staffId && (
+        <FingerprintsCard subject={{ kind: "staff", id: staffId }} className="p-6 sm:p-8" />
       )}
     </div>
   );

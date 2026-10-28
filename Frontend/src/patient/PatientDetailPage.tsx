@@ -113,6 +113,7 @@ import { SignaturePad } from "@/shared/components/SignaturePad";
 import { TriageColourBadge } from "@/shared/components/TriageColourBadge";
 import { StatusPill } from "@/shared/components/StatusPill";
 import { useToast } from "@/shared/components/toast/ToastProvider";
+import { FingerprintsCard } from "@/shared/fingerprint/FingerprintsCard";
 
 
 const VISIT_TYPE_OPTIONS: { value: VisitType; label: string }[] = [
@@ -2012,6 +2013,8 @@ export function PatientDetailPage() {
           <DemographicsCard patient={patient} isOrgAdmin={isOrgAdmin} />
 
           <PatientDocumentsCard patientId={patient.id} archived={patient.archived} />
+
+          <FingerprintsCard subject={{ kind: "patient", id: patient.id }} archived={patient.archived} />
 
           <GuardiansCard patientId={patient.id} archived={patient.archived} />
             </>

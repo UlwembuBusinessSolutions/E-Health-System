@@ -48,6 +48,8 @@ import { Select } from "@/shared/components/Select";
 import { Switch } from "@/shared/components/Switch";
 import { SignaturePad } from "@/shared/components/SignaturePad";
 import { PhotoCapture } from "@/shared/components/PhotoCapture";
+import { FingerprintSaveStatus, FingerprintSection, useFingerprintFollowUp } from "@/shared/fingerprint/FingerprintSection";
+import { draftHasFingers, draftProblem, EMPTY_DRAFT, type FingerprintDraft } from "@/shared/fingerprint/draft";
 import { useOffline } from "@/offline/OfflineContext"; // OFFLINE
 import { generateUUID } from "@/utils/uuid"; // OFFLINE
 
@@ -337,6 +339,8 @@ export function RegisterPatientScreen() {
 
   const [formError, setFormError] = useState<string | null>(null);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [fingerprintDraft, setFingerprintDraft] = useState<FingerprintDraft>(EMPTY_DRAFT);
+  const fingerprints = useFingerprintFollowUp();
   const [idCopyFile, setIdCopyFile] = useState<File | null>(null);
   const [birthCertificateFile, setBirthCertificateFile] = useState<File | null>(null);
   const [medicalAidCardFile, setMedicalAidCardFile] = useState<File | null>(null);
@@ -404,6 +408,7 @@ export function RegisterPatientScreen() {
       await offline.saveOffline(toPayload(values), resend?.clientRecordId);
       const skipped = !!(
         photoFile ||
+        draftHasFingers(fingerprintDraft) ||
         idCopyFile ||
         birthCertificateFile ||
         medicalAidCardFile ||
@@ -430,6 +435,7 @@ export function RegisterPatientScreen() {
         passportExpiry: values.passportExpiry || undefined,
       }),
     onSuccess: (patient: Patient) => {
+      fingerprints.saveFor({ kind: "patient", id: patient.id }, fingerprintDraft);
       const staged: { documentType: PatientDocumentType; file: File }[] = [];
       if (photoFile) staged.push({ documentType: "PATIENT_PHOTO", file: photoFile });
       if (idCopyFile) staged.push({ documentType: "ID_COPY", file: idCopyFile });
@@ -509,8 +515,17 @@ export function RegisterPatientScreen() {
     }
     // OFFLINE: offline, or re-sending a corrected record -> straight to the outbox.
     if (!offline.isOnline || resend) {
+      // Fingerprints never go into the outbox (biometrics stay off the device);
+      // they're captured from the record once it has synced.
       await saveToOutbox(values);
       if (resend) navigate("/app/sync");
+      return;
+    }
+    // Checked before the patient exists, so consent or a poor finger is fixed
+    // on this form rather than failing afterwards on the success screen.
+    const fingerprintProblem = draftProblem(fingerprintDraft);
+    if (fingerprintProblem) {
+      setFormError(fingerprintProblem);
       return;
     }
     mutation.mutate(values);
@@ -585,6 +600,8 @@ export function RegisterPatientScreen() {
               </p>
             )}
 
+            <FingerprintSaveStatus mutation={fingerprints.mutation} retryFrom="the patient's record" />
+
             <div className="mt-2 flex w-full flex-col gap-2">
               <Button size="lg" className="w-full" onClick={() => navigate(`/app/patients/${mutation.data.id}`)}>
                 View patient record
@@ -605,6 +622,8 @@ export function RegisterPatientScreen() {
                   setGuardians([]);
                   setGuardianUploadStatus("idle");
                   setGuardianUploadError(null);
+                  fingerprints.mutation.reset();
+                  setFingerprintDraft(EMPTY_DRAFT);
                 }}
               >
                 Register another patient
@@ -632,7 +651,7 @@ export function RegisterPatientScreen() {
             {savedOffline.skipped && (
               <p className="flex items-center gap-1.5 text-[13px] text-amber-600">
                 <AlertCircle className="size-3.5 shrink-0" aria-hidden />
-                The photo, documents and guardians weren't included. Add them from the patient's record after syncing.
+                The photo, documents, guardians and fingerprints weren't included. Add them from the patient's record after syncing.
               </p>
             )}
             <div className="mt-2 flex w-full flex-col gap-2">
@@ -672,8 +691,8 @@ export function RegisterPatientScreen() {
                 <CloudOff className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span>
                   You're offline. The registration will be saved on this device and synced automatically. Photo,
-                  documents and guardians can't be attached until it has synced. Add them from the patient's record
-                  afterwards.
+                  documents, guardians and fingerprints can't be attached until it has synced. Add them from the
+                  patient's record afterwards.
                 </span>
               </div>
             )}
@@ -701,6 +720,15 @@ export function RegisterPatientScreen() {
                 staff confirm identity at a glance.
               </p>
             </div>
+
+            {offline.isOnline && !resend && (
+              <FingerprintSection
+                value={fingerprintDraft}
+                onChange={setFingerprintDraft}
+                subjectKind="patient"
+                disabled={mutation.isPending}
+              />
+            )}
 
             <FormRow>
               <Input

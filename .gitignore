@@ -46,3 +46,8 @@ test-results/
 *.iml
 .vscode/
 .DS_Store
+
+# Integrated Biometrics IBScanUltimate SDK: vendor binaries (~300 MB) under IB's
+# licence, not ours to commit. ScannerAgent/pom.xml reads its jars from here, so
+# each developer unpacks their own copy to this path (or passes -Dibscan.sdk.dir).
+/Docs/fingerprint-system/IBScanUltimateSDK/

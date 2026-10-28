@@ -74,6 +74,19 @@ app:
     region: ${STORAGE_REGION:af-south-1}
     bucket-name: ${STORAGE_BUCKET_NAME:ulwembu-app-storage-dev}
     public-base-url: ${STORAGE_PUBLIC_BASE_URL:https://ulwembu-app-storage-dev.s3.af-south-1.amazonaws.com}
+  biometrics:
+    # AES-256 key (base64, 32 raw bytes) for biometrics/FingerprintImageCipher,
+    # which encrypts every fingerprint image before it leaves this server.
+    # Its own key rather than app.security.secrets-key, so rotating the SMTP/
+    # SSO secrets key can never make stored fingerprints unreadable. Same
+    # committed-dev-default pattern as the keys above; in any real environment
+    # set BIOMETRICS_ENCRYPTION_KEY and back it up, because losing it means
+    # every fingerprint has to be captured again.
+    encryption-key: ${BIOMETRICS_ENCRYPTION_KEY:ClZeJC6kijmsXSfuc+Ik1+NtkJaLL/0Cb0EKtg6302s=}
+    # NFIQ 2 score below which a finger counts as poor and can only be kept
+    # with a written reason. Same cut-off as the web app's review screen and
+    # the scanner agent's red/green finger lights.
+    min-nfiq2: 30
   notifications:
     from-address: ${NOTIFICATIONS_FROM_ADDRESS:no-reply@ulwembu.example}
     # Every outbound email gets written here before the real send is
