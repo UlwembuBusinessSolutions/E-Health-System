@@ -12,6 +12,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import clsx from "clsx";
 import {
   Activity,
+  ArrowRight,
+  ClipboardCheck,
   Gauge,
   Thermometer,
   Wind,
@@ -1000,6 +1002,19 @@ export function PatientDetailPage() {
       vitalsErrorRef.current?.scrollIntoView({ block: "nearest" });
     }
   }, [vitalsError, vitalsAttempt]);
+
+  // "Take vitals" sits in the page header and on the patient timeline, both of
+  // which can leave the card itself below the fold — the nurse pressed the
+  // button and nothing visibly happened. Bring the card up the way the booking
+  // form does, and keep the jump instant for anyone who asked for less motion
+  // (scrollIntoView's smooth behaviour ignores that preference on its own).
+  const vitalsCardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isCapturingVitals) return;
+    const reduceMotion = window.matchMedia
+      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    vitalsCardRef.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+  }, [isCapturingVitals]);
   // One key per open of the form, not one per keystroke — a genuine new
   // capture (form dismissed and reopened) gets a fresh key, while retrying
   // the same submission (the mutation firing again for the same click)
@@ -1168,7 +1183,7 @@ export function PatientDetailPage() {
   // The vitals / triage card: shows the latest reading with a Take vitals button, and the capture
   // form. It is shown on both the Overview and the Vitals tab, so vitals can be taken from either.
   const vitalsCard = patient && !patient.archived ? (
-    <Card className="mb-6 p-6">
+    <Card ref={vitalsCardRef} className="mb-6 scroll-mt-24 p-6">
                 <div className="mb-4 flex items-center justify-between gap-3">
                   <h2 className="text-[14.5px] font-semibold text-text-primary">Vitals / triage</h2>
                   {latestVitals && !isCapturingVitals && <TriageColourBadge colour={latestVitals.finalColour} />}
@@ -1193,6 +1208,10 @@ export function PatientDetailPage() {
                   </div>
                 ) : isCapturingVitals ? (
                   <>
+                    <p className="mb-4 text-[13px] leading-relaxed text-text-secondary">
+                      Fields marked <span className="font-semibold text-danger-500">*</span> are required for triage.
+                      You can leave optional measurements blank if they were not taken.
+                    </p>
   
                     <label className="mb-4 flex items-center gap-3 rounded-lg border border-danger-500/25 bg-danger-50 px-3.5 py-3">
                       <Switch
@@ -1460,32 +1479,57 @@ export function PatientDetailPage() {
                         ref={vitalsErrorRef}
                         role="alert"
                         tabIndex={-1}
-                        className="mt-4 scroll-mt-24 rounded-lg border border-danger-500/30 bg-danger-50 p-3 text-[13.5px] text-danger-600 outline-none focus-visible:ring-2 focus-visible:ring-danger-500"
+                        aria-labelledby="vitals-feedback-heading"
+                        className="mt-5 scroll-mt-24 overflow-hidden rounded-xl border border-border-default bg-surface-base text-[13px] text-text-primary shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                       >
-                        <p className="font-semibold">Vitals were not saved.</p>
-                        {vitalsError && <p>{vitalsError}</p>}
+                        <div className="flex items-start gap-3 bg-surface-sunken/60 px-4 py-3.5">
+                          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+                            <ClipboardCheck className="size-5" aria-hidden />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p id="vitals-feedback-heading" className="text-[14px] font-semibold">
+                              {vitalsProblems.length > 0 ? "A few details to finish" : "We couldn’t save these vitals"}
+                            </p>
+                            <p className="mt-0.5 leading-relaxed text-text-secondary">
+                              Your entries are still here. {vitalsProblems.length > 0
+                                ? "Complete the items below, then save again."
+                                : "Please try saving again when you’re ready."}
+                            </p>
+                          </div>
+                        </div>
+                        {vitalsError && <p className="mx-4 my-3 rounded-lg bg-danger-50 px-3 py-2 text-danger-600">{vitalsError}</p>}
                         {vitalsProblems.length > 0 && (
-                          <>
-                            <p>
+                          <div className="p-4">
+                            <p className="mb-2.5 text-[12px] font-medium text-text-secondary">
                               {vitalsProblems.length === 1
                                 ? "One field still needs attention:"
                                 : `${vitalsProblems.length} fields still need attention:`}
                             </p>
-                            <ul className="mt-1.5 flex flex-col gap-1">
+                            <ul className="grid max-h-60 grid-cols-1 gap-2 overflow-y-auto overscroll-contain p-1 sm:grid-cols-2">
                               {vitalsProblems.map(([key, message]) => (
-                                <li key={key}>
+                                <li key={key} className="min-w-0">
                                   <button
                                     type="button"
+                                    aria-describedby={`vitals-summary-${key}`}
                                     onClick={() => focusVitalsField(key)}
-                                    className="font-semibold underline underline-offset-2 hover:no-underline"
+                                    className="group flex min-h-14 w-full items-center justify-between gap-3 rounded-lg border border-border-subtle bg-surface-base px-3 py-2.5 text-left transition-colors hover:border-brand-400 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                                   >
-                                    {VITALS_FIELD_LABELS[key]}
+                                    <span className="min-w-0">
+                                      <span className="block font-semibold">{VITALS_FIELD_LABELS[key]}</span>
+                                      <span id={`vitals-summary-${key}`} aria-hidden="true" className="mt-0.5 block text-[12px] leading-relaxed text-text-secondary">{message}</span>
+                                    </span>
+                                    <ArrowRight className="size-4 shrink-0 text-brand-600" aria-hidden />
                                   </button>
-                                  {` — ${message}`}
                                 </li>
                               ))}
                             </ul>
-                          </>
+                            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-3">
+                              <p className="text-[12px] text-text-secondary">Select any item to go straight to that field.</p>
+                              <Button type="button" variant="secondary" size="md" onClick={() => focusVitalsField(vitalsProblems[0][0])}>
+                                Go to first field
+                              </Button>
+                            </div>
+                          </div>
                         )}
                       </div>
                     )}
