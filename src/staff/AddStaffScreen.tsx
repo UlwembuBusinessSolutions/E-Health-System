@@ -27,6 +27,8 @@ import { Button } from "@/shared/components/Button";
 import { Card } from "@/shared/components/Card";
 import { FormRow } from "@/shared/components/FormRow";
 import { PhotoCapture } from "@/shared/components/PhotoCapture";
+import { FingerprintSaveStatus, FingerprintSection, useFingerprintFollowUp } from "@/shared/fingerprint/FingerprintSection";
+import { draftProblem, EMPTY_DRAFT, type FingerprintDraft } from "@/shared/fingerprint/draft";
 
 type UniqueField = "employeeNumber" | "email" | "contactNumber";
 
@@ -43,6 +45,8 @@ export function AddStaffScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [checkingField, setCheckingField] = useState<UniqueField | null>(null);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [fingerprintDraft, setFingerprintDraft] = useState<FingerprintDraft>(EMPTY_DRAFT);
+  const fingerprints = useFingerprintFollowUp();
 
   const facilitiesQuery = useQuery({ queryKey: ["facilities"], queryFn: getFacilities });
   const rolesQuery = useQuery({ queryKey: ["roles"], queryFn: getRoles });
@@ -113,6 +117,14 @@ export function AddStaffScreen() {
 
   const onSubmit = (values: CreateStaffValues) => {
     setFormError(null);
+    // Caught here rather than after the account exists, so consent or a
+    // poor finger is fixed on this form instead of surfacing as a failed
+    // follow-up on the success screen.
+    const fingerprintProblem = draftProblem(fingerprintDraft);
+    if (fingerprintProblem) {
+      setFormError(fingerprintProblem);
+      return;
+    }
     mutation.mutate(
       {
         firstName: values.firstName,
@@ -145,6 +157,7 @@ export function AddStaffScreen() {
           if (photoFile) {
             photoMutation.mutate({ staffId: staff.id, file: photoFile });
           }
+          fingerprints.saveFor({ kind: "staff", id: staff.id }, fingerprintDraft);
         },
       },
     );
@@ -234,6 +247,8 @@ export function AddStaffScreen() {
                 )}
               </div>
 
+              <FingerprintSaveStatus mutation={fingerprints.mutation} retryFrom="the staff member's profile" />
+
               <Button
                 variant="secondary"
                 size="lg"
@@ -242,6 +257,8 @@ export function AddStaffScreen() {
                   mutation.reset();
                   photoMutation.reset();
                   setPhotoFile(null);
+                  fingerprints.mutation.reset();
+                  setFingerprintDraft(EMPTY_DRAFT);
                 }}
               >
                 Add another staff member
@@ -275,6 +292,13 @@ export function AddStaffScreen() {
                   Uploaded automatically once the account is created — no separate step.
                 </p>
               </div>
+
+              <FingerprintSection
+                value={fingerprintDraft}
+                onChange={setFingerprintDraft}
+                subjectKind="staff"
+                disabled={mutation.isPending}
+              />
 
               <FormRow>
                 <Input
