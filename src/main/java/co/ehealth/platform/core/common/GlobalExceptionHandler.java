@@ -1,5 +1,8 @@
 package co.ehealth.platform.core.common;
 
+import co.ehealth.platform.biometrics.FingerprintImageNotFoundException;
+import co.ehealth.platform.biometrics.FingerprintValidationException;
+import co.ehealth.platform.biometrics.StaffMemberNotFoundException;
 import co.ehealth.platform.consultation.ConsultationNotFoundException;
 import co.ehealth.platform.consultation.InvalidConsultationException;
 import co.ehealth.platform.consultation.InvalidConsultationStateException;
@@ -320,6 +323,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(PatientNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handlePatientNotFound(PatientNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponse(ex.getMessage(), null));
+    }
+
+    @ExceptionHandler({FingerprintImageNotFoundException.class, StaffMemberNotFoundException.class})
+    public ResponseEntity<ApiErrorResponse> handleFingerprintNotFound(RuntimeException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponse(ex.getMessage(), null));
+    }
+
+    @ExceptionHandler(FingerprintValidationException.class)
+    public ResponseEntity<ApiErrorResponse> handleFingerprintValidation(FingerprintValidationException ex) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(new ApiErrorResponse(ex.getMessage(), null));
     }
 
     @ExceptionHandler(PatientDocumentNotFoundException.class)
