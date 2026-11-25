@@ -305,6 +305,22 @@ export interface VisitConsultationForms {
   unsigned: number;
   canSign: boolean;
   cannotSignReason: string | null;
+  // Per sub-form: what it said the last time it was recorded, at an earlier visit.
+  previous: Record<string, PreviousRecord>;
+  // The patient's most recent earlier visit with consultation notes.
+  lastVisit: { visitId: string; visitNumber: string; visitDateTime: string; clinicName: string | null; sectionsRecorded: number } | null;
+}
+
+export interface PreviousRecord {
+  sectionCode: string;
+  visitId: string;
+  visitNumber: string;
+  visitDateTime: string;
+  answers: FormAnswers;
+  summary: RecordSummary;
+  recordedByName: string | null;
+  recordedAt: string;
+  signed: boolean;
 }
 
 export const consultationFormsKey = (visitId: string) => ["consultation-forms", visitId] as const;

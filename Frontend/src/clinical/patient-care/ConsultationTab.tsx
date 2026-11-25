@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { BadgeCheck, CheckCircle2, ChevronDown, CircleDashed, Eye, FileText, History, PenLine, Pill, Printer } from "lucide-react";
+import { BadgeCheck, CheckCircle2, ChevronDown, CircleDashed, Copy, Eye, FileText, History, PenLine, Pill, Printer } from "lucide-react";
 import { ApiError } from "@/shared/api/client";
 import type { VisitLookup } from "@/shared/api/visits";
 import {
@@ -15,7 +15,9 @@ import {
   type ConsultationItem,
   type ConsultationRecord,
   type ConsultationStep,
+  type ClinicalForm,
   type FormAnswers,
+  type FormRow,
   type VisitConsultationForms,
 } from "@/shared/api/patientCare";
 import { Button } from "@/shared/components/Button";
@@ -38,6 +40,7 @@ export function ConsultationTab({ visit, canEdit }: { visit: VisitLookup; canEdi
   const [viewing, setViewing] = useState<ConsultationItem | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
   const [signing, setSigning] = useState(false);
+  const [lastNotesOpen, setLastNotesOpen] = useState(false);
 
   if (forms.isLoading) return <Card className="p-5 text-[13px] text-text-secondary">Loading the consultation forms…</Card>;
   if (forms.isError || !forms.data) {
@@ -75,6 +78,16 @@ export function ConsultationTab({ visit, canEdit }: { visit: VisitLookup; canEdi
         </div>
       </div>
       <SignatureStatus data={data} canEdit={canEdit} />
+      {data.lastVisit && (
+        <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-text-secondary">
+          <History className="size-4" aria-hidden />
+          Last consultation: {data.lastVisit.visitNumber} · {formatDateTime(data.lastVisit.visitDateTime)}
+          {data.lastVisit.clinicName && ` · ${data.lastVisit.clinicName}`}
+          <button type="button" className="font-medium text-brand-600 hover:underline" onClick={() => setLastNotesOpen(true)}>
+            View its progress notes
+          </button>
+        </p>
+      )}
 
       {data.fromAllocation && data.forms.length > 0 && (
         <p className="mt-3 rounded-lg border border-warning-500/40 bg-warning-50 px-3 py-2 text-[13px] text-text-primary">
@@ -136,6 +149,7 @@ export function ConsultationTab({ visit, canEdit }: { visit: VisitLookup; canEdi
       )}
       {notesOpen && <ProgressNotesModal visitId={visit.visitId} onClose={() => setNotesOpen(false)} />}
       {signing && <SignDialog visitId={visit.visitId} data={data} onClose={() => setSigning(false)} />}
+      {lastNotesOpen && data.lastVisit && <ProgressNotesModal visitId={data.lastVisit.visitId} onClose={() => setLastNotesOpen(false)} />}
     </Card>
   );
 }
@@ -336,7 +350,9 @@ function FormCard({
                             ? "View"
                             : record
                               ? `${record.recordedByName ?? "Recorded"} · ${formatDateTime(record.recordedAt)}${shared && record.formCode !== form.code ? " · on another form" : ""}${record.signedVersion >= record.version ? " · signed" : record.signedVersion > 0 ? " · changed after signing" : ""}`
-                              : "Not recorded"}
+                              : item.section && data.previous[item.section]
+                                ? `Not recorded · last visit ${formatDateTime(data.previous[item.section].visitDateTime)}`
+                                : "Not recorded"}
                         </span>
                       </span>
                     </button>
@@ -388,6 +404,21 @@ function SectionEditor({
   const [showHistory, setShowHistory] = useState(false);
   const [reason, setReason] = useState("");
   const signed = !!record && record.signedVersion >= record.version;
+  const previous = data.previous[sectionCode];
+  const [showPrevious, setShowPrevious] = useState(() => !record && !!previous);
+  const [copied, setCopied] = useState(false);
+  const [confirmCopy, setConfirmCopy] = useState(false);
+  function startFromLast() {
+    if (!previous) return;
+    const hasOwn = Object.keys(cleanAnswers(section.form, answers)).length > 0;
+    if (hasOwn && !confirmCopy) {
+      setConfirmCopy(true);
+      return;
+    }
+    setAnswers(copyWithoutDates(section.form, previous.answers));
+    setCopied(true);
+    setConfirmCopy(false);
+  }
   const history = useQuery({
     queryKey: ["consultation-forms", visitId, "history", sectionCode, record?.version ?? 0],
     queryFn: () => getConsultationSectionHistory(visitId, sectionCode),
@@ -497,6 +528,36 @@ function SectionEditor({
           </ol>
         </div>
       )}
+      {previous && (
+        <div className="mb-4 rounded-xl border border-border-subtle bg-surface-sunken/40 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button type="button" onClick={() => setShowPrevious((v) => !v)} className="text-left text-[13px] font-medium text-text-primary">
+              Last visit: {previous.visitNumber} · {formatDateTime(previous.visitDateTime)} · {previous.recordedByName ?? "Unknown"}
+              {previous.signed ? " · signed" : " · not signed"}
+              <span className="ml-1 text-brand-600">{showPrevious ? "Hide" : "Show"}</span>
+            </button>
+            {canEdit && (
+              <Button variant="secondary" onClick={startFromLast}>
+                <Copy className="size-4" aria-hidden /> {confirmCopy ? "Replace what you've entered?" : "Start from last visit"}
+              </Button>
+            )}
+          </div>
+          {showPrevious && (
+            <ul className="mt-2 text-[13px] text-text-secondary">
+              {previous.summary.items.map((item, i) => (
+                <li key={`${item.label}-${i}`} className="whitespace-pre-line">
+                  <span className="font-medium text-text-primary">{item.label}:</span> {item.value}
+                </li>
+              ))}
+            </ul>
+          )}
+          {copied && (
+            <p role="status" className="mt-2 text-[12.5px] text-text-primary">
+              Copied from the last visit. Check every answer before saving; dates are left blank.
+            </p>
+          )}
+        </div>
+      )}
       {signed && canEdit && (
         <div className="mb-4 rounded-lg border border-warning-500/40 bg-warning-50 px-3 py-2">
           <p className="text-[13px] text-text-primary">This part is signed. A change keeps the signed version and needs a reason.</p>
@@ -529,4 +590,27 @@ function SectionEditor({
       />
     </Modal>
   );
+}
+
+// The last visit's answers as a starting point: dates are left out (a
+// follow-up or test date from last time would be wrong now), and so are
+// questions this form no longer has.
+function copyWithoutDates(form: ClinicalForm, answers: FormAnswers): FormAnswers {
+  const copy: FormAnswers = {};
+  for (const section of form.sections) {
+    for (const field of section.fields) {
+      const value = answers[field.key];
+      if (value === undefined || field.type === "DATE") continue;
+      if (field.type === "ROWS" && Array.isArray(value)) {
+        const dateColumns = new Set((field.columns ?? []).filter((c) => c.type === "DATE").map((c) => c.key));
+        const rows = (value as FormRow[])
+          .map((row) => Object.fromEntries(Object.entries(row).filter(([k]) => !dateColumns.has(k))))
+          .filter((row) => Object.keys(row).length > 0);
+        if (rows.length > 0) copy[field.key] = rows;
+        continue;
+      }
+      copy[field.key] = value;
+    }
+  }
+  return copy;
 }
