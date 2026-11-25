@@ -126,7 +126,12 @@ function Box({ title, children, wide }: { title: string; children: React.ReactNo
   );
 }
 
-const openPrint = (visitId: string) => window.open(`/print/progress-notes/${visitId}`, "_blank", "noopener,width=900,height=1000");
+// Like printVitals.ts: no "noopener" (the window must get this tab's
+// session); the opener link is cut by hand instead.
+const openPrint = (visitId: string) => {
+  const tab = window.open(`/print/progress-notes/${visitId}`, "progress-notes-print", "width=900,height=1000");
+  if (tab) tab.opener = null;
+};
 
 // On screen, from Patient Care -> Consultation or the patient record.
 export function ProgressNotesModal({ visitId, onClose }: { visitId: string; onClose: () => void }) {
