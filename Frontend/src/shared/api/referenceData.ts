@@ -2,8 +2,9 @@ import { apiClient } from "./client";
 import { tenantAuthHeaders } from "./auth";
 import { queryString } from "./queryString";
 
-// System Settings -> ICD-10 (Add Conditions, Link Medicine) and Allergies,
-// backed by co.ehealth.platform.reference. Admin calls are /api/v1/admin/**.
+// ICD-10 (Add Conditions, Link Medicine) and Allergies, backed by
+// co.ehealth.platform.reference: in Settings for admins and on Clinical
+// Services -> Medicines & allergies for clinical staff.
 
 export interface PageOf<T> {
   items: T[];
@@ -100,7 +101,8 @@ export interface AllergyImportSummary {
 }
 
 const h = () => ({ headers: tenantAuthHeaders() });
-const ADMIN = "/api/v1/admin";
+// Viewed by clinical staff, changed by prescribers, pharmacists and admins.
+const MANAGE = "/api/v1/reference/manage";
 
 async function upload<T>(path: string, file: File): Promise<T> {
   const form = new FormData();
@@ -113,11 +115,11 @@ async function upload<T>(path: string, file: File): Promise<T> {
 export const conditionsKey = ["admin", "icd10", "conditions"] as const;
 
 export const listConditions = (q: string, page: number, size = 25) =>
-  apiClient.get<PageOf<Condition>>(`${ADMIN}/icd10/conditions?${queryString({ q, page, size })}`, h());
-export const conditionOptions = () => apiClient.get<Condition[]>(`${ADMIN}/icd10/conditions/options`, h());
-export const createCondition = (name: string) => apiClient.post<Condition>(`${ADMIN}/icd10/conditions`, { name }, h());
+  apiClient.get<PageOf<Condition>>(`${MANAGE}/icd10/conditions?${queryString({ q, page, size })}`, h());
+export const conditionOptions = () => apiClient.get<Condition[]>(`${MANAGE}/icd10/conditions/options`, h());
+export const createCondition = (name: string) => apiClient.post<Condition>(`${MANAGE}/icd10/conditions`, { name }, h());
 export const updateCondition = (id: string, body: { name?: string; active?: boolean }) =>
-  apiClient.patch<Condition>(`${ADMIN}/icd10/conditions/${id}`, body, h());
+  apiClient.patch<Condition>(`${MANAGE}/icd10/conditions/${id}`, body, h());
 
 // ---- Diagnoses and Link Medicine --------------------------------------------------
 
@@ -126,43 +128,43 @@ export type DiagnosisFilter = "ALL" | "LINKED" | "NO_MEDICINES" | "TO_REVIEW";
 
 export const listDiagnoses = (params: { q: string; conditionId?: string; filter: DiagnosisFilter; page: number; size?: number }) =>
   apiClient.get<PageOf<DiagnosisRow>>(
-    `${ADMIN}/icd10/diagnoses?${queryString({ q: params.q, conditionId: params.conditionId || undefined, filter: params.filter, page: params.page, size: params.size ?? 25 })}`,
+    `${MANAGE}/icd10/diagnoses?${queryString({ q: params.q, conditionId: params.conditionId || undefined, filter: params.filter, page: params.page, size: params.size ?? 25 })}`,
     h(),
   );
 export const createDiagnosis = (body: { conditionId: string | null; name: string; code: string }) =>
-  apiClient.post<DiagnosisRow>(`${ADMIN}/icd10/diagnoses`, body, h());
+  apiClient.post<DiagnosisRow>(`${MANAGE}/icd10/diagnoses`, body, h());
 export const updateDiagnosis = (id: string, body: { conditionId: string | null; name?: string; code?: string; active?: boolean }) =>
-  apiClient.patch<DiagnosisRow>(`${ADMIN}/icd10/diagnoses/${id}`, body, h());
-export const diagnosisMedicines = (id: string) => apiClient.get<DiagnosisMedicines>(`${ADMIN}/icd10/diagnoses/${id}/medicines`, h());
+  apiClient.patch<DiagnosisRow>(`${MANAGE}/icd10/diagnoses/${id}`, body, h());
+export const diagnosisMedicines = (id: string) => apiClient.get<DiagnosisMedicines>(`${MANAGE}/icd10/diagnoses/${id}/medicines`, h());
 export const linkMedicine = (id: string, productId: string) =>
-  apiClient.post<DiagnosisMedicines>(`${ADMIN}/icd10/diagnoses/${id}/medicines`, { productId }, h());
+  apiClient.post<DiagnosisMedicines>(`${MANAGE}/icd10/diagnoses/${id}/medicines`, { productId }, h());
 export const unlinkMedicine = (id: string, productId: string) =>
-  apiClient.delete<DiagnosisMedicines>(`${ADMIN}/icd10/diagnoses/${id}/medicines/${productId}`, h());
+  apiClient.delete<DiagnosisMedicines>(`${MANAGE}/icd10/diagnoses/${id}/medicines/${productId}`, h());
 export const searchCatalogueProducts = (q: string) =>
-  apiClient.get<CatalogueProduct[]>(`${ADMIN}/icd10/products?${queryString({ q })}`, h());
+  apiClient.get<CatalogueProduct[]>(`${MANAGE}/icd10/products?${queryString({ q })}`, h());
 
-export const importGuideline = (file: File) => upload<GuidelineImportSummary>(`${ADMIN}/icd10/guideline-import`, file);
+export const importGuideline = (file: File) => upload<GuidelineImportSummary>(`${MANAGE}/icd10/guideline-import`, file);
 export const guidelineSummary = () =>
   apiClient.get<{ counts: { linked: number; suggested: number; unmatched: number; ignored: number }; imports: ImportRecord[] }>(
-    `${ADMIN}/icd10/guideline-summary`,
+    `${MANAGE}/icd10/guideline-summary`,
     h(),
   );
 export type LineStatusFilter = "TO_REVIEW" | "SUGGESTED" | "UNMATCHED" | "IGNORED" | "LINKED";
 export const listGuidelineLines = (status: LineStatusFilter, q: string, page: number, size = 25) =>
-  apiClient.get<PageOf<GuidelineLine>>(`${ADMIN}/icd10/guideline-lines?${queryString({ status, q, page, size })}`, h());
+  apiClient.get<PageOf<GuidelineLine>>(`${MANAGE}/icd10/guideline-lines?${queryString({ status, q, page, size })}`, h());
 // sameText: the same decision for every open line naming the medicine the same way.
 export const resolveGuidelineLine = (id: string, body: { action: "LINK" | "IGNORE" | "REOPEN"; productId?: string; sameText?: boolean }) =>
-  apiClient.post<{ lines: number; line: GuidelineLine }>(`${ADMIN}/icd10/guideline-lines/${id}/resolve`, body, h());
+  apiClient.post<{ lines: number; line: GuidelineLine }>(`${MANAGE}/icd10/guideline-lines/${id}/resolve`, body, h());
 
 // ---- Allergies ----------------------------------------------------------------------
 
 export const allergiesKey = ["admin", "allergies"] as const;
 
 export const listAllergies = (q: string, page: number, size = 25) =>
-  apiClient.get<PageOf<Allergy>>(`${ADMIN}/allergies?${queryString({ q, page, size })}`, h());
-export const createAllergy = (body: { code: string; name: string }) => apiClient.post<Allergy>(`${ADMIN}/allergies`, body, h());
+  apiClient.get<PageOf<Allergy>>(`${MANAGE}/allergies?${queryString({ q, page, size })}`, h());
+export const createAllergy = (body: { code: string; name: string }) => apiClient.post<Allergy>(`${MANAGE}/allergies`, body, h());
 export const updateAllergy = (id: string, body: { code?: string; name?: string; active?: boolean }) =>
-  apiClient.patch<Allergy>(`${ADMIN}/allergies/${id}`, body, h());
-export const allergyMedicines = (id: string) => apiClient.get<CatalogueProduct[]>(`${ADMIN}/allergies/${id}/medicines`, h());
-export const importAllergies = (file: File) => upload<AllergyImportSummary>(`${ADMIN}/allergies/import`, file);
-export const allergyImports = () => apiClient.get<ImportRecord[]>(`${ADMIN}/allergies/imports`, h());
+  apiClient.patch<Allergy>(`${MANAGE}/allergies/${id}`, body, h());
+export const allergyMedicines = (id: string) => apiClient.get<CatalogueProduct[]>(`${MANAGE}/allergies/${id}/medicines`, h());
+export const importAllergies = (file: File) => upload<AllergyImportSummary>(`${MANAGE}/allergies/import`, file);
+export const allergyImports = () => apiClient.get<ImportRecord[]>(`${MANAGE}/allergies/imports`, h());

@@ -34,7 +34,7 @@ import { ImportCard, Notice, ProductPicker, SearchBox, errorText } from "./refer
 // for it. Filled from the Standard Treatment Guideline spreadsheet (import it
 // again on a new system; decisions already made are kept); new medicines and
 // diagnoses are added here.
-export function Icd10LinkMedicineSection() {
+export function Icd10LinkMedicineSection({ canEdit = true }: { canEdit?: boolean }) {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<"diagnoses" | "review">("diagnoses");
   const [notice, setNotice] = useState<{ tone: "info" | "error"; text: string } | null>(null);
@@ -56,7 +56,7 @@ export function Icd10LinkMedicineSection() {
 
   return (
     <div className="space-y-4">
-      <ImportCard
+      {canEdit && <ImportCard
         title="Import the Standard Treatment Guideline"
         accept=".xlsx,.csv"
         busy={runImport.isPending}
@@ -74,7 +74,7 @@ export function Icd10LinkMedicineSection() {
             )}
           </>
         }
-      />
+      />}
       {result && (
         <Notice>
           Imported {result.rows} diagnoses ({result.diagnosesAdded} new, {result.conditionsAdded} new conditions) and {result.medicineLines} medicine
@@ -106,14 +106,14 @@ export function Icd10LinkMedicineSection() {
           </button>
         ))}
       </div>
-      {tab === "diagnoses" ? <DiagnosesTab onRefresh={refresh} /> : <ReviewTab onRefresh={refresh} />}
+      {tab === "diagnoses" ? <DiagnosesTab canEdit={canEdit} onRefresh={refresh} /> : <ReviewTab canEdit={canEdit} onRefresh={refresh} />}
     </div>
   );
 }
 
 // ---------------------------------------------------------------- diagnoses
 
-function DiagnosesTab({ onRefresh }: { onRefresh: () => void }) {
+function DiagnosesTab({ canEdit, onRefresh }: { canEdit: boolean; onRefresh: () => void }) {
   const [q, setQ] = useState("");
   const [conditionId, setConditionId] = useState("");
   const [filter, setFilter] = useState<DiagnosisFilter>("ALL");
@@ -152,9 +152,11 @@ function DiagnosesTab({ onRefresh }: { onRefresh: () => void }) {
             onChange={(e) => { setFilter(e.target.value as DiagnosisFilter); setPage(0); }}
           />
         </div>
-        <Button onClick={() => setEditing("new")}>
-          <Plus className="size-4" aria-hidden /> Add diagnosis
-        </Button>
+        {canEdit && (
+          <Button onClick={() => setEditing("new")}>
+            <Plus className="size-4" aria-hidden /> Add diagnosis
+          </Button>
+        )}
       </div>
       <div className="overflow-hidden rounded-xl border border-border-subtle">
         <div className="relative overflow-x-auto">
@@ -185,9 +187,11 @@ function DiagnosesTab({ onRefresh }: { onRefresh: () => void }) {
                     <Button variant="secondary" onClick={() => setOpen(d)}>
                       <Pill className="size-4" aria-hidden /> Medicines
                     </Button>
-                    <button type="button" aria-label={`Edit ${d.name}`} onClick={() => setEditing(d)} className="ml-1 rounded-md p-2 text-text-secondary hover:bg-surface-sunken hover:text-text-primary">
-                      <Pencil className="size-3.5" aria-hidden />
-                    </button>
+                    {canEdit && (
+                      <button type="button" aria-label={`Edit ${d.name}`} onClick={() => setEditing(d)} className="ml-1 rounded-md p-2 text-text-secondary hover:bg-surface-sunken hover:text-text-primary">
+                        <Pencil className="size-3.5" aria-hidden />
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -196,7 +200,7 @@ function DiagnosesTab({ onRefresh }: { onRefresh: () => void }) {
         </div>
         {list.data && <PaginationFooter page={list.data.page} size={list.data.size} totalItems={list.data.totalItems} hasMore={list.data.hasMore} onPageChange={setPage} />}
       </div>
-      {open && <MedicinesDialog diagnosis={open} onClose={() => { setOpen(null); onRefresh(); }} />}
+      {open && <MedicinesDialog diagnosis={open} canEdit={canEdit} onClose={() => { setOpen(null); onRefresh(); }} />}
       {editing && (
         <DiagnosisDialog
           diagnosis={editing === "new" ? null : editing}
@@ -273,7 +277,7 @@ function DiagnosisDialog({
   );
 }
 
-function MedicinesDialog({ diagnosis, onClose }: { diagnosis: DiagnosisRow; onClose: () => void }) {
+function MedicinesDialog({ diagnosis, canEdit, onClose }: { diagnosis: DiagnosisRow; canEdit: boolean; onClose: () => void }) {
   const queryClient = useQueryClient();
   const key = ["admin", "icd10", "medicines", diagnosis.id];
   const data = useQuery({ queryKey: key, queryFn: () => diagnosisMedicines(diagnosis.id) });
@@ -291,7 +295,7 @@ function MedicinesDialog({ diagnosis, onClose }: { diagnosis: DiagnosisRow; onCl
       <div className="space-y-4">
         {error && <Notice tone="error">{error}</Notice>}
         {doneText && <Notice>{doneText}</Notice>}
-        <ProductPicker disabled={busy} onPick={(p) => link.mutate(p.id)} />
+        {canEdit && <ProductPicker disabled={busy} onPick={(p) => link.mutate(p.id)} />}
         <div>
           <p className="mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-text-secondary">
             Linked medicines ({data.data?.links.length ?? 0})
@@ -308,9 +312,11 @@ function MedicinesDialog({ diagnosis, onClose }: { diagnosis: DiagnosisRow; onCl
                     {l.product.atcCode ? ` · ${l.product.atcCode}` : ""} · {l.source === "STG" ? "from the guideline" : "added by hand"}
                   </span>
                 </span>
-                <button type="button" disabled={busy} aria-label={`Remove ${l.product.name}`} onClick={() => unlink.mutate(l.product.id)} className="rounded-md p-1.5 text-critical-600 hover:bg-critical-50">
-                  <Trash2 className="size-4" aria-hidden />
-                </button>
+                {canEdit && (
+                  <button type="button" disabled={busy} aria-label={`Remove ${l.product.name}`} onClick={() => unlink.mutate(l.product.id)} className="rounded-md p-1.5 text-critical-600 hover:bg-critical-50">
+                    <Trash2 className="size-4" aria-hidden />
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -320,7 +326,7 @@ function MedicinesDialog({ diagnosis, onClose }: { diagnosis: DiagnosisRow; onCl
             <p className="mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-text-secondary">Guideline lines to review</p>
             <ul className="space-y-2">
               {data.data?.toReview.map((line) => (
-                <ReviewLine key={line.id} line={line} onDone={(text) => { setError(null); setDoneText(text); void queryClient.invalidateQueries({ queryKey: key }); }} />
+                <ReviewLine key={line.id} line={line} canEdit={canEdit} onDone={(text) => { setError(null); setDoneText(text); void queryClient.invalidateQueries({ queryKey: key }); }} />
               ))}
             </ul>
           </div>
@@ -332,7 +338,7 @@ function MedicinesDialog({ diagnosis, onClose }: { diagnosis: DiagnosisRow; onCl
 
 // ------------------------------------------------------------------- review
 
-function ReviewTab({ onRefresh }: { onRefresh: () => void }) {
+function ReviewTab({ canEdit, onRefresh }: { canEdit: boolean; onRefresh: () => void }) {
   const [status, setStatus] = useState<LineStatusFilter>("TO_REVIEW");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
@@ -371,7 +377,7 @@ function ReviewTab({ onRefresh }: { onRefresh: () => void }) {
       )}
       <ul className="space-y-2">
         {(list.data?.items ?? []).map((line) => (
-          <ReviewLine key={line.id} line={line} showDiagnosis onDone={(text) => { setDone(text); void list.refetch(); onRefresh(); }} />
+          <ReviewLine key={line.id} line={line} canEdit={canEdit} showDiagnosis onDone={(text) => { setDone(text); void list.refetch(); onRefresh(); }} />
         ))}
       </ul>
       {list.data && (
@@ -384,7 +390,7 @@ function ReviewTab({ onRefresh }: { onRefresh: () => void }) {
 }
 
 // onDone gets what happened, for the list to show: the line itself may leave the list.
-function ReviewLine({ line, showDiagnosis, onDone }: { line: GuidelineLine; showDiagnosis?: boolean; onDone: (text: string) => void }) {
+function ReviewLine({ line, canEdit, showDiagnosis, onDone }: { line: GuidelineLine; canEdit: boolean; showDiagnosis?: boolean; onDone: (text: string) => void }) {
   const [choosing, setChoosing] = useState(false);
   const [message, setMessage] = useState<{ tone: "info" | "error"; text: string } | null>(null);
   const resolve = useMutation({
@@ -398,7 +404,7 @@ function ReviewLine({ line, showDiagnosis, onDone }: { line: GuidelineLine; show
     },
     onError: (e) => setMessage({ tone: "error", text: errorText(e, "Not saved.") }),
   });
-  const open = line.status === "SUGGESTED" || line.status === "UNMATCHED";
+  const open = canEdit && (line.status === "SUGGESTED" || line.status === "UNMATCHED");
   return (
     <li className="rounded-xl border border-border-subtle p-3">
       {showDiagnosis && (
@@ -435,7 +441,7 @@ function ReviewLine({ line, showDiagnosis, onDone }: { line: GuidelineLine; show
             <X className="size-4" aria-hidden /> Ignore
           </Button>
         )}
-        {line.status === "IGNORED" && (
+        {canEdit && line.status === "IGNORED" && (
           <Button variant="secondary" disabled={resolve.isPending} onClick={() => resolve.mutate({ action: "REOPEN" })}>
             Reopen
           </Button>

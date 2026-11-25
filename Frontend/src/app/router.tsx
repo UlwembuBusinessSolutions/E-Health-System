@@ -18,6 +18,7 @@ import { ReceptionLayout } from "@/reception/ReceptionLayout";
 import { ManualTokenPage } from "@/reception/ManualTokenPage";
 import { VitalsPage } from "@/clinical/VitalsPage";
 import { PatientCarePage } from "@/clinical/patient-care/PatientCarePage";
+import { MedicinesAllergiesPage } from "@/clinical/reference/MedicinesAllergiesPage";
 import { VitalsPrintPage } from "@/patient/VitalsPrintPage";
 import { ProgressNotesPrintPage } from "@/clinical/patient-care/ProgressNotes";
 import { OrganizationSettingsPage } from "@/settings/OrganizationSettingsPage";
@@ -212,6 +213,8 @@ export function AppRouter() {
         {/* Clinical Services -> Patient Care: open to everyone like Vitals; only
             clinical staff can change anything (the page and the server check). */}
         <Route path="clinical/patient-care" element={<PatientCarePage />} />
+        {/* ICD-10 conditions, Link medicine, Allergies: the page checks who may see and change them, and so does the server. */}
+        <Route path="clinical/medicines-allergies" element={<MedicinesAllergiesPage />} />
         <Route
           path="clinical/vitals"
           element={

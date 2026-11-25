@@ -25,6 +25,19 @@ export const CLINICIAN_DASHBOARD_ROLES = new Set([
   "Occupational Health Practitioner",
 ]);
 
+// Medicines & allergies (ICD-10 conditions, Link medicine, Allergies): who
+// can see them and who can change them - exactly ReferenceDataController's
+// VIEW_ROLES and EDIT_ROLES on the server.
+export const REFERENCE_EDIT_ROLES = new Set(["ORG_ADMIN", "Doctor", "Clinician", "Pharmacist", "Pharmacy Manager"]);
+export const REFERENCE_VIEW_ROLES = new Set([
+  ...REFERENCE_EDIT_ROLES,
+  "Professional Nurse",
+  "Nurse",
+  "Occupational Nurse",
+  "Occupational Health Practitioner",
+  "Pharmacist Assistant",
+]);
+
 export function usesClinicianDashboard(role: string | undefined): boolean {
   return role !== undefined && CLINICIAN_DASHBOARD_ROLES.has(role);
 }

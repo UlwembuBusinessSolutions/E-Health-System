@@ -35,6 +35,8 @@ import { useAuth } from "@/auth/AuthContext";
 import { getTenantSlug } from "@/shared/api/auth";
 import { getOrganizationSelf } from "@/shared/api/organization";
 import { CalendarDays } from "lucide-react";
+import { BookOpenCheck } from "lucide-react";
+import { REFERENCE_VIEW_ROLES } from "@/auth/roles";
 
 function initials(firstName: string, lastName: string): string {
   return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
@@ -190,6 +192,10 @@ export function Sidebar() {
       children: [
         { to: "/app/clinical/vitals", label: "Vitals", icon: HeartPulse },
         { to: "/app/clinical/patient-care", label: "Patient Care", icon: NotebookPen },
+        // ICD-10 conditions, Link medicine and Allergies, kept by doctors and pharmacists.
+        ...(user?.role && REFERENCE_VIEW_ROLES.has(user.role)
+          ? [{ to: "/app/clinical/medicines-allergies", label: "Medicines & allergies", icon: BookOpenCheck }]
+          : []),
       ],
     },
     { to: "/app/sync", label: "Sync", icon: RefreshCw, end: false }, // OFFLINE
