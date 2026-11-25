@@ -135,7 +135,7 @@ public class OpeningStockService {
                                                                     PharmacyStockLocation location,
                                                                     UUID actorUserId, String actorName) {
         PharmacyProduct product = check.product();
-        productService.getOrCreateAssortment(product.getId(), facility.getId(), null, null);
+        productService.ensureStocked(product.getId(), facility.getId());
         ExpiryPrecision precision = check.expiry() == null ? null : ExpiryPrecision.DAY;
         PharmacyBatch batch = batchResolver.resolve(product, product.getManufacturer(), check.lot(), check.expiry(),
                 precision, actorUserId, actorName);

@@ -1,22 +1,15 @@
 import { VisitTimingPanel } from "./VisitTimingPanel";
-import { generateUUID } from "../utils/uuid";
 import { PatientVisitsTab } from "./PatientVisitsTab";
 import { createPortal } from "react-dom";
 import { VitalsOverview } from "./VitalsOverview";
 import { PatientConsultationTab } from "./PatientConsultationTab";
-import { AdditionalVitalsForm, AdditionalVitalsSummary, EMPTY_ADDITIONAL_VITALS, additionalPayload, type AdditionalVitalsState } from "./AdditionalVitals";
+import { AdditionalVitalsSummary } from "./AdditionalVitals";
 import { useEffect, useRef, useState, type ChangeEvent, type ComponentType, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import clsx from "clsx";
 import {
-  Activity,
-  ArrowRight,
-  ClipboardCheck,
-  Gauge,
-  Thermometer,
-  Wind,
   Archive,
   ArrowLeft,
   ArrowRightLeft,
@@ -79,41 +72,29 @@ import { getFacilities } from "@/shared/api/facilities";
 import { printQueueTicket } from "@/shared/lib/printTicket";
 import { printVitalsReading } from "@/shared/lib/printVitals";
 import { printPrescription } from "@/shared/lib/printPrescription";
-import {
-  AVPU_OPTIONS,
-  DISCRIMINATOR_OPTIONS,
-  MOBILITY_OPTIONS,
-  OXYGEN_SUPPORT_OPTIONS,
-  SCORING_PROFILE_OPTIONS,
-  TRIAGE_COLOUR_OPTIONS,
-  VitalsDetailContent,
-} from "./VitalsDetailContent";
-import {
-  captureTriage,
-  getPatientVitalsHistory,
-  getTriageHistory,
-  type Avpu,
-  type CaptureTriagePayload,
-  type Mobility,
-  type OxygenSupport,
-  type ScoringProfile,
-  type TriageAssessment,
-  type TriageColour,
-  type TriageDiscriminator,
-} from "@/shared/api/triage";
+import { AVPU_OPTIONS, MOBILITY_OPTIONS, VitalsDetailContent } from "./VitalsDetailContent";
+import { getPatientVitalsHistory, getTriageHistory, RECAPTURE_REASON_LABEL, type TriageAssessment } from "@/shared/api/triage";
 import { ApiError } from "@/shared/api/client";
 import { useAuth } from "@/auth/AuthContext";
 import { canTakeVitals } from "@/auth/roles";
+import { FirstVisitForms } from "@/clinical/patient-care/FirstVisitTab";
+import { ConsultationNotesList } from "@/clinical/patient-care/ConsultationNotesList";
 import { Card } from "@/shared/components/Card";
 import { Button } from "@/shared/components/Button";
 import { Input } from "@/shared/components/Input";
 import { Select } from "@/shared/components/Select";
-import { Switch } from "@/shared/components/Switch";
 import { SignaturePad } from "@/shared/components/SignaturePad";
 import { TriageColourBadge } from "@/shared/components/TriageColourBadge";
 import { StatusPill } from "@/shared/components/StatusPill";
 import { useToast } from "@/shared/components/toast/ToastProvider";
 import { FingerprintsCard } from "@/shared/fingerprint/FingerprintsCard";
+import { useServiceStreams } from "@/shared/lib/useServiceStreams";
+import { RegistrationDetailsCard } from "./RegistrationDetailsCard";
+import { RegistrationChecklist, type ChecklistSection } from "./RegistrationChecklist";
+import { ContactDetailsForm } from "./ContactDetailsForm";
+import { GENDER_OPTIONS, optionLabel } from "@/shared/lib/patientOptions";
+import { PROFILE_FIELD_LABEL, citizenshipText, fullAddress, usePatientClinics, usePatientProfile } from "./patientProfileView";
+import { MEDICAL_AID_PROVIDERS_KEY, useMedicalAidSuggestions } from "@/shared/lib/useMedicalAidSuggestions";
 
 
 const VISIT_TYPE_OPTIONS: { value: VisitType; label: string }[] = [
@@ -121,200 +102,6 @@ const VISIT_TYPE_OPTIONS: { value: VisitType; label: string }[] = [
   { value: "FOLLOW_UP", label: "Follow-up visit" },
 ];
 
-const SERVICE_STREAM_OPTIONS: { value: ServiceStream; label: string }[] = [
-  { value: "GENERAL", label: "General / acute care" },
-  { value: "CHRONIC_CARE", label: "Chronic care" },
-  { value: "MATERNAL_CHILD", label: "Maternal & child health" },
-  { value: "OCCUPATIONAL_HEALTH", label: "Occupational health" },
-];
-
-function isPaediatric(dateOfBirth?: string): boolean {
-  if (!dateOfBirth) return false;
-  const birth = new Date(`${dateOfBirth}T00:00:00`);
-  const today = new Date();
-  let age = today.getFullYear() - birth.getFullYear();
-  if (today < new Date(today.getFullYear(), birth.getMonth(), birth.getDate())) age -= 1;
-  return age < 13;
-}
-
-interface VitalsFormState {
-  additional: AdditionalVitalsState;
-  emergencySign: boolean;
-  emergencySignNote: string;
-  respiratoryRate: string;
-  heartRate: string;
-  systolicBp: string;
-  diastolicBp: string;
-  temperatureCelsius: string;
-  spo2Percent: string;
-  oxygenSupport: OxygenSupport;
-  oxygenDevice: string;
-  oxygenFlowLpm: string;
-  avpu: Avpu | "";
-  mobility: Mobility | "";
-  painScore: string;
-  painScale: string;
-  presentingComplaint: string;
-  discriminators: TriageDiscriminator[];
-  scoringProfileOverride: ScoringProfile | "";
-  confirmOutOfRange: boolean;
-  clinicianConfirmedColour: TriageColour | "";
-  colourConfirmationReason: string;
-}
-
-const EMPTY_VITALS_FORM: VitalsFormState = {
-  additional: EMPTY_ADDITIONAL_VITALS,
-  emergencySign: false,
-  emergencySignNote: "",
-  respiratoryRate: "",
-  heartRate: "",
-  systolicBp: "",
-  diastolicBp: "",
-  temperatureCelsius: "",
-  spo2Percent: "",
-  oxygenSupport: "ROOM_AIR",
-  oxygenDevice: "",
-  oxygenFlowLpm: "",
-  avpu: "",
-  mobility: "",
-  painScore: "",
-  painScale: "",
-  presentingComplaint: "",
-  discriminators: [],
-  scoringProfileOverride: "",
-  confirmOutOfRange: false,
-  clinicianConfirmedColour: "",
-  colourConfirmationReason: "",
-};
-
-// "" means not entered — distinct from 0, which is a real (if extreme)
-// reading. Sending undefined for a blank field is what lets the backend's
-// own required-vitals validation (TriageService.requireVitalsForScoring())
-// tell "not measured" apart from "measured as zero," rather than this page
-// silently turning a blank box into a false 0.
-function numberOrUndefined(value: string): number | undefined {
-  if (value.trim() === "") return undefined;
-  const parsed = Number(value);
-  return Number.isNaN(parsed) ? undefined : parsed;
-}
-
-function unusualVitals(form: VitalsFormState): string[] {
-  const warnings: string[] = [];
-  const check = (raw: string, minimum: number, maximum: number, label: string) => {
-    if (!raw) return;
-    const value = Number(raw);
-    if (Number.isFinite(value) && (value < minimum || value > maximum)) warnings.push(`${label}: ${raw}`);
-  };
-  check(form.respiratoryRate, 1, 100, "Respiratory rate");
-  check(form.heartRate, 20, 300, "Heart rate");
-  check(form.systolicBp, 40, 300, "Systolic BP");
-  check(form.diastolicBp, 20, 200, "Diastolic BP");
-  check(form.temperatureCelsius, 25, 45, "Temperature");
-  check(form.spo2Percent, 50, 100, "SpO2");
-  if (Number(form.additional.weightKg) > 0) check(form.additional.weightKg, 0.2, 500, "Weight (kg)");
-  if (Number(form.additional.heightCm) > 0) check(form.additional.heightCm, 10, 250, "Height (cm)");
-  if (Number(form.additional.glucoseMmolL) > 0) check(form.additional.glucoseMmolL, 0.1, 100, "Glucose (mmol/L)");
-  if (Number(form.additional.haemoglobinGdl) > 0) check(form.additional.haemoglobinGdl, 0.1, 30, "Haemoglobin (g/dL)");
-  return warnings;
-}
-
-// Every field a vitals capture can be rejected for. The ids these build
-// (`vitals-heartRate`) are what the summary alert's links focus, so each one
-// must match the id handed to that field's control — including the ones
-// AdditionalVitalsForm renders, which is why it takes idPrefix="vitals".
-export type VitalsFieldKey =
-  | "emergencySignNote"
-  | "respiratoryRate"
-  | "heartRate"
-  | "systolicBp"
-  | "temperatureCelsius"
-  | "avpu"
-  | "mobility"
-  | "traumaPresent"
-  | "weightKg"
-  | "heightCm"
-  | "glucoseMmolL"
-  | "haemoglobinGdl"
-  | "confirmOutOfRange"
-  | "clinicianConfirmedColour"
-  | "colourConfirmationReason";
-
-export type VitalsFieldErrors = Partial<Record<VitalsFieldKey, string>>;
-
-export const vitalsFieldId = (key: VitalsFieldKey) => `vitals-${key}`;
-
-// What the summary alert calls each field — the on-screen label, so the line
-// a nurse reads names the box they are looking for.
-const VITALS_FIELD_LABELS: Record<VitalsFieldKey, string> = {
-  emergencySignNote: "Emergency sign",
-  respiratoryRate: "Respiratory rate",
-  heartRate: "Heart rate",
-  systolicBp: "Systolic BP",
-  temperatureCelsius: "Temperature",
-  avpu: "AVPU",
-  mobility: "Mobility",
-  traumaPresent: "Injury within the past 48 hours",
-  weightKg: "Weight",
-  heightCm: "Height / length",
-  glucoseMmolL: "Blood glucose",
-  haemoglobinGdl: "Haemoglobin",
-  confirmOutOfRange: "Unusual measurement confirmation",
-  clinicianConfirmedColour: "Clinician-confirmed final colour",
-  colourConfirmationReason: "Paediatric colour reason",
-};
-
-const REQUIRED_VITALS: ReadonlyArray<[VitalsFieldKey, keyof VitalsFormState, string]> = [
-  ["respiratoryRate", "respiratoryRate", "Enter the respiratory rate."],
-  ["heartRate", "heartRate", "Enter the heart rate."],
-  ["systolicBp", "systolicBp", "Enter the systolic BP."],
-  ["temperatureCelsius", "temperatureCelsius", "Enter the temperature."],
-  ["avpu", "avpu", "Select the level of consciousness."],
-  ["mobility", "mobility", "Select how the patient is moving."],
-];
-
-// Collects EVERY problem in one pass, keyed by field, rather than returning
-// at the first one: a nurse who left three boxes empty should be told that
-// once, with all three marked, instead of discovering them one failed save
-// at a time. Pure, so the caller can re-derive it on each keystroke and have
-// each message clear itself the moment its field is fixed.
-export function validateVitalsForm(form: VitalsFormState, paediatric: boolean): VitalsFieldErrors {
-  const errors: VitalsFieldErrors = {};
-
-  if (form.emergencySign) {
-    if (!form.emergencySignNote.trim()) errors.emergencySignNote = "Describe the emergency sign observed.";
-  } else {
-    for (const [key, field, message] of REQUIRED_VITALS) {
-      if (!form[field]) errors[key] = message;
-    }
-    if (!form.additional.traumaPresent) {
-      errors.traumaPresent = "Select whether an injury occurred within the past 48 hours.";
-    }
-    if (paediatric && (!form.clinicianConfirmedColour || !form.colourConfirmationReason.trim())) {
-      if (!form.clinicianConfirmedColour) {
-        errors.clinicianConfirmedColour = "Select the clinician-confirmed paediatric triage colour.";
-      }
-      if (!form.colourConfirmationReason.trim()) {
-        errors.colourConfirmationReason = "Give the clinical basis for that colour.";
-      }
-    }
-  }
-
-  // Kept wording the smoke test asserts on ("numbers greater than zero"),
-  // but now attached to the measurement that is actually wrong.
-  for (const key of ["weightKg", "heightCm", "glucoseMmolL", "haemoglobinGdl"] as const) {
-    const value = form.additional[key];
-    if (value !== "" && (!Number.isFinite(Number(value)) || Number(value) <= 0)) {
-      errors[key] = "Enter numbers greater than zero, or leave blank.";
-    }
-  }
-
-  const warnings = unusualVitals(form);
-  if (warnings.length > 0 && !form.confirmOutOfRange) {
-    errors.confirmOutOfRange = `Confirm the unusual measurements before saving: ${warnings.join(", ")}.`;
-  }
-
-  return errors;
-}
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" });
@@ -371,13 +158,14 @@ const RELATIONSHIP_LABEL: Record<GuardianRelationship, string> = {
 const FIELD_LABEL: Record<string, string> = {
   firstName: "First name",
   lastName: "Last name",
-  address: "Address",
+  address: "Street address",
   contactNumber: "Contact number",
   email: "Email",
   medicalAidProvider: "Medical aid provider",
   medicalAidNumber: "Medical aid number",
   passportNumber: "Passport number",
   passportExpiry: "Passport expiry",
+  ...PROFILE_FIELD_LABEL,
 };
 
 function formatFileSize(bytes: number): string {
@@ -412,6 +200,17 @@ function Field({ label, value }: { label: string; value: string }) {
   );
 }
 
+// One labelled group of the Demographics card (Identity, Contact details,
+// Home address, ...), so related details sit together.
+function FieldGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="border-t border-border-subtle pt-4 first:border-t-0 first:pt-0">
+      <h3 className="mb-3 text-[13.5px] font-semibold text-text-primary">{title}</h3>
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
+    </section>
+  );
+}
+
 // One condensed row per earlier reading — the same fields latestVitals
 // shows in full, folded into a single line since these are here for
 // context/trend, not as the active reading someone's acting on right now.
@@ -442,7 +241,7 @@ function VitalsHistoryRow({
           <p className="flex items-center gap-2 text-sm font-semibold text-text-primary"><HeartPulse className="size-4 text-brand-600" aria-hidden />{formatDateTime(assessment.observedAt)}</p>
           <div className="flex items-center gap-2">
             {assessment.tewsScore != null && <span className="text-xs font-medium text-text-secondary">TEWS {assessment.tewsScore}</span>}
-            <TriageColourBadge colour={assessment.finalColour} />
+            {assessment.finalColour && <TriageColourBadge colour={assessment.finalColour} />}
             <Eye className="size-3.5 text-text-secondary" aria-hidden />
           </div>
         </div>
@@ -450,6 +249,7 @@ function VitalsHistoryRow({
         <p className="mt-0.5 text-[12px] text-text-secondary">
           Captured {formatDateTime(assessment.observedAt)}
           {capturedByName && ` · by ${capturedByName}`}
+          {assessment.recaptureReason && ` · retaken (${RECAPTURE_REASON_LABEL[assessment.recaptureReason].toLowerCase()})`}
           {assessment.status === "SUPERSEDED" && " · superseded"}
           {assessment.status === "ENTERED_IN_ERROR" && " · entered in error"}
           {assessment.overrideReason && " · colour manually overridden"}
@@ -825,6 +625,7 @@ export function PatientDetailPage() {
   const { user } = useAuth();
   const isOrgAdmin = user?.role === "ORG_ADMIN";
   const canCaptureVitals = canTakeVitals(user?.role);
+  const navigate = useNavigate();
   // Starting a visit stays outside the tabs below — it's a primary action
   // relevant no matter which tab someone's looking at, not "content" that
   // should hide when the Vitals tab (a different, cross-visit view of the
@@ -832,14 +633,22 @@ export function PatientDetailPage() {
   // ?tab=consultation opens straight onto the consultation, e.g. from the list of unsigned ones;
   // ?tab=medication onto the prescriptions, e.g. from a pharmacy message on the Dashboard.
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState<"overview" | "vitals" | "consultation" | "medication" | "visits">(() => {
+  // ?tab=first-visit onto the patient's First Visit profile.
+  const [activeTab, setActiveTab] = useState<"overview" | "vitals" | "consultation" | "medication" | "visits" | "first-visit" | "clinical-notes">(() => {
     const tab = searchParams.get("tab");
-    return tab === "consultation" || tab === "medication" ? tab : "overview";
+    return tab === "consultation" || tab === "medication" || tab === "visits" || tab === "vitals" || tab === "first-visit" || tab === "clinical-notes"
+      ? tab
+      : "overview";
   });
   const [isStartingVisit, setIsStartingVisit] = useState(false);
   const [facilityId, setFacilityId] = useState("");
   const [visitType, setVisitType] = useState<VisitType | "">("");
   const [serviceStream, setServiceStream] = useState<ServiceStream | "">("");
+  const streams = useServiceStreams();
+  const serviceStreamOptions = streams.active.map((stream) => ({
+    value: stream.code,
+    label: `${stream.name} (${stream.ticketLetter})`,
+  }));
   const [visitError, setVisitError] = useState<string | null>(null);
   const [startedVisit, setStartedVisit] = useState<VisitWithToken | null>(null);
   const [isArchiving, setIsArchiving] = useState(false);
@@ -988,40 +797,10 @@ export function PatientDetailPage() {
   const linkedVisitId = searchParams.get("visitId");
   const activeVisitId = startedVisit?.visit.id ?? linkedVisitId ?? null;
 
-  const [isCapturingVitals, setIsCapturingVitals] = useState(false);
-  const [vitalsForm, setVitalsForm] = useState<VitalsFormState>(EMPTY_VITALS_FORM);
-  const [vitalsError, setVitalsError] = useState<string | null>(null);
-  // Bumped on every Save press. Nothing is marked wrong before the first
-  // press — a half-filled form a nurse is still working through shouldn't be
-  // covered in red — and bumping it again on a repeat press is what re-takes
-  // focus for a nurse who pressed Save a second time without fixing anything.
-  const [vitalsAttempt, setVitalsAttempt] = useState(0);
-  const vitalsErrorRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (vitalsError || vitalsAttempt > 0) {
-      vitalsErrorRef.current?.focus({ preventScroll: true });
-      vitalsErrorRef.current?.scrollIntoView({ block: "nearest" });
-    }
-  }, [vitalsError, vitalsAttempt]);
-
-  // "Take vitals" sits in the page header and on the patient timeline, both of
-  // which can leave the card itself below the fold — the nurse pressed the
-  // button and nothing visibly happened. Bring the card up the way the booking
-  // form does, and keep the jump instant for anyone who asked for less motion
-  // (scrollIntoView's smooth behaviour ignores that preference on its own).
+  // The vitals card (Overview and Vitals tabs). Vitals are taken on Clinical
+  // Services -> Vitals; Take vitals opens it for this visit.
   const vitalsCardRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!isCapturingVitals) return;
-    const reduceMotion = window.matchMedia
-      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    vitalsCardRef.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
-  }, [isCapturingVitals]);
-  // One key per open of the form, not one per keystroke — a genuine new
-  // capture (form dismissed and reopened) gets a fresh key, while retrying
-  // the same submission (the mutation firing again for the same click)
-  // reuses it, which is the whole point of idempotencyKey server-side.
-  //const [vitalsIdempotencyKey, setVitalsIdempotencyKey] = useState(() => generateUUID());
-  const [vitalsIdempotencyKey, setVitalsIdempotencyKey] = useState(() => generateUUID());
+  const vitalsPageLink = activeVisitId ? `/app/clinical/vitals?visitId=${activeVisitId}` : "/app/clinical/vitals";
 
   const vitalsHistoryQuery = useQuery({
     queryKey: ["triage-history", activeVisitId],
@@ -1040,93 +819,6 @@ export function PatientDetailPage() {
   // above it.
   const earlierVitals = vitalsHistory.filter((a) => a.id !== latestVitals?.id).reverse();
   const [showVitalsHistory, setShowVitalsHistory] = useState(false);
-
-  // Hoisted out of the submit handler so the form's own paediatric-only
-  // fields and the validator agree on one answer.
-  const vitalsPaediatric = vitalsForm.scoringProfileOverride
-    ? vitalsForm.scoringProfileOverride.startsWith("PAEDIATRIC")
-    : isPaediatric(patientQuery.data?.dateOfBirth);
-
-  // Derived, not stored: re-running the pure validator each render is what
-  // makes a message disappear as soon as its field is filled in, with no
-  // per-field onChange bookkeeping to forget.
-  const vitalsFieldErrors: VitalsFieldErrors =
-    vitalsAttempt > 0 ? validateVitalsForm(vitalsForm, vitalsPaediatric) : {};
-  const vitalsProblems = (Object.keys(vitalsFieldErrors) as VitalsFieldKey[]).map(
-    (key) => [key, vitalsFieldErrors[key] as string] as const,
-  );
-
-  // The summary lists a field; clicking it should put the cursor in that box,
-  // wherever it sits in a form this long (including inside the collapsed
-  // "Additional measurements" section, hence scrolling it into the middle).
-  const focusVitalsField = (key: VitalsFieldKey) => {
-    const field = document.getElementById(vitalsFieldId(key));
-    field?.scrollIntoView({ block: "center" });
-    field?.focus({ preventScroll: true });
-  };
-
-  const captureVitals = useMutation({
-    mutationFn: (payload: CaptureTriagePayload) => captureTriage(activeVisitId as string, payload),
-    onSuccess: (assessment) => {
-      queryClient.setQueryData<TriageAssessment[]>(["triage-history", activeVisitId], (history = []) => [
-        ...history.filter((item) => item.id !== assessment.id), assessment,
-      ]);
-      setVitalsError(null);
-      setVitalsAttempt(0);
-      showToast("Vitals saved.", "success");
-      setIsCapturingVitals(false);
-      setVitalsForm(EMPTY_VITALS_FORM);
-      //setVitalsIdempotencyKey(generateUUID());
-      setVitalsIdempotencyKey(generateUUID());
-      queryClient.invalidateQueries({ queryKey: ["triage-history", activeVisitId] });
-      queryClient.invalidateQueries({ queryKey: ["patient-vitals-history"] });
-    },
-    onError: (error) => {
-      setVitalsError(error instanceof ApiError ? error.message : "Couldn't save those vitals. Try again.");
-    },
-  });
-
-  const handleCaptureVitals = () => {
-    setVitalsError(null);
-    setVitalsAttempt((attempt) => attempt + 1);
-    // vitalsFieldErrors is derived from the same validator, so this check and
-    // what the nurse sees marked on the form can never disagree.
-    if (Object.keys(validateVitalsForm(vitalsForm, vitalsPaediatric)).length > 0) return;
-    captureVitals.mutate({
-      additionalObservations: additionalPayload(vitalsForm.additional),
-      emergencySign: vitalsForm.emergencySign,
-      emergencySignNote: vitalsForm.emergencySignNote.trim() || undefined,
-      scoringProfileOverride: vitalsForm.scoringProfileOverride || undefined,
-      respiratoryRate: numberOrUndefined(vitalsForm.respiratoryRate),
-      heartRate: numberOrUndefined(vitalsForm.heartRate),
-      systolicBp: numberOrUndefined(vitalsForm.systolicBp),
-      diastolicBp: numberOrUndefined(vitalsForm.diastolicBp),
-      temperatureCelsius: numberOrUndefined(vitalsForm.temperatureCelsius),
-      spo2Percent: numberOrUndefined(vitalsForm.spo2Percent),
-      oxygenSupport: vitalsForm.oxygenSupport,
-      oxygenDevice: vitalsForm.oxygenSupport === "SUPPLEMENTAL" ? vitalsForm.oxygenDevice.trim() || undefined : undefined,
-      oxygenFlowLpm: vitalsForm.oxygenSupport === "SUPPLEMENTAL" ? numberOrUndefined(vitalsForm.oxygenFlowLpm) : undefined,
-      avpu: vitalsForm.avpu || undefined,
-      mobility: vitalsForm.mobility || undefined,
-      painScore: numberOrUndefined(vitalsForm.painScore),
-      painScale: vitalsForm.painScale.trim() || undefined,
-      presentingComplaint: vitalsForm.presentingComplaint.trim() || undefined,
-      discriminators: vitalsForm.discriminators,
-      idempotencyKey: vitalsIdempotencyKey,
-      confirmOutOfRange: vitalsForm.confirmOutOfRange,
-      clinicianConfirmedColour: vitalsForm.clinicianConfirmedColour || undefined,
-      colourConfirmationReason: vitalsForm.colourConfirmationReason.trim() || undefined,
-    });
-  };
-
-  const toggleDiscriminator = (value: TriageDiscriminator) => {
-    setVitalsForm((form) => ({
-      ...form,
-      discriminators: form.discriminators.includes(value)
-        ? form.discriminators.filter((d) => d !== value)
-        : [...form.discriminators, value],
-    }));
-  };
 
   const patient = patientQuery.data;
 
@@ -1186,8 +878,8 @@ export function PatientDetailPage() {
   const vitalsCard = patient && !patient.archived ? (
     <Card ref={vitalsCardRef} className="mb-6 scroll-mt-24 p-6">
                 <div className="mb-4 flex items-center justify-between gap-3">
-                  <h2 className="text-[14.5px] font-semibold text-text-primary">Vitals / triage</h2>
-                  {latestVitals && !isCapturingVitals && <TriageColourBadge colour={latestVitals.finalColour} />}
+                  <h2 className="text-[14.5px] font-semibold text-text-primary">Vitals</h2>
+                  {latestVitals?.finalColour && <TriageColourBadge colour={latestVitals.finalColour} />}
                 </div>
   
                 {!activeVisitId ? (
@@ -1207,365 +899,29 @@ export function PatientDetailPage() {
                       </Button>
                     )}
                   </div>
-                ) : isCapturingVitals ? (
-                  <>
-                    <p className="mb-4 text-[13px] leading-relaxed text-text-secondary">
-                      Fields marked <span className="font-semibold text-danger-500">*</span> are required for triage.
-                      You can leave optional measurements blank if they were not taken.
-                    </p>
-  
-                    <label className="mb-4 flex items-center gap-3 rounded-lg border border-danger-500/25 bg-danger-50 px-3.5 py-3">
-                      <Switch
-                        checked={vitalsForm.emergencySign}
-                        onChange={(checked) => setVitalsForm((f) => ({ ...f, emergencySign: checked }))}
-                        label="Emergency sign present"
-                      />
-                      <span className="text-[13.5px] font-medium text-danger-600">
-                        Emergency sign present — assigns Red immediately, skips the vitals below
-                      </span>
-                    </label>
-  
-                    {vitalsForm.emergencySign ? (
-                      <label className="flex flex-col gap-1.5">
-                        <span className="text-[13px] font-medium text-text-primary">
-                          What emergency sign was observed? <span className="text-danger-500">*</span>
-                        </span>
-                        <textarea
-                          id={vitalsFieldId("emergencySignNote")}
-                          aria-invalid={!!vitalsFieldErrors.emergencySignNote}
-                          aria-describedby={
-                            vitalsFieldErrors.emergencySignNote ? `${vitalsFieldId("emergencySignNote")}-error` : undefined
-                          }
-                          className={clsx(
-                            "min-h-[70px] rounded-lg border bg-surface-base px-3 py-2 text-[13.5px] text-text-primary outline-none",
-                            vitalsFieldErrors.emergencySignNote
-                              ? "border-danger-500 focus:border-danger-500"
-                              : "border-border-default focus:border-brand-500",
-                          )}
-                          value={vitalsForm.emergencySignNote}
-                          onChange={(e) => setVitalsForm((f) => ({ ...f, emergencySignNote: e.target.value }))}
-                          placeholder="e.g. Airway obstruction, unresponsive, active seizure…"
-                        />
-                        {vitalsFieldErrors.emergencySignNote && (
-                          <p id={`${vitalsFieldId("emergencySignNote")}-error`} className="text-[13px] text-danger-500">
-                            {vitalsFieldErrors.emergencySignNote}
-                          </p>
-                        )}
-                      </label>
-                    ) : (
-                      <div className="flex flex-col gap-4">
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                          <Input
-                            label="Respiratory rate (breaths/min)"
-                            icon={<Wind className="size-4" aria-hidden />}
-                            required
-                            id={vitalsFieldId("respiratoryRate")}
-                            error={vitalsFieldErrors.respiratoryRate}
-                            type="number"
-                            value={vitalsForm.respiratoryRate}
-                            onChange={(e) => setVitalsForm((f) => ({ ...f, respiratoryRate: e.target.value }))}
-                          />
-                          <Input
-                            label="Heart rate (bpm)"
-                            icon={<HeartPulse className="size-4" aria-hidden />}
-                            required
-                            id={vitalsFieldId("heartRate")}
-                            error={vitalsFieldErrors.heartRate}
-                            type="number"
-                            value={vitalsForm.heartRate}
-                            onChange={(e) => setVitalsForm((f) => ({ ...f, heartRate: e.target.value }))}
-                          />
-                          <Input
-                            label="Temperature (°C)"
-                            required
-                            id={vitalsFieldId("temperatureCelsius")}
-                            error={vitalsFieldErrors.temperatureCelsius}
-                            type="number"
-                            step="0.1"
-                            icon={<Thermometer className="size-4" aria-hidden />}
-                            value={vitalsForm.temperatureCelsius}
-                            onChange={(e) => setVitalsForm((f) => ({ ...f, temperatureCelsius: e.target.value }))}
-                          />
-                          <Input
-                            label="Systolic BP (mmHg)"
-                            icon={<Gauge className="size-4" aria-hidden />}
-                            required
-                            id={vitalsFieldId("systolicBp")}
-                            error={vitalsFieldErrors.systolicBp}
-                            type="number"
-                            value={vitalsForm.systolicBp}
-                            onChange={(e) => setVitalsForm((f) => ({ ...f, systolicBp: e.target.value }))}
-                          />
-                          <Input
-                            label="Diastolic BP (mmHg)"
-                            icon={<Gauge className="size-4" aria-hidden />}
-                            type="number"
-                            value={vitalsForm.diastolicBp}
-                            onChange={(e) => setVitalsForm((f) => ({ ...f, diastolicBp: e.target.value }))}
-                          />
-                          <Input
-                            label="SpO2 (%)"
-                            icon={<Activity className="size-4" aria-hidden />}
-                            type="number"
-                            value={vitalsForm.spo2Percent}
-                            onChange={(e) => setVitalsForm((f) => ({ ...f, spo2Percent: e.target.value }))}
-                          />
-                          <Select
-                            label="AVPU"
-                            required
-                            id={vitalsFieldId("avpu")}
-                            error={vitalsFieldErrors.avpu}
-                            options={AVPU_OPTIONS}
-                            value={vitalsForm.avpu}
-                            onChange={(e) => setVitalsForm((f) => ({ ...f, avpu: e.target.value as Avpu }))}
-                          />
-                          {(vitalsForm.scoringProfileOverride
-                            ? vitalsForm.scoringProfileOverride.startsWith("PAEDIATRIC")
-                            : isPaediatric(patient?.dateOfBirth)) && (
-                            <>
-                              <Select
-                                label="Clinician-confirmed final colour"
-                                required
-                                id={vitalsFieldId("clinicianConfirmedColour")}
-                                error={vitalsFieldErrors.clinicianConfirmedColour}
-                                options={TRIAGE_COLOUR_OPTIONS}
-                                value={vitalsForm.clinicianConfirmedColour}
-                                onChange={(e) => setVitalsForm((f) => ({
-                                  ...f,
-                                  clinicianConfirmedColour: e.target.value as TriageColour,
-                                }))}
-                              />
-                              <Input
-                                label="Paediatric colour reason"
-                                required
-                                id={vitalsFieldId("colourConfirmationReason")}
-                                error={vitalsFieldErrors.colourConfirmationReason}
-                                placeholder="Clinical basis for the selected colour"
-                                value={vitalsForm.colourConfirmationReason}
-                                onChange={(e) => setVitalsForm((f) => ({ ...f, colourConfirmationReason: e.target.value }))}
-                              />
-                            </>
-                          )}
-                          <Select
-                            label="Mobility"
-                            required
-                            id={vitalsFieldId("mobility")}
-                            error={vitalsFieldErrors.mobility}
-                            options={MOBILITY_OPTIONS}
-                            value={vitalsForm.mobility}
-                            onChange={(e) => setVitalsForm((f) => ({ ...f, mobility: e.target.value as Mobility }))}
-                          />
-                          <Select
-                            label="Oxygen"
-                            options={OXYGEN_SUPPORT_OPTIONS}
-                            value={vitalsForm.oxygenSupport}
-                            onChange={(e) =>
-                              setVitalsForm((f) => ({ ...f, oxygenSupport: e.target.value as OxygenSupport }))
-                            }
-                          />
-                          {vitalsForm.oxygenSupport === "SUPPLEMENTAL" && (
-                            <>
-                              <Input
-                                label="Oxygen device"
-                                placeholder="Nasal cannula, face mask…"
-                                value={vitalsForm.oxygenDevice}
-                                onChange={(e) => setVitalsForm((f) => ({ ...f, oxygenDevice: e.target.value }))}
-                              />
-                              <Input
-                                label="Flow rate (L/min)"
-                                type="number"
-                                step="0.1"
-                                value={vitalsForm.oxygenFlowLpm}
-                                onChange={(e) => setVitalsForm((f) => ({ ...f, oxygenFlowLpm: e.target.value }))}
-                              />
-                            </>
-                          )}
-                          <Input
-                            label="Pain score"
-                            type="number"
-                            value={vitalsForm.painScore}
-                            onChange={(e) => setVitalsForm((f) => ({ ...f, painScore: e.target.value }))}
-                          />
-                          <Input
-                            label="Pain scale used"
-                            placeholder="Numeric 0-10, Wong-Baker…"
-                            value={vitalsForm.painScale}
-                            onChange={(e) => setVitalsForm((f) => ({ ...f, painScale: e.target.value }))}
-                          />
-                          <Select
-                            label="Scoring profile"
-                            options={SCORING_PROFILE_OPTIONS}
-                            value={vitalsForm.scoringProfileOverride}
-                            onChange={(e) =>
-                              setVitalsForm((f) => ({ ...f, scoringProfileOverride: e.target.value as ScoringProfile }))
-                            }
-                          />
-                        </div>
-  
-                        <div>
-                          <p className="mb-2 text-[13px] font-medium text-text-primary">
-                            Clinical discriminators (if any apply)
-                          </p>
-                          <div className="flex flex-wrap gap-2">
-                            {DISCRIMINATOR_OPTIONS.map((option) => {
-                              const selected = vitalsForm.discriminators.includes(option.value);
-                              return (
-                                <button
-                                  type="button"
-                                  key={option.value}
-                                  aria-pressed={selected}
-                                  onClick={() => toggleDiscriminator(option.value)}
-                                  className={`rounded-full border px-3 py-1.5 text-[12.5px] font-medium ${
-                                    selected
-                                      ? "border-brand-500 bg-brand-50 text-brand-700"
-                                      : "border-border-strong bg-surface-raised text-text-secondary"
-                                  }`}
-                                >
-                                  {option.label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-  
-                    <AdditionalVitalsForm value={vitalsForm.additional} traumaRequired={!vitalsForm.emergencySign} onChange={additional => setVitalsForm(f => ({ ...f, additional }))} idPrefix="vitals" errors={vitalsFieldErrors} />
-                    <label className="mt-4 flex flex-col gap-1.5">
-                      <span className="text-[13px] font-medium text-text-primary">Presenting complaint</span>
-                      <textarea
-                        className="min-h-[60px] rounded-lg border border-border-default bg-surface-base px-3 py-2 text-[13.5px] text-text-primary outline-none focus:border-brand-500"
-                        value={vitalsForm.presentingComplaint}
-                        onChange={(e) => setVitalsForm((f) => ({ ...f, presentingComplaint: e.target.value }))}
-                        placeholder="Why is the patient here today?"
-                      />
-                    </label>
-  
-                    {unusualVitals(vitalsForm).length > 0 && (
-                      <label
-                        htmlFor={vitalsFieldId("confirmOutOfRange")}
-                        className={clsx(
-                          "mt-4 flex items-start gap-2 rounded-lg border p-3",
-                          vitalsFieldErrors.confirmOutOfRange
-                            ? "border-danger-500 bg-danger-50"
-                            : "border-warning-500/30 bg-warning-50",
-                        )}
-                      >
-                        <input
-                          type="checkbox"
-                          id={vitalsFieldId("confirmOutOfRange")}
-                          aria-invalid={!!vitalsFieldErrors.confirmOutOfRange}
-                          checked={vitalsForm.confirmOutOfRange}
-                          onChange={(e) => setVitalsForm((f) => ({ ...f, confirmOutOfRange: e.target.checked }))}
-                          className="mt-0.5 size-4"
-                        />
-                        <span className="text-[13px] text-text-primary">
-                          <span className="block font-semibold">Unusual measurement confirmation</span>
-                          I repeated or otherwise confirmed these values and want to save them as observed:
-                          {` ${unusualVitals(vitalsForm).join(", ")}`}.
-                        </span>
-                      </label>
-                    )}
-  
-                    {/* One alert for both kinds of failure — the fields the
-                        nurse still has to fix, and a save the server
-                        refused. It keeps role="alert", tabIndex and the
-                        focus/scroll from the save-feedback work, so the
-                        message is on screen on a phone too; what is new is
-                        that it names each field and offers to jump to it,
-                        instead of one sentence listing every required box
-                        whether or not it was the problem. */}
-                    {(vitalsError || vitalsProblems.length > 0) && (
-                      <div
-                        ref={vitalsErrorRef}
-                        role="alert"
-                        tabIndex={-1}
-                        aria-labelledby="vitals-feedback-heading"
-                        className="mt-5 scroll-mt-24 overflow-hidden rounded-xl border border-border-default bg-surface-base text-[13px] text-text-primary shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                      >
-                        <div className="flex items-start gap-3 bg-surface-sunken/60 px-4 py-3.5">
-                          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
-                            <ClipboardCheck className="size-5" aria-hidden />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p id="vitals-feedback-heading" className="text-[14px] font-semibold">
-                              {vitalsProblems.length > 0 ? "A few details to finish" : "We couldn’t save these vitals"}
-                            </p>
-                            <p className="mt-0.5 leading-relaxed text-text-secondary">
-                              Your entries are still here. {vitalsProblems.length > 0
-                                ? "Complete the items below, then save again."
-                                : "Please try saving again when you’re ready."}
-                            </p>
-                          </div>
-                        </div>
-                        {vitalsError && <p className="mx-4 my-3 rounded-lg bg-danger-50 px-3 py-2 text-danger-600">{vitalsError}</p>}
-                        {vitalsProblems.length > 0 && (
-                          <div className="p-4">
-                            <p className="mb-2.5 text-[12px] font-medium text-text-secondary">
-                              {vitalsProblems.length === 1
-                                ? "One field still needs attention:"
-                                : `${vitalsProblems.length} fields still need attention:`}
-                            </p>
-                            <ul className="grid max-h-60 grid-cols-1 gap-2 overflow-y-auto overscroll-contain p-1 sm:grid-cols-2">
-                              {vitalsProblems.map(([key, message]) => (
-                                <li key={key} className="min-w-0">
-                                  <button
-                                    type="button"
-                                    aria-describedby={`vitals-summary-${key}`}
-                                    onClick={() => focusVitalsField(key)}
-                                    className="group flex min-h-14 w-full items-center justify-between gap-3 rounded-lg border border-border-subtle bg-surface-base px-3 py-2.5 text-left transition-colors hover:border-brand-400 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                                  >
-                                    <span className="min-w-0">
-                                      <span className="block font-semibold">{VITALS_FIELD_LABELS[key]}</span>
-                                      <span id={`vitals-summary-${key}`} aria-hidden="true" className="mt-0.5 block text-[12px] leading-relaxed text-text-secondary">{message}</span>
-                                    </span>
-                                    <ArrowRight className="size-4 shrink-0 text-brand-600" aria-hidden />
-                                  </button>
-                                </li>
-                              ))}
-                            </ul>
-                            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-3">
-                              <p className="text-[12px] text-text-secondary">Select any item to go straight to that field.</p>
-                              <Button type="button" variant="secondary" size="md" onClick={() => focusVitalsField(vitalsProblems[0][0])}>
-                                Go to first field
-                              </Button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <Button type="button" loading={captureVitals.isPending} onClick={handleCaptureVitals}>
-                        {captureVitals.isPending ? "Saving vitals…" : "Save vitals"}
-                      </Button>
-                      <Button
-                        type="button"
-                        disabled={captureVitals.isPending}
-                        variant="secondary"
-                        onClick={() => {
-                          setIsCapturingVitals(false);
-                          setVitalsError(null);
-                          setVitalsAttempt(0);
-                        }}
-                      >
-                        Cancel
-                      </Button>
-                    </div>
-                  </>
                 ) : (
                   <>
                     {latestVitals ? (
                       <div className="flex flex-col gap-3">
                         <VitalsOverview assessment={latestVitals} />
-                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                          <Field label="TEWS score" value={latestVitals.tewsScore == null ? "Not calculated" : String(latestVitals.tewsScore)} />
-                          <Field label="Consciousness" value={AVPU_OPTIONS.find(o => o.value === latestVitals.avpu)?.label ?? "Not recorded"} />
-                          <Field label="Mobility" value={MOBILITY_OPTIONS.find(o => o.value === latestVitals.mobility)?.label ?? "Not recorded"} />
-                        </div>
+                        {latestVitals.form === "SATS_TRIAGE" && (
+                          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                            <Field label="TEWS score" value={latestVitals.tewsScore == null ? "Not calculated" : String(latestVitals.tewsScore)} />
+                            <Field label="Consciousness" value={AVPU_OPTIONS.find(o => o.value === latestVitals.avpu)?.label ?? "Not recorded"} />
+                            <Field label="Mobility" value={MOBILITY_OPTIONS.find(o => o.value === latestVitals.mobility)?.label ?? "Not recorded"} />
+                          </div>
+                        )}
                         <AdditionalVitalsSummary value={latestVitals.additionalObservations} />
                         {latestVitals.presentingComplaint && (
                           <Field label="Presenting complaint" value={latestVitals.presentingComplaint} />
                         )}
+                        {latestVitals.allergyStatus && (
+                          <Field
+                            label="Allergies"
+                            value={latestVitals.allergyStatus === "KNOWN" ? latestVitals.allergies ?? "Yes" : latestVitals.allergyStatus === "NONE_KNOWN" ? "None known" : "Not known"}
+                          />
+                        )}
+                        {latestVitals.vitalNotes && <Field label="Vital notes" value={latestVitals.vitalNotes} />}
                         {latestVitals.outOfRangeConfirmed && latestVitals.validationWarnings && (
                           <div className="rounded-lg border border-warning-500/30 bg-warning-50 px-3 py-2 text-[12.5px] text-text-primary">
                             Confirmed unusual measurements: {latestVitals.validationWarnings}
@@ -1573,6 +929,7 @@ export function PatientDetailPage() {
                         )}
                         <p className="text-[12.5px] text-text-secondary">
                           Captured {formatDateTime(latestVitals.observedAt)}
+                          {latestVitals.recaptureReason && ` · retaken (${RECAPTURE_REASON_LABEL[latestVitals.recaptureReason].toLowerCase()})`}
                           {latestVitals.overrideReason && " · colour manually overridden"}
                         </p>
                       </div>
@@ -1584,12 +941,9 @@ export function PatientDetailPage() {
                         variant="secondary"
                         size="md"
                         icon={<HeartPulse className="size-3.5" aria-hidden />}
-                        onClick={() => {
-                          setIsCapturingVitals(true);
-                          setVitalsAttempt(0);
-                        }}
+                        onClick={() => navigate(vitalsPageLink)}
                       >
-                        {latestVitals ? "Take new reading" : "Take vitals"}
+                        {latestVitals ? "Recapture vitals" : "Take vitals"}
                       </Button>}
                       {earlierVitals.length > 0 && (
                         <button
@@ -1881,11 +1235,11 @@ export function PatientDetailPage() {
                   </span>
                   <h2 className="text-[16px] font-semibold text-text-primary">Visit started</h2>
                   <p className="rounded-lg bg-surface-sunken px-3 py-1.5 font-mono text-[18px] font-semibold text-text-primary">
-                    Token #{startedVisit.token.tokenNumber}
+                    Token {startedVisit.token.tokenCode}
                   </p>
                   <p className="text-[13.5px] text-text-secondary">
                     {patient.firstName} is now in the queue.{" "}
-                    <Link to="/app/queue" className="font-medium text-brand-600 hover:text-brand-700">
+                    <Link to="/app/reception/queue" className="font-medium text-brand-600 hover:text-brand-700">
                       View queue
                     </Link>
                   </p>
@@ -1894,7 +1248,7 @@ export function PatientDetailPage() {
                       variant="secondary"
                       size="md"
                       icon={<Printer className="size-3.5" aria-hidden />}
-                      onClick={() => printQueueTicket(startedVisit.token.id)}
+                      onClick={() => printQueueTicket(startedVisit.token.id).catch(() => showToast("Couldn't print the ticket. Try again.", "error"))}
                     >
                       Print ticket
                     </Button>
@@ -1904,8 +1258,7 @@ export function PatientDetailPage() {
                       icon={<HeartPulse className="size-3.5" aria-hidden />}
                       onClick={() => {
                         setActiveTab("vitals");
-                        setIsCapturingVitals(true);
-                        setVitalsAttempt(0);
+                        navigate(vitalsPageLink);
                       }}
                     >
                       Take vitals
@@ -1941,7 +1294,7 @@ export function PatientDetailPage() {
                     <Select
                       label="Service stream"
                       required
-                      options={SERVICE_STREAM_OPTIONS}
+                      options={serviceStreamOptions}
                       value={serviceStream}
                       onChange={(e) => setServiceStream(e.target.value as ServiceStream)}
                     />
@@ -1962,7 +1315,7 @@ export function PatientDetailPage() {
           {activeVisitId && <VisitTimingPanel key={activeVisitId} visitId={activeVisitId} />}
 
           <div role="tablist" aria-label="Patient record sections" className="mb-6 flex gap-1 overflow-x-auto border-b border-border-subtle">
-            {(["overview", "visits", "vitals", "consultation", "medication"] as const).map((tab) => (
+            {(["overview", "visits", "vitals", "first-visit", "consultation", "clinical-notes", "medication"] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
@@ -1982,9 +1335,13 @@ export function PatientDetailPage() {
                     ? "Visits"
                     : tab === "vitals"
                       ? "Vitals"
-                      : tab === "consultation"
+                      : tab === "first-visit"
+                        ? "First visit"
+                        : tab === "consultation"
                         ? "Consultation"
-                        : "Medication"}
+                        : tab === "clinical-notes"
+                          ? "Clinical notes"
+                          : "Medication"}
               </button>
             ))}
           </div>
@@ -2004,17 +1361,41 @@ export function PatientDetailPage() {
 
           {activeTab === "consultation" && <PatientConsultationTab patientId={patient.id} visitId={activeVisitId} onTakeVitals={() => setActiveTab("vitals")} />}
 
+          {activeTab === "clinical-notes" && <ConsultationNotesList patientId={patient.id} />}
+
           {activeTab === "medication" && <PatientPrescriptionsTab patientId={patient.id} />}
+
+          {activeTab === "first-visit" && (
+            <FirstVisitForms patientId={patient.id} canEdit={canCaptureVitals && !patient.archived} />
+          )}
 
           {activeTab === "overview" && (
             <>
+          {searchParams.get("complete") === "1" && !patient.archived && (
+            <CompleteRegistrationCard
+              patient={patient}
+              facilityId={searchParams.get("clinic") ?? undefined}
+              onClose={() => {
+                const next = new URLSearchParams(searchParams);
+                next.delete("complete");
+                next.delete("clinic");
+                setSearchParams(next, { replace: true });
+              }}
+            />
+          )}
+
           {vitalsCard}
 
           <DemographicsCard patient={patient} isOrgAdmin={isOrgAdmin} />
+          <div id="registration-details" className="scroll-mt-6">
+            <RegistrationDetailsCard patient={patient} />
+          </div>
 
           <PatientDocumentsCard patientId={patient.id} archived={patient.archived} />
 
-          <FingerprintsCard subject={{ kind: "patient", id: patient.id }} archived={patient.archived} />
+          <div id="fingerprints" className="scroll-mt-6">
+            <FingerprintsCard subject={{ kind: "patient", id: patient.id }} archived={patient.archived} />
+          </div>
 
           <GuardiansCard patientId={patient.id} archived={patient.archived} />
             </>
@@ -2022,6 +1403,79 @@ export function PatientDetailPage() {
         </>
       )}
     </div>
+  );
+}
+
+// After a patient from another clinic is added here (Add New Patient), their
+// record opens with what their registration is still missing; each item jumps
+// to the card that fixes it.
+function CompleteRegistrationCard({
+  patient,
+  facilityId,
+  onClose,
+}: {
+  patient: Patient;
+  facilityId?: string;
+  onClose: () => void;
+}) {
+  const [, setSearchParams] = useSearchParams();
+  const go = (section: ChecklistSection) => {
+    if (section === "photo") {
+      document.getElementById("patient-photo-input")?.click();
+      return;
+    }
+    document.getElementById(section)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  // Arriving with #fingerprints (etc.) from the checklist: scroll there once the
+  // cards are on screen, and again once the cards above have loaded and moved it.
+  useEffect(() => {
+    const section = window.location.hash.slice(1) as ChecklistSection;
+    if (!section) return;
+    const target = section === "photo" ? "registration-details" : section;
+    const scroll = () => document.getElementById(target)?.scrollIntoView({ behavior: "auto", block: "start" });
+    const timers = [400, 1200, 2200].map((ms) => setTimeout(scroll, ms));
+    return () => timers.forEach(clearTimeout);
+  }, []);
+  return (
+    <Card className="mb-6 border-brand-500/30 p-6">
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-[14.5px] font-semibold text-text-primary">Complete their registration</h2>
+          <p className="text-[12.5px] text-text-secondary">
+            Fill in what's missing while the patient is here. Each item opens the right place below.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Hide"
+          className="rounded-md p-1 text-text-secondary hover:bg-surface-sunken hover:text-text-primary"
+        >
+          <X className="size-4" aria-hidden />
+        </button>
+      </div>
+      <RegistrationChecklist
+        patientId={patient.id}
+        citizenship={patient.citizenshipStatus}
+        facilityId={facilityId}
+        onGo={go}
+      />
+      <p className="mt-3 text-[13px] text-text-secondary">
+        New phone number, address or medical aid?{" "}
+        <button
+          type="button"
+          onClick={() => {
+            const next = new URLSearchParams(window.location.search);
+            next.set("edit", "contact");
+            setSearchParams(next, { replace: true });
+            setTimeout(() => document.getElementById("demographics")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+          }}
+          className="font-medium text-text-accent hover:underline"
+        >
+          Update contact details
+        </button>
+      </p>
+    </Card>
   );
 }
 
@@ -2073,6 +1527,17 @@ function DemographicsCard({ patient, isOrgAdmin }: { patient: Patient; isOrgAdmi
     queryFn: () => getPatientFieldHistory(patient.id),
     enabled: isOrgAdmin && showHistory,
   });
+  const medicalAidNames = useMedicalAidSuggestions(isEditing);
+  // Reception's contact-details form; ?edit=contact (from the "Complete their
+  // registration" checklist) opens it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const editingContact = searchParams.get("edit") === "contact" && !patient.archived;
+  const setEditingContact = (open: boolean) => {
+    const next = new URLSearchParams(window.location.search);
+    if (open) next.set("edit", "contact");
+    else next.delete("edit");
+    setSearchParams(next, { replace: true });
+  };
 
   const update = useMutation({
     mutationFn: () =>
@@ -2091,6 +1556,7 @@ function DemographicsCard({ patient, isOrgAdmin }: { patient: Patient; isOrgAdmi
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["patients", patient.id] });
       queryClient.invalidateQueries({ queryKey: ["patients", patient.id, "history"] });
+      queryClient.invalidateQueries({ queryKey: MEDICAL_AID_PROVIDERS_KEY });
       setIsEditing(false);
     },
     onError: (error) => {
@@ -2112,12 +1578,29 @@ function DemographicsCard({ patient, isOrgAdmin }: { patient: Patient; isOrgAdmi
   };
 
   const history = historyQuery.data ?? [];
+  // The rest of the home address, the alternative number and citizenship
+  // live with the registration details (patient_profiles).
+  const profile = usePatientProfile(patient.id).data;
+  const clinics = usePatientClinics(patient.id).data;
 
   return (
-    <Card className="p-6">
+    <Card id="demographics" className="scroll-mt-6 p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[14.5px] font-semibold text-text-primary">Demographics</h2>
-        {isOrgAdmin && !isEditing && (
+        {/* Reception updates contact details and medical aid; an administrator
+            edits everything (names and passport too). */}
+        {!isOrgAdmin && !patient.archived && !editingContact && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            icon={<Pencil className="size-3.5" aria-hidden />}
+            onClick={() => setEditingContact(true)}
+          >
+            Update contact details
+          </Button>
+        )}
+        {isOrgAdmin && !isEditing && !editingContact && (
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -2167,7 +1650,9 @@ function DemographicsCard({ patient, isOrgAdmin }: { patient: Patient; isOrgAdmi
         </div>
       )}
 
-      {isEditing ? (
+      {editingContact ? (
+        <ContactDetailsForm patient={patient} onDone={() => setEditingContact(false)} />
+      ) : isEditing ? (
         <div className="flex flex-col gap-4">
           {formError && (
             <p role="alert" className="text-[13.5px] text-danger-600">
@@ -2188,8 +1673,9 @@ function DemographicsCard({ patient, isOrgAdmin }: { patient: Patient; isOrgAdmi
               onChange={(e) => setDraft((d) => ({ ...d, lastName: e.target.value }))}
             />
             <Input
-              label="Address"
+              label="Street address"
               required
+              hint="Suburb, city, province, postal code and ward are under Registration details."
               value={draft.address}
               onChange={(e) => setDraft((d) => ({ ...d, address: e.target.value }))}
             />
@@ -2207,9 +1693,15 @@ function DemographicsCard({ patient, isOrgAdmin }: { patient: Patient; isOrgAdmi
             />
             <Input
               label="Medical aid provider"
+              list="demographics-medical-aid-suggestions"
               value={draft.medicalAidProvider}
               onChange={(e) => setDraft((d) => ({ ...d, medicalAidProvider: e.target.value }))}
             />
+            <datalist id="demographics-medical-aid-suggestions">
+              {medicalAidNames.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
             <Input
               label="Medical aid number"
               value={draft.medicalAidNumber}
@@ -2256,25 +1748,60 @@ function DemographicsCard({ patient, isOrgAdmin }: { patient: Patient; isOrgAdmi
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="Date of birth" value={formatDate(patient.dateOfBirth)} />
-          <Field label="Gender" value={titleCase(patient.gender)} />
-          <Field
-            label="Citizenship"
-            value={patient.citizenshipStatus === "SA_CITIZEN" ? "SA citizen" : "Permanent resident"}
-          />
-          <Field label="ID number" value={patient.idNumber} />
-          <Field label="Contact number" value={patient.contactNumber} />
-          <Field label="Email" value={patient.email ?? "—"} />
-          <Field label="Address" value={patient.address} />
-          <Field label="Medical aid provider" value={patient.medicalAidProvider ?? "—"} />
-          <Field label="Medical aid number" value={patient.medicalAidNumber ?? "—"} />
-          <Field label="Passport number" value={patient.passportNumber ?? "—"} />
-          <Field
-            label="Passport expiry"
-            value={patient.passportExpiry ? formatDate(patient.passportExpiry) : "—"}
-          />
-          <Field label="Registered" value={formatDateTime(patient.createdAt)} />
+        <div className="flex flex-col gap-5">
+          <FieldGroup title="Identity">
+            <Field label="Date of birth" value={formatDate(patient.dateOfBirth)} />
+            <Field label="Sex" value={titleCase(patient.gender)} />
+            <Field
+              label="Gender"
+              value={optionLabel(GENDER_OPTIONS, profile?.profile.genderIdentity) || titleCase(patient.gender)}
+            />
+            <Field
+              label="Citizenship"
+              value={citizenshipText(patient.citizenshipStatus, profile?.profile.citizenshipCountry)}
+            />
+            <Field label="SA ID number" value={patient.idNumber ?? "None (not South African)"} />
+            <Field label="Passport number" value={patient.passportNumber ?? "—"} />
+            <Field
+              label="Passport expiry"
+              value={patient.passportExpiry ? formatDate(patient.passportExpiry) : "—"}
+            />
+            {patient.asylumNumber && <Field label="Asylum / refugee permit" value={patient.asylumNumber} />}
+          </FieldGroup>
+          <FieldGroup title="Contact details">
+            <Field label="Contact number" value={patient.contactNumber} />
+            <Field label="Alternative number" value={profile?.profile.alternativeContactNumber || "—"} />
+            <Field label="Email" value={patient.email ?? "—"} />
+          </FieldGroup>
+          <FieldGroup title="Home address">
+            <div className="sm:col-span-2">
+              <Field label="Address" value={fullAddress(patient.address, profile?.profile) || "—"} />
+            </div>
+            <Field label="Ward" value={profile?.profile.ward || "—"} />
+          </FieldGroup>
+          <FieldGroup title="Medical aid">
+            {patient.medicalAidProvider ? (
+              <>
+                <Field label="Medical aid provider" value={patient.medicalAidProvider} />
+                <Field label="Medical aid number" value={patient.medicalAidNumber ?? "—"} />
+              </>
+            ) : (
+              <Field label="Has medical aid" value="No medical aid recorded" />
+            )}
+          </FieldGroup>
+          <FieldGroup title="Registration">
+            <Field label="Registered" value={formatDateTime(patient.createdAt)} />
+            <Field label="Registered at" value={clinics?.registeredAt?.facilityName ?? "—"} />
+            <Field
+              label="Also attends"
+              value={
+                clinics?.clinics
+                  .filter((c) => c.howJoined !== "REGISTERED_HERE")
+                  .map((c) => c.facilityName)
+                  .join(", ") || "—"
+              }
+            />
+          </FieldGroup>
         </div>
       )}
     </Card>

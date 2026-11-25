@@ -41,15 +41,16 @@
   --color-danger-500: #a13d2e;
   --color-danger-600: #863225;
 
-  --color-success-50: #eaf5ee;
-  --color-success-500: #227a4d;
-  --color-success-600: #1c6540;
 
   --shadow-card: 0 1px 2px rgba(23, 25, 22, 0.04), 0 8px 24px -12px rgba(23, 25, 22, 0.16);
   --shadow-focus: 0 0 0 3px var(--color-brand-200);
 }
 
-:root {
+/* Also on any element marked data-theme="light": a panel that is designed to
+   stay light (the sign-in card over its photo) pins these tokens for its
+   children, so its inputs and text don't turn dark under a dark device theme. */
+:root,
+[data-theme="light"] {
   --surface: #f4f5f3;
   --surface-raised: #ffffff;
   --surface-sunken: #eceeec;
@@ -60,6 +61,9 @@
   --warning-background: #fbf3e8;
   --warning-foreground: #8a5117;
   --warning-accent: #a8641d;
+  --success-background: #eaf5ee;
+  --success-foreground: #1c6540;
+  --success-accent: #227a4d;
   --text-accent: var(--color-brand-600);
   --critical-background: #fbeeec;
   --critical-foreground: #863225;
@@ -99,6 +103,9 @@
   --warning-background: #332719;
   --warning-foreground: #f3c47e;
   --warning-accent: #d6a15c;
+  --success-background: #16291f;
+  --success-foreground: #8fd6a8;
+  --success-accent: #5fb985;
   --text-accent: var(--color-brand-300);
   --critical-background: #351f20;
   --critical-foreground: #ffaaa0;
@@ -131,6 +138,9 @@
     --warning-background: #332719;
     --warning-foreground: #f3c47e;
     --warning-accent: #d6a15c;
+    --success-background: #16291f;
+    --success-foreground: #8fd6a8;
+    --success-accent: #5fb985;
     --text-accent: var(--color-brand-300);
     --critical-background: #351f20;
     --critical-foreground: #ffaaa0;
@@ -163,6 +173,9 @@
   --color-warning-50: var(--warning-background);
   --color-warning-500: var(--warning-accent);
   --color-warning-600: var(--warning-foreground);
+  --color-success-50: var(--success-background);
+  --color-success-500: var(--success-accent);
+  --color-success-600: var(--success-foreground);
   --color-text-accent: var(--text-accent);
   --color-critical-50: var(--critical-background);
   --color-critical-500: var(--critical-accent);

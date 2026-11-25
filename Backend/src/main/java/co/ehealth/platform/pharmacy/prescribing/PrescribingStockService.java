@@ -79,8 +79,9 @@ public class PrescribingStockService {
         this.lotReader = lotReader;
     }
 
-    public SearchResult search(String query) {
-        Facility pharmacy = facilityService.findPharmacyFacility();
+    /** Stock at the pharmacy that dispenses for this facility (the facility itself unless set otherwise). */
+    public SearchResult search(String query, UUID facilityId) {
+        Facility pharmacy = facilityService.dispensingFacilityFor(facilityId);
         String text = query == null ? "" : query.trim();
         if (text.length() < MIN_QUERY_LENGTH) {
             return new SearchResult(pharmacy.getId(), pharmacy.getName(), List.of());

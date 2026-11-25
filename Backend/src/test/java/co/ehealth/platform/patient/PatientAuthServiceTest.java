@@ -224,7 +224,8 @@ class PatientAuthServiceTest {
 
         assertEquals(1, account.getTokenVersion());
         assertEquals("hashed:new-password-123", account.getPasswordHash());
-        verify(audit).append(account.getId(), null, "PATIENT_PASSWORD_RESET", "PatientAccount",
+        // No staff user: audit_log.user_id references users, so the account is the record, not the actor.
+        verify(audit).append(null, null, "PATIENT_PASSWORD_RESET", "PatientAccount",
                 account.getId().toString(), null, null);
     }
 

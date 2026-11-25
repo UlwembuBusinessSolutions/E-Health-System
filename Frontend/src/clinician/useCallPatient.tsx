@@ -48,7 +48,7 @@ export function useCallPatient(patients: WaitingPatient[], onCalled: () => void)
     mutationFn: ({ patient, reason }: { patient: WaitingPatient; reason?: QueueReason }) => callToken(patient.tokenId, reason),
     onSuccess: (_, { patient }) => {
       setPending(null);
-      showToast(`Called ${patient.patientName}, ticket ${patient.ticketNumber}.`, "success");
+      showToast(`Called ${patient.patientName}, ticket ${patient.ticketCode}.`, "success");
     },
     onError: (error, { patient, reason }) => {
       if (error instanceof ApiError && error.status === 400 && !reason) {

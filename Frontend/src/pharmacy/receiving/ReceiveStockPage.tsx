@@ -163,7 +163,7 @@ export function ReceiveStockPage() {
                   onChange={(event) => selectFacility(event.target.value)}
                 />
                 <Input label="Received on" readOnly value={formatDate(today)} />
-                <SupplierPicker value={supplier} onChange={setSupplier} />
+                <SupplierPicker value={supplier} onChange={setSupplier} facilityId={facilityId} />
                 <Input
                   label="Invoice or delivery note no."
                   autoComplete="off"

@@ -61,9 +61,11 @@ export interface PatientOwnRecords {
 
 export interface PatientOwnVisit {
   id: string;
+  visitNumber: string;
   facilityName: string | null;
   visitType: string;
   serviceStream: string;
+  serviceStreamName: string | null;
   visitDateTime: string;
 }
 

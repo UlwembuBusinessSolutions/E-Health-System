@@ -197,7 +197,7 @@ public class CsvImportService {
                 .orElseThrow(SupplierNotFoundException::new);
         if (!supplier.isActive()) {
             throw new PharmacyValidationException("\"" + supplier.getName()
-                    + "\" is archived. Reactivate the supplier or choose another one.");
+                    + "\" is inactive. Make the supplier active or choose another one.");
         }
         return supplier;
     }
@@ -230,7 +230,7 @@ public class CsvImportService {
     // A product the pharmacy already has may never have been stocked at this facility.
     private void ensureAssortment(List<CheckedRow> checked, UUID facilityId) {
         checked.stream().map(CheckedRow::product).filter(product -> product != null).distinct()
-                .forEach(product -> productService.getOrCreateAssortment(product.getId(), facilityId, null, null));
+                .forEach(product -> productService.ensureStocked(product.getId(), facilityId));
     }
 
     private record ReceiptGroup(UUID supplierId, String invoice) {

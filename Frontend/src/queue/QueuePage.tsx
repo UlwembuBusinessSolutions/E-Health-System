@@ -14,6 +14,8 @@ import {
   Repeat,
   Search,
   Ticket,
+  TicketPlus,
+  UserRoundPlus,
   Volume2,
   VolumeX,
   X,
@@ -29,9 +31,13 @@ import {
   updateTokenPriority,
   type QueueEntry,
   type QueueActionReason,
+  type QueueLane,
+  type TokenPriority,
   type TokenStatus,
 } from "@/shared/api/queue";
-import { getFacilities } from "@/shared/api/facilities";
+import { spokenTokenCode } from "@/shared/lib/queueStreams";
+import { useServiceStreams } from "@/shared/lib/useServiceStreams";
+import { defaultFacilityId, getFacilities } from "@/shared/api/facilities";
 import { printQueueTicket } from "@/shared/lib/printTicket";
 import { ApiError } from "@/shared/api/client";
 import { Card } from "@/shared/components/Card";
@@ -99,6 +105,18 @@ const STATUS_LABEL: Record<TokenStatus, string> = {
   CANCELLED: "Cancelled",
 };
 
+const PRIORITY_LABEL: Record<TokenPriority, string> = {
+  EMERGENCY: "Emergency",
+  PRIORITY: "Priority",
+  NORMAL: "Normal",
+};
+
+const PRIORITY_TONE: Record<TokenPriority, PillTone> = {
+  EMERGENCY: "danger",
+  PRIORITY: "warning",
+  NORMAL: "neutral",
+};
+
 const STATUS_TONE: Record<TokenStatus, PillTone> = {
   ISSUED: "neutral",
   CALLED: "success",
@@ -141,11 +159,11 @@ function playChime() {
 // wired to the waiting-room PA. No Station entity exists yet
 // (RECQ-US-012), so the announcement names reception rather than a
 // specific counter.
-function announce(tokenNumber: number) {
+function announce(tokenCode: string) {
   playChime();
   if (!("speechSynthesis" in window)) return;
   window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(`Token ${tokenNumber}. Please proceed to reception.`);
+  const utterance = new SpeechSynthesisUtterance(`Token ${spokenTokenCode(tokenCode)}. Please proceed to reception.`);
   utterance.rate = 0.95;
   window.speechSynthesis.speak(utterance);
 }
@@ -161,6 +179,7 @@ function buildRowActions(params: {
   canTransfer: boolean;
   canTakeVitals: boolean;
   onPrint: () => void;
+  onRegister: () => void;
   onTransfer: () => void;
   onBoost: () => void;
   onVitals: () => void;
@@ -173,10 +192,20 @@ function buildRowActions(params: {
   onCancel: () => void;
 }): RowActionItem[] {
   const { entry, status, canTransfer } = params;
-  const items: RowActionItem[] = [
-    { key: "print", label: "Print", icon: <Printer className="size-4" aria-hidden />, onClick: params.onPrint },
-  ];
-  if ((status === "ISSUED" || status === "CALLED" || status === "MISSED") && canTransfer) {
+  // A walk-in has no patient record yet: register them (same ticket), and
+  // nothing that needs a visit (transfer, vitals) until then.
+  const walkIn = entry.token.awaitingRegistration;
+  const items: RowActionItem[] = [];
+  if (walkIn && (status === "ISSUED" || status === "CALLED" || status === "MISSED")) {
+    items.push({
+      key: "register",
+      label: "Register patient",
+      icon: <UserRoundPlus className="size-4" aria-hidden />,
+      onClick: params.onRegister,
+    });
+  }
+  items.push({ key: "print", label: "Print", icon: <Printer className="size-4" aria-hidden />, onClick: params.onPrint });
+  if ((status === "ISSUED" || status === "CALLED" || status === "MISSED") && canTransfer && !walkIn) {
     items.push({
       key: "transfer",
       label: "Transfer",
@@ -192,7 +221,7 @@ function buildRowActions(params: {
       onClick: params.onBoost,
     });
   }
-  if (params.canTakeVitals && (status === "ISSUED" || status === "CALLED")) {
+  if (params.canTakeVitals && !walkIn && (status === "ISSUED" || status === "CALLED")) {
     items.push({
       key: "vitals",
       label: "Vitals",
@@ -259,7 +288,10 @@ export function QueuePage() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [statuses, setStatuses] = useState<TokenStatus[]>(["ISSUED", "CALLED", "MISSED"]);
-  const [priority, setPriority] = useState<"" | "NORMAL" | "PRIORITY">("");
+  const [priority, setPriority] = useState<"" | TokenPriority>("");
+  const [lane, setLane] = useState<"" | QueueLane>("");
+  const streams = useServiceStreams();
+  const LANES = streams.lanes;
   const [date, setDate] = useState(localDateValue);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
@@ -286,9 +318,8 @@ export function QueuePage() {
   const facilitiesQuery = useQuery({ queryKey: ["facilities"], queryFn: getFacilities });
 
   useEffect(() => {
-    if (!facilityId && facilitiesQuery.data && facilitiesQuery.data.length > 0) {
-      setFacilityId(facilitiesQuery.data[0].id);
-    }
+    const preferred = defaultFacilityId(facilitiesQuery.data ?? []);
+    if (!facilityId && preferred) setFacilityId(preferred);
   }, [facilityId, facilitiesQuery.data]);
 
   // RECQ-US-007 — search runs server-side; debounced so typing doesn't
@@ -311,11 +342,12 @@ export function QueuePage() {
   }, [speakerEnabled]);
 
   const queueQuery = useQuery({
-    queryKey: ["queue", facilityId, search, statuses, priority, date, page, pageSize],
+    queryKey: ["queue", facilityId, search, statuses, priority, lane, date, page, pageSize],
     queryFn: () => listQueue(facilityId, {
       search: search || undefined,
       statuses,
       priority: priority || undefined,
+      lane: lane || undefined,
       date,
       page,
       pageSize,
@@ -341,11 +373,11 @@ export function QueuePage() {
   }
 
   const callNextMutation = useMutation({
-    mutationFn: () => callNext(facilityId),
+    mutationFn: () => callNext(facilityId, lane || undefined),
     onMutate: () => setActionError(null),
     onSuccess: (entry) => {
       setJustCalled(entry);
-      if (speakerEnabled) announce(entry.token.tokenNumber);
+      if (speakerEnabled) announce(entry.token.tokenCode);
       invalidateQueue();
     },
     onError: (error) => {
@@ -491,10 +523,18 @@ export function QueuePage() {
   return (
     <div>
       <PageHeader
-        title="Queue"
-        description="Today's token queue — issued when a visit starts, cleared as each patient is completed or cancelled."
+        title="Queue management"
+        description="Today's tokens by line — each stream, walk-ins waiting to register, and the pharmacy."
         action={
           <div className="flex items-center gap-4">
+            <Button
+              variant="secondary"
+              size="md"
+              icon={<TicketPlus className="size-4" aria-hidden />}
+              onClick={() => navigate("/app/reception/manual-token")}
+            >
+              Manual token
+            </Button>
             <label className="flex items-center gap-2 text-[13px] text-text-secondary">
               {speakerEnabled ? (
                 <Volume2 className="size-4" aria-hidden />
@@ -531,7 +571,7 @@ export function QueuePage() {
             {justCalled ? (
               <>
                 <p className="mt-1 font-mono text-[22px] font-semibold text-text-primary">
-                  #{justCalled.token.tokenNumber}
+                  {justCalled.token.tokenCode}
                 </p>
                 <p className="text-[13.5px] text-text-secondary">{justCalled.patientName}</p>
               </>
@@ -545,21 +585,27 @@ export function QueuePage() {
                 variant="secondary"
                 size="lg"
                 icon={<Repeat className="size-4" aria-hidden />}
-                onClick={() => announce(justCalled.token.tokenNumber)}
+                onClick={() => announce(justCalled.token.tokenCode)}
                 title="Replay the speaker announcement"
               >
                 Replay
               </Button>
             )}
-            <Button
-              size="lg"
-              icon={<PhoneCall className="size-4" aria-hidden />}
-              loading={callNextMutation.isPending}
-              disabled={!facilityId}
-              onClick={() => callNextMutation.mutate()}
-            >
-              Call next patient
-            </Button>
+            <div className="flex flex-col items-end gap-1">
+              <Button
+                size="lg"
+                icon={<PhoneCall className="size-4" aria-hidden />}
+                loading={callNextMutation.isPending}
+                disabled={!facilityId}
+                onClick={() => callNextMutation.mutate()}
+              >
+                {lane ? `Call next · ${LANES.find((l) => l.value === lane)?.label ?? ""}` : "Call next patient"}
+              </Button>
+              {/* A stream's list shows its walk-ins too, but they can't be seen there until registered. */}
+              {lane && lane !== "REGISTRATION" && lane !== "PHARMACY" && (
+                <p className="text-[12px] text-text-secondary">Skips walk-ins until they are registered</p>
+              )}
+            </div>
           </div>
         </Card>
       </div>
@@ -572,8 +618,8 @@ export function QueuePage() {
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by token, name, or MPI"
-            aria-label="Search the queue by token number, patient name, or MPI"
+            placeholder="Search by token (A004), name, MPI or ID number"
+            aria-label="Search the queue by token, patient name, MPI or ID number"
             className="h-11 w-full rounded-lg border border-border-strong bg-surface-raised pl-10 pr-3.5 text-[14px] text-text-primary placeholder:text-text-secondary/70 outline-none transition-colors duration-150 focus:border-brand-400 focus:ring-2 focus:ring-brand-100"
           />
           </div>
@@ -595,6 +641,7 @@ export function QueuePage() {
               className="h-11 rounded-lg border border-border-strong bg-surface-raised px-3 text-[14px] text-text-primary"
             >
               <option value="">All priorities</option>
+              <option value="EMERGENCY">Emergency</option>
               <option value="PRIORITY">Priority</option>
               <option value="NORMAL">Normal</option>
             </select>
@@ -602,6 +649,35 @@ export function QueuePage() {
           <Button variant="secondary" size="md" onClick={() => { setDate(localDateValue()); setPage(0); }}>
             Today
           </Button>
+        </div>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter queue by line">
+          <button
+            type="button"
+            aria-pressed={lane === ""}
+            onClick={() => { setLane(""); setPage(0); }}
+            className={`rounded-lg border px-3 py-1.5 text-[12.5px] font-medium ${lane === "" ? "border-brand-500 bg-brand-500 text-white" : "border-border-strong bg-surface-raised text-text-secondary hover:text-text-primary"}`}
+          >
+            All lines
+          </button>
+          {LANES.map((option) => {
+            const selected = lane === option.value;
+            return (
+              <button
+                type="button"
+                key={option.value}
+                aria-pressed={selected}
+                onClick={() => { setLane(option.value); setPage(0); }}
+                className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12.5px] font-medium ${selected ? "border-brand-500 bg-brand-500 text-white" : "border-border-strong bg-surface-raised text-text-secondary hover:text-text-primary"}`}
+              >
+                {option.letter ? (
+                  <span className={`font-mono font-bold ${selected ? "text-white" : "text-text-primary"}`}>{option.letter}</span>
+                ) : (
+                  <UserRoundPlus className="size-3.5" aria-hidden />
+                )}
+                {option.label}
+              </button>
+            );
+          })}
         </div>
         <div className="flex flex-wrap gap-2" aria-label="Filter queue by status">
           {ALL_STATUSES.map((status) => {
@@ -692,19 +768,38 @@ export function QueuePage() {
                   const transferTargets = facilities.filter((f) => f.id !== entry.token.facilityId);
                   return (
                     <tr key={entry.token.id} className="transition-colors duration-150 hover:bg-surface-sunken">
-                      <td className="px-5 py-3.5 font-mono text-[15px] font-semibold text-text-primary tabular-nums">
-                        #{entry.token.tokenNumber}
+                      <td className="px-5 py-3.5">
+                        <p className="font-mono text-[15px] font-semibold text-text-primary tabular-nums">
+                          {entry.token.tokenCode}
+                        </p>
+                        <p className="text-[11.5px] text-text-secondary">
+                          {entry.token.tokenType === "PHARMACY" ? "Pharmacy" : streams.label(entry.token.serviceStream)}
+                        </p>
                       </td>
                       <td className="px-5 py-3.5">
                         <p className="text-[13.5px] font-medium text-text-primary">{entry.patientName}</p>
-                        <p className="font-mono text-[12px] text-text-secondary">{entry.patientMpi}</p>
+                        {entry.token.awaitingRegistration ? (
+                          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-text-secondary">
+                            <span className="rounded-full bg-warning-50 px-2 py-0.5 font-medium text-warning-600">
+                              Not registered
+                            </span>
+                            {entry.intake?.toPharmacy && (
+                              <span className="rounded-full bg-brand-500/10 px-2 py-0.5 font-medium text-text-accent">
+                                Collecting medicine
+                              </span>
+                            )}
+                            {entry.intake?.idNumber && <span className="font-mono">{entry.intake.idNumber}</span>}
+                          </p>
+                        ) : (
+                          <p className="font-mono text-[12px] text-text-secondary">{entry.patientMpi}</p>
+                        )}
                       </td>
                       <td className="px-5 py-3.5">
                         <StatusPill tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</StatusPill>
                       </td>
                       <td className="px-5 py-3.5">
-                        <StatusPill tone={entry.token.priority === "PRIORITY" ? "warning" : "neutral"}>
-                          {entry.token.priority === "PRIORITY" ? "Priority" : "Normal"}
+                        <StatusPill tone={PRIORITY_TONE[entry.token.priority]}>
+                          {PRIORITY_LABEL[entry.token.priority]}
                         </StatusPill>
                       </td>
                       <td className="px-5 py-3.5 font-mono text-[13px] text-text-secondary tabular-nums">
@@ -807,18 +902,21 @@ export function QueuePage() {
                           </div>
                         ) : (
                           <RowActionsMenu
-                            label={`Actions for token #${entry.token.tokenNumber}`}
+                            label={`Actions for token ${entry.token.tokenCode}`}
                             items={buildRowActions({
                               entry,
                               status,
                               canTransfer: facilities.length > 1,
                               canTakeVitals: canTakeVitals(user?.role),
-                              onPrint: () => printQueueTicket(entry.token.id),
+                              onPrint: () => {
+                                void printQueueTicket(entry.token.id).catch(() => setActionError("Couldn't print that ticket. Try again."));
+                              },
+                              onRegister: () => navigate(`/app/registration/new-patient?fromToken=${entry.token.id}`),
                               onTransfer: () => openTransfer(entry.token.id, entry.token.facilityId),
                               onBoost: () => openReasonAction(entry.token.id, "boost"),
                               onVitals: () =>
                                 navigate(`/app/patients/${entry.patientId}?visitId=${entry.token.visitId}`),
-                              onReplayCall: () => announce(entry.token.tokenNumber),
+                              onReplayCall: () => announce(entry.token.tokenCode),
                               onComplete: () => completeMutation.mutate(entry.token.id),
                               completeLoading:
                                 completeMutation.isPending && completeMutation.variables === entry.token.id,

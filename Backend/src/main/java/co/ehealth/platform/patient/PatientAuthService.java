@@ -3,6 +3,7 @@ package co.ehealth.platform.patient;
 import co.ehealth.platform.core.security.DummyHash;
 import co.ehealth.platform.core.security.PatientJwtService;
 import co.ehealth.platform.core.notification.EmailService;
+import co.ehealth.platform.core.audit.AuditDetails;
 import co.ehealth.platform.core.audit.AuditLogService;
 import co.ehealth.platform.core.tenant.TenantContext;
 import co.ehealth.platform.identity.AccountLockedException;
@@ -141,6 +142,9 @@ public class PatientAuthService {
                 pending.getLastName(), pending.getPasswordHash(), patientId, now);
         account = patientAccountRepository.save(account);
         verificationRepository.delete(pending);
+        auditLogService.append(null, null, "PATIENT_PORTAL_ACCOUNT_CREATED", "PatientAccount",
+                account.getId().toString(), null, AuditDetails.of("patient", patientId.toString(),
+                        "linkedToExistingRecord", existingPatient.isPresent()));
         PatientJwtService.IssuedToken token = patientJwtService.issue(account.getId(),
                 TenantContext.getCurrentTenant(), account.getTokenVersion());
         return new RegistrationResult(account, token);
@@ -165,6 +169,8 @@ public class PatientAuthService {
         maybeAccount.ifPresent(account -> autoUnlockIfExpired(account, now));
 
         if (maybeAccount.isPresent() && maybeAccount.get().getStatus() == PatientAccountStatus.LOCKED) {
+            auditLogService.append(null, null, "PATIENT_PORTAL_LOGIN_BLOCKED", "PatientAccount",
+                    maybeAccount.get().getId().toString(), null, AuditDetails.of("reason", "Account locked"));
             throw new AccountLockedException(remainingLockoutSeconds(maybeAccount.get(), now));
         }
 
@@ -175,12 +181,17 @@ public class PatientAuthService {
                 || maybeAccount.get().getStatus() != PatientAccountStatus.ACTIVE) {
             maybeAccount.filter(account -> account.getStatus() != PatientAccountStatus.DISABLED)
                     .ifPresent(account -> registerFailedAttempt(account, now));
+            maybeAccount.ifPresent(account -> auditLogService.append(null, null, "PATIENT_PORTAL_LOGIN_FAILED",
+                    "PatientAccount", account.getId().toString(), null,
+                    AuditDetails.of("lockedNow", account.getStatus() == PatientAccountStatus.LOCKED)));
             throw new InvalidCredentialsException();
         }
 
         PatientAccount account = maybeAccount.get();
         account.resetFailedAttempts();
         account.setLastLoginAt(now);
+        auditLogService.append(null, null, "PATIENT_PORTAL_LOGIN", "PatientAccount", account.getId().toString(),
+                null, null);
 
         return patientJwtService.issue(account.getId(), TenantContext.getCurrentTenant(), account.getTokenVersion());
     }
@@ -209,6 +220,8 @@ public class PatientAuthService {
                 passwordEncoder.encode(code), now.plus(PASSWORD_RESET_CODE_TTL), requestIp, now));
         emailService.sendPasswordResetCodeEmail(account.getEmail(), account.getFirstName(), code,
                 PASSWORD_RESET_CODE_TTL.toMinutes());
+        auditLogService.append(null, null, "PATIENT_PASSWORD_RESET_REQUESTED", "PatientAccount",
+                account.getId().toString(), null, null);
     }
 
     @Transactional(noRollbackFor = InvalidResetCodeException.class)
@@ -231,7 +244,7 @@ public class PatientAuthService {
         maybeAccount.get().resetPassword(passwordEncoder.encode(newPassword));
         maybeToken.get().markConsumed(now);
         resetTokenRepository.invalidateOutstanding(maybeAccount.get().getId(), now);
-        auditLogService.append(maybeAccount.get().getId(), null, "PATIENT_PASSWORD_RESET", "PatientAccount",
+        auditLogService.append(null, null, "PATIENT_PASSWORD_RESET", "PatientAccount",
                 maybeAccount.get().getId().toString(), null, null);
     }
 

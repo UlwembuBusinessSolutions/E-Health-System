@@ -8,6 +8,13 @@ export type Mobility = "WALKING" | "MOBILE_WITH_ASSISTANCE" | "IMMOBILE";
 export type OxygenSupport = "ROOM_AIR" | "SUPPLEMENTAL";
 export type TriageColour = "GREEN" | "YELLOW" | "ORANGE" | "RED";
 export type TriageAssessmentStatus = "ACTIVE" | "SUPERSEDED" | "ENTERED_IN_ERROR";
+// PHC_VITALS: Clinical Services -> Vitals (V74), the only way vitals are taken
+// now. SATS_TRIAGE: earlier readings from the emergency triage, which alone
+// carry a TEWS score, colour, AVPU, mobility and oxygen support.
+export type VitalsForm = "SATS_TRIAGE" | "PHC_VITALS";
+export type AllergyStatus = "UNKNOWN" | "NONE_KNOWN" | "KNOWN";
+// A urinalysis item ticked on the form: needs intervention.
+export const URINE_ABNORMAL = "ABNORMAL";
 
 // A small, representative starter set, not the exhaustive licensed SATS
 // discriminator list — TriageDiscriminator.java's own why-note.
@@ -36,19 +43,40 @@ export interface AdditionalObservations {
   urineBlood?: string | null;
   urineLeukocytes?: string | null;
   urineNitrites?: string | null;
+  urineUrobilinogen?: string | null;
+  urineBilirubin?: string | null;
+  urinePh?: string | null;
+  urinalysisNote?: string | null;
   pregnancyTest?: string | null;
+  pregnancyWeeks?: number | null;
+  rhesusFactor?: "POSITIVE" | "NEGATIVE" | "NOT_DONE" | null;
+  headCircumferenceCm?: number | null;
+  muacCm?: number | null;
+  peakFlowLpm?: number | null;
 }
+
+// Why vitals were taken again later in the same visit (V75). The earlier
+// reading stays on the record.
+export type RecaptureReason = "LONG_WAIT" | "CONDITION_CHANGED" | "CLINICIAN_REQUEST" | "OTHER";
+
+export const RECAPTURE_REASON_LABEL: Record<RecaptureReason, string> = {
+  LONG_WAIT: "Long wait",
+  CONDITION_CHANGED: "Condition changed",
+  CLINICIAN_REQUEST: "Doctor or clinician asked",
+  OTHER: "Other",
+};
 
 export interface TriageAssessment {
   additionalObservations?: AdditionalObservations | null;
   id: string;
   visitId: string;
+  form: VitalsForm;
   status: TriageAssessmentStatus;
   supersedesAssessmentId: string | null;
   correctionReason: string | null;
   emergencySign: boolean;
   emergencySignNote: string | null;
-  scoringProfile: ScoringProfile;
+  scoringProfile: ScoringProfile | null;
   profileManuallyConfirmed: boolean;
   respiratoryRate: number | null;
   heartRate: number | null;
@@ -56,7 +84,7 @@ export interface TriageAssessment {
   diastolicBp: number | null;
   temperatureCelsius: number | null;
   spo2Percent: number | null;
-  oxygenSupport: OxygenSupport;
+  oxygenSupport: OxygenSupport | null;
   oxygenDevice: string | null;
   oxygenFlowLpm: number | null;
   avpu: Avpu | null;
@@ -68,50 +96,45 @@ export interface TriageAssessment {
   validationWarnings: string | null;
   discriminators: TriageDiscriminator[];
   tewsScore: number | null;
-  scoringVersion: string;
-  calculatedColour: TriageColour;
-  finalColour: TriageColour;
+  scoringVersion: string | null;
+  calculatedColour: TriageColour | null;
+  finalColour: TriageColour | null;
   overrideReason: string | null;
   overriddenByUserId: string | null;
   capturedByUserId: string;
   observedAt: string;
   recordedAt: string;
+  vitalNotes: string | null;
+  allergyStatus: AllergyStatus | null;
+  allergies: string | null;
+  // Set when this reading retook vitals already taken earlier in the visit.
+  recaptureReason: RecaptureReason | null;
 }
 
-export interface CaptureTriagePayload {
-  additionalObservations?: AdditionalObservations;
-  emergencySign: boolean;
-  emergencySignNote?: string;
-  scoringProfileOverride?: ScoringProfile;
+export interface RecordVitalsPayload {
+  temperatureCelsius?: number;
   respiratoryRate?: number;
-  heartRate?: number;
+  pulseRate?: number;
   systolicBp?: number;
   diastolicBp?: number;
-  temperatureCelsius?: number;
-  spo2Percent?: number;
-  oxygenSupport?: OxygenSupport;
-  oxygenDevice?: string;
-  oxygenFlowLpm?: number;
-  avpu?: Avpu;
-  mobility?: Mobility;
-  painScore?: number;
-  painScale?: string;
-  presentingComplaint?: string;
-  discriminators?: TriageDiscriminator[];
+  observations?: AdditionalObservations;
+  notes?: string;
+  allergyStatus?: AllergyStatus;
+  allergies?: string;
+  // Send the patient on to this consultation room (one of the visit's clinic).
+  consultationRoomId?: string;
   supersedesAssessmentId?: string;
-  idempotencyKey?: string;
+  idempotencyKey: string;
   confirmOutOfRange?: boolean;
-  clinicianConfirmedColour?: TriageColour;
-  colourConfirmationReason?: string;
+  // Required when the visit already has vitals: why they're being taken again.
+  recaptureReason?: RecaptureReason;
 }
 
-// RECQ-US-008/009/010 — one capture. `idempotencyKey` should be a fresh
-// value per user-initiated submit (a uuid generated client-side), not
-// reused across retries with different data: the backend treats a repeat
-// of the same key on the same visit as "this exact request already
-// happened," returning the original result rather than erroring.
-export async function captureTriage(visitId: string, payload: CaptureTriagePayload): Promise<TriageAssessment> {
-  return apiClient.post<TriageAssessment>(`/api/v1/visits/${visitId}/triage`, payload, {
+// Clinical Services -> Vitals: one set of vitals for a visit. idempotencyKey is
+// a fresh value per submit (a retry of the same submit keeps it, so it can
+// never save twice).
+export async function recordVitals(visitId: string, payload: RecordVitalsPayload): Promise<TriageAssessment> {
+  return apiClient.post<TriageAssessment>(`/api/v1/visits/${visitId}/vitals`, payload, {
     headers: tenantAuthHeaders(),
   });
 }
@@ -123,6 +146,20 @@ export async function getTriageHistory(visitId: string): Promise<TriageAssessmen
     headers: tenantAuthHeaders(),
   });
   return response.items;
+}
+
+// A visit's readings, oldest first, with the name of whoever took each one
+// (capturedByNames is keyed by capturedByUserId).
+export interface VisitVitals {
+  items: TriageAssessment[];
+  capturedByNames: Record<string, string>;
+}
+
+export async function getVisitVitals(visitId: string): Promise<VisitVitals> {
+  const response = await apiClient.get<VisitVitals>(`/api/v1/visits/${visitId}/triage`, {
+    headers: tenantAuthHeaders(),
+  });
+  return { items: response.items, capturedByNames: response.capturedByNames ?? {} };
 }
 
 export interface PatientVitalsEntry {
@@ -190,18 +227,6 @@ export async function markTriageEnteredInError(assessmentId: string, reason: str
   return apiClient.post<TriageAssessment>(
     `/api/v1/triage/${assessmentId}/entered-in-error`,
     { reason },
-    { headers: tenantAuthHeaders() },
-  );
-}
-
-export async function overrideTriageColour(
-  assessmentId: string,
-  finalColour: TriageColour,
-  reason: string,
-): Promise<TriageAssessment> {
-  return apiClient.post<TriageAssessment>(
-    `/api/v1/triage/${assessmentId}/override`,
-    { finalColour, reason },
     { headers: tenantAuthHeaders() },
   );
 }

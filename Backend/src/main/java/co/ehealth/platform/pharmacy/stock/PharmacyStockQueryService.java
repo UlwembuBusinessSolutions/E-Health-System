@@ -32,13 +32,13 @@ public class PharmacyStockQueryService {
         this.serialUnitGateway = serialUnitGateway;
     }
 
-    // One row per product with positive stock somewhere at this facility —
+    // One row per product with positive stock in this facility's stores —
     // plan section 11's Stock table. Balances are summed across batches
     // (AVAILABLE bucket only exists in Phase 1, so this is already the
     // eligible-to-dispense total; Phase 2's HELD bucket will need this to
     // subtract, not just filter, once it posts).
     public List<ProductStockBalance> listFacilityBalances(UUID facilityId) {
-        List<PharmacyStockAccount> accounts = stockAccountRepository.findPositiveByFacility(facilityId);
+        List<PharmacyStockAccount> accounts = stockAccountRepository.findPositiveInStores(facilityId);
         Map<UUID, Long> totalsByProduct = accounts.stream()
                 .collect(Collectors.groupingBy(PharmacyStockAccount::getProductId,
                         Collectors.summingLong(PharmacyStockAccount::getQuantity)));
@@ -66,7 +66,8 @@ public class PharmacyStockQueryService {
         return serialUnitGateway.inStockSerialsByBatch(productId);
     }
 
+    /** The product's balances in stores; stock issued to wards is not the store's to receive against or adjust. */
     public List<PharmacyStockAccount> listAccountsForProduct(UUID productId) {
-        return stockAccountRepository.findByProductId(productId);
+        return stockAccountRepository.findStoreAccountsByProductId(productId);
     }
 }

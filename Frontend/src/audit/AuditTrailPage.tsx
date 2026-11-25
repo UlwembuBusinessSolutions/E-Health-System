@@ -5,6 +5,7 @@ import { exportTenantAudit, listTenantAudit } from "@/shared/api/audit";
 import { ApiError } from "@/shared/api/client";
 import { Button } from "@/shared/components/Button";
 import { useToast } from "@/shared/components/toast/ToastProvider";
+import { entityLabel, nothingChanged, recordName } from "@/shared/audit/auditRecord";
 import "./AuditTrailPage.css";
 
 const PAGE_SIZE = 50;
@@ -75,7 +76,7 @@ export function AuditTrailPage() {
             <div className="ta-columns" aria-hidden><span>Event / record</span><span>Performed by</span><span>Date & time</span><span /></div>
             <div className="ta-events">{entries.map(entry => <details key={entry.id} className="ta-event">
               <summary>
-                <div className="ta-event-main"><span className="ta-event-icon"><Activity size={16} aria-hidden /></span><div><strong>{label(entry.action)}</strong><span className="ta-entity">{label(entry.entityType)}</span></div></div>
+                <div className="ta-event-main"><span className="ta-event-icon"><Activity size={16} aria-hidden /></span><div><strong>{label(entry.action)}</strong><span className="ta-entity">{entityLabel(entry.entityType)}{recordName(entry) && ` · ${recordName(entry)}`}</span></div></div>
                 <div className="ta-actor"><span className="ta-avatar" aria-hidden>{(entry.actorName || "Unknown").split(/\s+/).slice(0, 2).map(part => part[0]).join("")}</span><span>{entry.actorName || "Unknown actor"}</span></div>
                 <time dateTime={entry.createdAt}><span>{new Date(entry.createdAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" })}</span><small>{new Date(entry.createdAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</small></time>
                 <ChevronRight className="ta-chevron" size={16} aria-hidden />
@@ -83,6 +84,7 @@ export function AuditTrailPage() {
               <div className="ta-detail">
                 <div className="ta-detail-title">Event details <span>{entry.id}</span></div>
                 <dl><div><dt>Record ID</dt><dd>{entry.entityId || "Not recorded"}</dd></div><div><dt>IP address</dt><dd>{entry.ipAddress || "Not recorded"}</dd></div><div className="ta-device"><dt>Device</dt><dd>{entry.deviceSignature || "Not recorded"}</dd></div></dl>
+                {nothingChanged(entry) && <p className="ta-unchanged">Saved again with no changes.</p>}
                 {(entry.beforeValue !== null || entry.afterValue !== null) && <div className="ta-changes"><div><h4>Before</h4><pre>{formattedValue(entry.beforeValue)}</pre></div><div><h4>After</h4><pre>{formattedValue(entry.afterValue)}</pre></div></div>}
               </div>
             </details>)}</div>

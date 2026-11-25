@@ -13,12 +13,14 @@ interface PrescriptionWorkspaceProps {
   /** One line about the patient's recorded allergies, or null when none are recorded. */
   allergyNote: string | null;
   patientLabel: string;
+  /** The visit being prescribed for, so the medicine search shows its clinic's stock. */
+  visitId?: string;
 }
 
 // The doctor's prescribing area on the consultation: a switch to prescribe at all, a form to enter one
 // medicine with every direction, and a table of what has been entered so far. The prescription is
 // part of the draft, so it is kept when the record is closed.
-export function PrescriptionWorkspace({ state, onChange, allergyNote, patientLabel }: PrescriptionWorkspaceProps) {
+export function PrescriptionWorkspace({ state, onChange, allergyNote, patientLabel, visitId }: PrescriptionWorkspaceProps) {
   const [editing, setEditing] = useState<Entry | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [pharmacyName, setPharmacyName] = useState("");
@@ -94,6 +96,7 @@ export function PrescriptionWorkspace({ state, onChange, allergyNote, patientLab
             editing={editing}
             onSave={save}
             onPharmacyKnown={setPharmacyName}
+            visitId={visitId}
             onCancelEdit={() => setEditing(null)}
           />
 

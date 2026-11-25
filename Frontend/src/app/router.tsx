@@ -1,21 +1,25 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { FindOrganizationScreen } from "@/auth/FindOrganizationScreen";
 import { LoginScreen } from "@/auth/LoginScreen";
 import { ForgotPasswordScreen } from "@/auth/ForgotPasswordScreen";
 import { SsoCallbackPage } from "@/auth/SsoCallbackPage";
 import { RequireAuth } from "@/auth/RequireAuth";
 import { RequireRole } from "@/auth/RequireRole";
-import { VITALS_ROLES } from "@/auth/roles";
 import { AddStaffScreen } from "@/staff/AddStaffScreen";
 import { EditStaffScreen } from "@/staff/EditStaffScreen";
 import { StaffListPage } from "@/staff/StaffListPage";
 import { PatientSearchPage } from "@/patient/PatientSearchPage";
-import { RegisterPatientScreen } from "@/patient/RegisterPatientScreen";
+import { AddNewPatientPage } from "@/patient/AddNewPatientPage";
+import { AddNewVisitPage } from "@/patient/AddNewVisitPage";
+import { PatientsVisitsPage } from "@/patient/PatientsVisitsPage";
 import { PatientDetailPage } from "@/patient/PatientDetailPage";
 import { QueuePage } from "@/queue/QueuePage";
-import { VitalsIntakePage } from "@/queue/VitalsIntakePage";
-import { TicketPrintPage } from "@/queue/TicketPrintPage";
+import { ReceptionLayout } from "@/reception/ReceptionLayout";
+import { ManualTokenPage } from "@/reception/ManualTokenPage";
+import { VitalsPage } from "@/clinical/VitalsPage";
+import { PatientCarePage } from "@/clinical/patient-care/PatientCarePage";
 import { VitalsPrintPage } from "@/patient/VitalsPrintPage";
+import { ProgressNotesPrintPage } from "@/clinical/patient-care/ProgressNotes";
 import { OrganizationSettingsPage } from "@/settings/OrganizationSettingsPage";
 import { AuditTrailPage } from "@/audit/AuditTrailPage";
 import { AppointmentsPage } from "@/appointments/AppointmentsPage";
@@ -29,6 +33,9 @@ import { TenantHomePage } from "@/tenant-site/TenantHomePage";
 import { AppShell } from "./AppShell";
 import {
   AddProductPage,
+  CatalogueListPage,
+  CatalogueListsPage,
+  ProductEditorPage,
   DispensingQueuePage,
   LedgerPage,
   ImportPage,
@@ -42,6 +49,22 @@ import {
   StockCountPage,
   StockPage,
   SuppliersPage,
+  SupplierFormPage,
+  SupplierViewPage,
+  DemandersPage,
+  DemanderFormPage,
+  DemanderViewPage,
+  CostCentresPage,
+  RequisitionsPage,
+  RequisitionFormPage,
+  RequisitionDetailPage,
+  IssueRequisitionPage,
+  PurchaseOrdersPage,
+  PurchaseOrderFormPage,
+  PurchaseOrderDetailPage,
+  ReceiveOrdersPage,
+  ReceiveDeliveryPage,
+  GrnPage,
   WithPageLoading,
 } from "./pharmacyPages";
 import { DashboardPage } from "./DashboardPage";
@@ -62,6 +85,13 @@ import { AuditPage } from "@/platform/AuditPage";
 import { ModuleEntitlementMatrixPage } from "@/platform/ModuleEntitlementMatrixPage";
 import { SyncCenterPage } from "@/offline/SyncCenterPage"; // OFFLINE
 import { SecurityPage } from "@/auth/SecurityPage";
+
+// A moved page's old address: same query string (?fromToken=) and the same
+// navigation state (the Sync page's "correct & resend" values) as the link had.
+function RedirectKeepingState({ to }: { to: string }) {
+  const location = useLocation();
+  return <Navigate to={{ pathname: to, search: location.search }} state={location.state} replace />;
+}
 
 export function AppRouter() {
   return (
@@ -93,18 +123,18 @@ export function AppRouter() {
       />
       {/* Deliberately outside AppShell — print targets. */}
       <Route
-        path="/print/ticket/:tokenId"
-        element={
-          <RequireAuth>
-            <TicketPrintPage />
-          </RequireAuth>
-        }
-      />
-      <Route
         path="/print/vitals/:assessmentId"
         element={
           <RequireAuth>
             <VitalsPrintPage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/print/progress-notes/:visitId"
+        element={
+          <RequireAuth>
+            <ProgressNotesPrintPage />
           </RequireAuth>
         }
       />
@@ -156,21 +186,39 @@ export function AppRouter() {
         {/* No RequireRole — registering and finding a patient is front-line
             reception/clinical work, not admin territory. */}
         <Route path="patients" element={<PatientSearchPage />} />
-        <Route path="patients/new" element={<RegisterPatientScreen />} />
+        {/* Patient Registration -> Add new patient. The old address still works
+            (a redirect keeping ?fromToken= and the offline "correct & resend" state). */}
+        <Route path="registration" element={<Navigate to="new-patient" replace />} />
+        <Route path="registration/new-patient" element={<AddNewPatientPage />} />
+        <Route path="registration/new-visit" element={<AddNewVisitPage />} />
+        <Route path="registration/visits" element={<PatientsVisitsPage />} />
+        <Route path="patients/new" element={<RedirectKeepingState to="/app/registration/new-patient" />} />
         <Route path="patients/:id" element={<PatientDetailPage />} />
-        <Route path="queue" element={<QueuePage />} />
+        {/* Reception management: the queue and the manual token desk. */}
+        <Route path="reception" element={<ReceptionLayout />}>
+          <Route index element={<Navigate to="queue" replace />} />
+          <Route path="queue" element={<QueuePage />} />
+          <Route path="manual-token" element={<ManualTokenPage />} />
+        </Route>
+        <Route path="queue" element={<Navigate to="/app/reception/queue" replace />} />
         {/* OFFLINE: pending records on this device + conflicts needing a decision.
             No RequireRole — resolving a conflict is admin-only on the server. */}
         <Route path="sync" element={<SyncCenterPage />} />
         <Route path="appointments" element={<AppointmentsPage />} />
+        {/* Clinical Services -> Vitals (Tshwane-style PHC vitals). No RequireRole —
+            everyone can open it and look a visit up; only clinical staff get the
+            form (VITALS_ROLES), and the server checks again on save. */}
+        <Route path="clinical" element={<Navigate to="vitals" replace />} />
+        {/* Clinical Services -> Patient Care: open to everyone like Vitals; only
+            clinical staff can change anything (the page and the server check). */}
+        <Route path="clinical/patient-care" element={<PatientCarePage />} />
         <Route
-          path="vitals"
+          path="clinical/vitals"
           element={
-            <RequireRole roles={[...VITALS_ROLES]}>
-              <VitalsIntakePage />
-            </RequireRole>
+            <VitalsPage />
           }
         />
+        <Route path="vitals" element={<RedirectKeepingState to="/app/clinical/vitals" />} />
         <Route
           path="pharmacy"
           element={
@@ -183,8 +231,32 @@ export function AppRouter() {
           <Route path="dispensing" element={<DispensingQueuePage />} />
           <Route path="stock" element={<StockPage />} />
           <Route path="products/new" element={<AddProductPage />} />
+          <Route path="catalogue" element={<CatalogueListPage />} />
+          <Route path="catalogue/new" element={<ProductEditorPage key="new" />} />
+          <Route path="catalogue/lists" element={<CatalogueListsPage />} />
+          <Route path="catalogue/:productId" element={<ProductEditorPage />} />
           <Route path="receive" element={<ReceiveStockPage />} />
           <Route path="suppliers" element={<SuppliersPage />} />
+          <Route path="suppliers/new" element={<SupplierFormPage key="new" />} />
+          <Route path="suppliers/:supplierId" element={<SupplierViewPage />} />
+          <Route path="suppliers/:supplierId/edit" element={<SupplierFormPage />} />
+          <Route path="demanders" element={<DemandersPage />} />
+          <Route path="demanders/new" element={<DemanderFormPage key="new" />} />
+          <Route path="demanders/:demanderId" element={<DemanderViewPage />} />
+          <Route path="demanders/:demanderId/edit" element={<DemanderFormPage />} />
+          <Route path="cost-centres" element={<CostCentresPage />} />
+          <Route path="requisitions" element={<RequisitionsPage />} />
+          <Route path="requisitions/new" element={<RequisitionFormPage key="new" />} />
+          <Route path="requisitions/:requisitionId" element={<RequisitionDetailPage />} />
+          <Route path="requisitions/:requisitionId/edit" element={<RequisitionFormPage />} />
+          <Route path="requisitions/:requisitionId/issue" element={<IssueRequisitionPage />} />
+          <Route path="purchase-orders" element={<PurchaseOrdersPage />} />
+          <Route path="purchase-orders/new" element={<PurchaseOrderFormPage key="new" />} />
+          <Route path="purchase-orders/:orderId" element={<PurchaseOrderDetailPage />} />
+          <Route path="purchase-orders/:orderId/edit" element={<PurchaseOrderFormPage />} />
+          <Route path="purchase-orders/:orderId/receive" element={<ReceiveDeliveryPage />} />
+          <Route path="receive-orders" element={<ReceiveOrdersPage />} />
+          <Route path="grns/:receiptId" element={<GrnPage />} />
           <Route path="reorder" element={<ReorderPage />} />
           <Route path="ledger" element={<LedgerPage />} />
           <Route path="counts" element={<StockCountPage />} />

@@ -3,7 +3,8 @@ package co.ehealth.platform.triage;
 import co.ehealth.platform.core.security.AuthenticatedPrincipal;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import co.ehealth.platform.consultation.AllergyStatus;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -34,29 +35,31 @@ public class TriageController {
         this.triageService = triageService;
     }
 
-    @PostMapping("/api/v1/visits/{visitId}/triage")
-    public ResponseEntity<TriageAssessmentResponse> capture(@PathVariable UUID visitId,
-                                                              @Valid @RequestBody CaptureTriageRequest request,
-                                                              @AuthenticationPrincipal AuthenticatedPrincipal staff) {
-        var cmd = new TriageService.TriageCaptureCommand(visitId, request.emergencySign(),
-                request.emergencySignNote(), request.scoringProfileOverride(), request.respiratoryRate(),
-                request.heartRate(), request.systolicBp(), request.diastolicBp(), request.temperatureCelsius(),
-                request.spo2Percent(), request.oxygenSupport(), request.oxygenDevice(), request.oxygenFlowLpm(),
-                request.avpu(), request.mobility(), request.painScore(), request.painScale(),
-                request.presentingComplaint(), request.discriminators(), request.supersedesAssessmentId(),
-                request.observedAt(), request.idempotencyKey(), request.confirmOutOfRange(),
-                request.clinicianConfirmedColour(), request.colourConfirmationReason(), request.additionalObservations());
-        TriageAssessment assessment = triageService.capture(cmd, staff.userId());
-        return ResponseEntity.status(HttpStatus.CREATED).body(TriageAssessmentResponse.from(assessment));
+    // Clinical Services -> Vitals: one set of PHC vitals for a visit
+    // (TriageService.recordVitals()).
+    @PostMapping("/api/v1/visits/{visitId}/vitals")
+    public ResponseEntity<TriageAssessmentResponse> recordVitals(@PathVariable UUID visitId,
+                                                                 @Valid @RequestBody RecordVitalsRequest request,
+                                                                 @AuthenticationPrincipal AuthenticatedPrincipal staff) {
+        var cmd = new TriageService.VitalsCommand(visitId, request.temperatureCelsius(), request.respiratoryRate(),
+                request.pulseRate(), request.systolicBp(), request.diastolicBp(), request.observations(),
+                request.notes(), request.allergyStatus(), request.allergies(), request.consultationRoomId(),
+                request.supersedesAssessmentId(), request.observedAt(), request.idempotencyKey(),
+                request.confirmOutOfRange(), request.recaptureReason());
+        TriageAssessment reading = triageService.recordVitals(cmd, staff.userId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(TriageAssessmentResponse.from(reading));
     }
 
     // Oldest first — the full timeline for this visit, ACTIVE and
     // corrected/superseded entries alike, so a reviewer can see both what
     // is current and what was corrected along the way.
+    // capturedByNames maps each reading's capturedByUserId to the staff
+    // member's name.
     @GetMapping("/api/v1/visits/{visitId}/triage")
     public ResponseEntity<Map<String, Object>> history(@PathVariable UUID visitId) {
-        var items = triageService.getHistory(visitId).stream().map(TriageAssessmentResponse::from).toList();
-        return ResponseEntity.ok(Map.of("items", items));
+        var history = triageService.getVisitHistory(visitId);
+        var items = history.items().stream().map(TriageAssessmentResponse::from).toList();
+        return ResponseEntity.ok(Map.of("items", items, "capturedByNames", history.capturedByNames()));
     }
 
     // Wrapped in a nullable "item" rather than a bare 404 — no assessment
@@ -114,30 +117,16 @@ public class TriageController {
         return ResponseEntity.ok(TriageAssessmentResponse.from(assessment));
     }
 
-    @PostMapping("/api/v1/triage/{assessmentId}/override")
-    public ResponseEntity<TriageAssessmentResponse> override(@PathVariable UUID assessmentId,
-                                                               @Valid @RequestBody OverrideRequest request,
-                                                               @AuthenticationPrincipal AuthenticatedPrincipal staff) {
-        TriageAssessment assessment =
-                triageService.override(assessmentId, request.finalColour(), request.reason(), staff.userId());
-        return ResponseEntity.ok(TriageAssessmentResponse.from(assessment));
-    }
-
-    public record CaptureTriageRequest(boolean emergencySign, String emergencySignNote,
-                                        ScoringProfile scoringProfileOverride, Integer respiratoryRate,
-                                        Integer heartRate, Integer systolicBp, Integer diastolicBp,
-                                        Double temperatureCelsius, Integer spo2Percent, OxygenSupport oxygenSupport,
-                                        String oxygenDevice, Double oxygenFlowLpm, Avpu avpu, Mobility mobility,
-                                        Integer painScore, String painScale, String presentingComplaint,
-                                        Set<TriageDiscriminator> discriminators, UUID supersedesAssessmentId,
-                                        Instant observedAt, @NotBlank String idempotencyKey, boolean confirmOutOfRange,
-                                        TriageColour clinicianConfirmedColour, String colourConfirmationReason, AdditionalObservations additionalObservations) {
+    public record RecordVitalsRequest(Double temperatureCelsius, Integer respiratoryRate, Integer pulseRate,
+                                      Integer systolicBp, Integer diastolicBp, AdditionalObservations observations,
+                                      @Size(max = 2000) String notes, AllergyStatus allergyStatus,
+                                      @Size(max = 1000) String allergies, UUID consultationRoomId,
+                                      UUID supersedesAssessmentId, Instant observedAt,
+                                      @NotBlank String idempotencyKey, boolean confirmOutOfRange,
+                                      RecaptureReason recaptureReason) {
     }
 
     public record ReasonRequest(@NotBlank String reason) {
-    }
-
-    public record OverrideRequest(@NotNull TriageColour finalColour, @NotBlank String reason) {
     }
 
     public record PatientVitalsEntryResponse(TriageAssessmentResponse assessment, String capturedByName) {
@@ -154,7 +143,7 @@ public class TriageController {
         }
     }
 
-    public record TriageAssessmentResponse(UUID id, UUID visitId, TriageAssessmentStatus status,
+    public record TriageAssessmentResponse(UUID id, UUID visitId, VitalsForm form, TriageAssessmentStatus status,
                                             UUID supersedesAssessmentId, String correctionReason,
                                             boolean emergencySign, String emergencySignNote,
                                             ScoringProfile scoringProfile, boolean profileManuallyConfirmed,
@@ -167,9 +156,11 @@ public class TriageController {
                                             Integer tewsScore, String scoringVersion, TriageColour calculatedColour,
                                             TriageColour finalColour, String overrideReason,
                                             UUID overriddenByUserId, UUID capturedByUserId, Instant observedAt,
-                                            Instant recordedAt, AdditionalObservations additionalObservations) {
+                                            Instant recordedAt, AdditionalObservations additionalObservations,
+                                            String vitalNotes, AllergyStatus allergyStatus, String allergies,
+                                            RecaptureReason recaptureReason) {
         static TriageAssessmentResponse from(TriageAssessment a) {
-            return new TriageAssessmentResponse(a.getId(), a.getVisitId(), a.getStatus(),
+            return new TriageAssessmentResponse(a.getId(), a.getVisitId(), a.getForm(), a.getStatus(),
                     a.getSupersedesAssessmentId(), a.getCorrectionReason(), a.isEmergencySign(),
                     a.getEmergencySignNote(), a.getScoringProfile(), a.isProfileManuallyConfirmed(),
                     a.getRespiratoryRate(), a.getHeartRate(), a.getSystolicBp(), a.getDiastolicBp(),
@@ -178,7 +169,8 @@ public class TriageController {
                     a.getPresentingComplaint(), a.isOutOfRangeConfirmed(), a.getValidationWarnings(),
                     a.getDiscriminators(), a.getTewsScore(), a.getScoringVersion(),
                     a.getCalculatedColour(), a.getFinalColour(), a.getOverrideReason(), a.getOverriddenByUserId(),
-                    a.getCapturedByUserId(), a.getObservedAt(), a.getRecordedAt(), a.getAdditionalObservations());
+                    a.getCapturedByUserId(), a.getObservedAt(), a.getRecordedAt(), a.getAdditionalObservations(),
+                    a.getVitalNotes(), a.getAllergyStatus(), a.getAllergies(), a.getRecaptureReason());
         }
     }
 }

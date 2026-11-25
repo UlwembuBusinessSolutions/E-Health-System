@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from "react";
 import { Plus, Truck } from "lucide-react";
-import type { Supplier } from "@/shared/api/pharmacyReceiving";
+import type { Supplier } from "@/shared/api/pharmacySuppliers";
 import { Button } from "@/shared/components/Button";
 import { ErrorState } from "@/pharmacy/components/ErrorState";
 import { SkeletonRows } from "@/pharmacy/components/SkeletonRows";
@@ -14,26 +14,35 @@ const MAX_SUGGESTIONS = 6;
 interface SupplierPickerProps {
   value: SupplierRef | null;
   onChange: (supplier: SupplierRef | null) => void;
+  /** The clinic receiving: its default supplier and own suppliers come first. */
+  facilityId?: string;
 }
 
 function matches(supplier: Supplier, query: string): boolean {
   const needle = query.trim().toLowerCase();
-  return !needle || supplier.name.toLowerCase().includes(needle);
+  return !needle || [supplier.name, supplier.code, supplier.shortName].some((v) => v?.toLowerCase().includes(needle));
 }
 
 function describeSupplier(supplier: Supplier): string {
   return [supplier.phone, supplier.email].filter(Boolean).join(" · ");
 }
 
-export function SupplierPicker({ value, onChange }: SupplierPickerProps) {
+export function SupplierPicker({ value, onChange, facilityId }: SupplierPickerProps) {
   const inputId = useId();
   const suppliers = useSuppliers("ACTIVE");
   const [query, setQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const suggestions = useMemo(
-    () => (suppliers.data ?? []).filter((supplier) => matches(supplier, query)).slice(0, MAX_SUGGESTIONS),
-    [suppliers.data, query],
+    () => {
+      // The clinic's default supplier first, then its own suppliers, then the rest.
+      const rank = (s: Supplier) => (s.facilityId === facilityId ? (s.defaultFor.length ? 0 : 1) : 2);
+      return (suppliers.data ?? [])
+        .filter((supplier) => matches(supplier, query))
+        .sort((a, b) => rank(a) - rank(b))
+        .slice(0, MAX_SUGGESTIONS);
+    },
+    [suppliers.data, query, facilityId],
   );
 
   function choose(supplier: SupplierRef) {
@@ -118,6 +127,7 @@ export function SupplierPicker({ value, onChange }: SupplierPickerProps) {
       {dialogOpen && (
         <SupplierDialog
           initialName={query.trim()}
+          facilityId={facilityId}
           onClose={() => setDialogOpen(false)}
           onSaved={choose}
           onUseExisting={choose}

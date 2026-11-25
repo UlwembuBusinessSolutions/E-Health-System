@@ -24,14 +24,15 @@ import java.util.UUID;
 public interface PharmacyStockWorklistRepository extends Repository<PharmacyStockAccount, UUID> {
 
     // facility_stock: one row per AVAILABLE account at the facility with its
-    // lot's number and expiry. balances: that rolled up per product, with the
-    // expiring-lot count for the status filter. Phase 1 has a single MAIN
-    // location per facility, so an account is a lot.
+    // lot's number and expiry, in the facility's stores (ward stock is the
+    // ward's). balances: that rolled up per product, with the expiring-lot
+    // count for the status filter.
     String FACILITY_STOCK_CTE = "WITH facility_stock AS ("
             + "SELECT a.product_id AS product_id, a.batch_id AS batch_id, a.quantity AS quantity, "
             + "b.lot_number AS lot_number, b.expiry_date AS expiry_date "
             + "FROM pharmacy_stock_accounts a "
             + "JOIN pharmacy_stock_locations l ON l.id = a.location_id AND l.facility_id = :facilityId "
+            + "AND l.kind = 'STORE' "
             + "JOIN pharmacy_batches b ON b.id = a.batch_id "
             + "WHERE a.bucket = 'AVAILABLE'), "
             + "balances AS ("

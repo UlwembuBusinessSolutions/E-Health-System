@@ -3,14 +3,13 @@ import { VisitTimingSummary } from "./VisitTimingPanel";
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRightLeft, Building2, CalendarDays, ChevronLeft, ChevronRight, Clock3, Search, History } from "lucide-react";
-import { getPatientVisitHistory, type ServiceStream, type VisitType } from "@/shared/api/visits";
+import { getPatientVisitHistory } from "@/shared/api/visits";
 import { Button } from "@/shared/components/Button";
 import { Card } from "@/shared/components/Card";
+import { useServiceStreams } from "@/shared/lib/useServiceStreams";
+import { VISIT_TYPE_LABEL, VISIT_TYPE_OPTIONS } from "@/shared/lib/visitOptions";
 
-const types: Record<VisitType, string> = { NEW: "New visit", FOLLOW_UP: "Follow-up" };
-const streams: Record<ServiceStream, string> = {
-  GENERAL: "General", CHRONIC_CARE: "Chronic care", MATERNAL_CHILD: "Maternal & child", OCCUPATIONAL_HEALTH: "Occupational health",
-};
+const types = VISIT_TYPE_LABEL;
 const dateFormat = new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", year: "numeric" });
 const timeFormat = new Intl.DateTimeFormat("en-ZA", { hour: "2-digit", minute: "2-digit" });
 const pageSize = 10;
@@ -18,6 +17,7 @@ const controlClass = "h-11 w-full rounded-lg border border-border-strong bg-surf
 
 export function PatientVisitsTab({ patientId }: { patientId: string }) {
   const id = useId();
+  const streamList = useServiceStreams();
   const [search, setSearch] = useState("");
   const [type, setType] = useState("");
   const [order, setOrder] = useState("newest");
@@ -27,7 +27,7 @@ export function PatientVisitsTab({ patientId }: { patientId: string }) {
   const timingByVisit = new Map((timing.data ?? []).map(value => [value.visitId, value]));
   const visits = query.data ?? [];
   const filtered = visits.filter(visit => (!type || visit.visitType === type) &&
-    `${visit.facilityName ?? "Unknown facility"} ${streams[visit.serviceStream] ?? visit.serviceStream} ${types[visit.visitType] ?? visit.visitType}`.toLowerCase().includes(search.trim().toLowerCase()),
+    `${visit.visitNumber} ${visit.facilityName ?? "Unknown facility"} ${streamList.label(visit.serviceStream)} ${types[visit.visitType] ?? visit.visitType}`.toLowerCase().includes(search.trim().toLowerCase()),
   ).sort((a, b) => (Date.parse(b.visitDateTime) - Date.parse(a.visitDateTime)) * (order === "newest" ? 1 : -1));
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pages);
@@ -59,7 +59,7 @@ export function PatientVisitsTab({ patientId }: { patientId: string }) {
           </dl>
           <div className="grid gap-3 p-5 sm:grid-cols-[minmax(0,1fr)_150px_150px] sm:p-6">
             <label className="block"><span className="mb-1.5 block text-[12px] font-medium text-text-secondary">Search visits</span><span className="relative block"><Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-text-secondary" aria-hidden /><input type="search" placeholder="Search facility or service" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} className={`${controlClass} pl-9`} /></span></label>
-            <div><label htmlFor={`${id}-type`}><span className="mb-1.5 block text-[12px] font-medium text-text-secondary">Visit type</span></label><select id={`${id}-type`} value={type} onChange={event => { setType(event.target.value); setPage(1); }} className={controlClass}><option value="">All visit types</option><option value="NEW">New visit</option><option value="FOLLOW_UP">Follow-up</option></select></div>
+            <div><label htmlFor={`${id}-type`}><span className="mb-1.5 block text-[12px] font-medium text-text-secondary">Visit type</span></label><select id={`${id}-type`} value={type} onChange={event => { setType(event.target.value); setPage(1); }} className={controlClass}><option value="">All visit types</option>{VISIT_TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div>
             <div><label htmlFor={`${id}-sort`}><span className="mb-1.5 block text-[12px] font-medium text-text-secondary">Sort by</span></label><select id={`${id}-sort`} value={order} onChange={event => { setOrder(event.target.value); setPage(1); }} className={controlClass}><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></div>
           </div>
           {filtered.length === 0 ? <div role="status" className="px-6 pb-10 pt-3 text-center"><h3 className="font-semibold text-text-primary">No matching visits</h3><p className="mb-4 mt-1 text-[13px] text-text-secondary">Try a different facility, service or visit type.</p><Button variant="secondary" onClick={clearFilters}>Clear filters</Button></div>
@@ -70,11 +70,11 @@ export function PatientVisitsTab({ patientId }: { patientId: string }) {
                   <span aria-hidden className="absolute -left-[5px] top-6 size-[9px] rounded-full bg-brand-500 ring-4 ring-surface-raised" />
                   <article className="rounded-xl border border-border-subtle bg-surface-raised p-4 transition-colors hover:bg-surface/60 sm:p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <time dateTime={visit.visitDateTime} className="text-[14px] font-semibold text-text-primary">{dateFormat.format(date)}</time>
+                      <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><time dateTime={visit.visitDateTime} className="text-[14px] font-semibold text-text-primary">{dateFormat.format(date)}</time><span className="font-mono text-[12.5px] text-text-secondary">{visit.visitNumber}</span></span>
                       <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${visit.visitType === "FOLLOW_UP" ? "bg-brand-50 text-brand-700" : "bg-surface-sunken text-text-secondary"}`}>{types[visit.visitType] ?? visit.visitType}</span>
                     </div>
                     <p className="mt-3 flex items-start gap-2 text-[15px] font-medium text-text-primary"><Building2 className="mt-0.5 size-4 shrink-0 text-text-secondary" aria-hidden /><span className="min-w-0 break-words">{visit.facilityName ?? "Unknown facility"}</span></p>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-text-secondary"><span>{streams[visit.serviceStream] ?? visit.serviceStream}</span><span className="inline-flex items-center gap-1.5"><Clock3 className="size-3.5" aria-hidden />{timeFormat.format(date)}</span></div>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-text-secondary"><span>{streamList.label(visit.serviceStream)}</span><span className="inline-flex items-center gap-1.5"><Clock3 className="size-3.5" aria-hidden />{timeFormat.format(date)}</span></div>
                     {timingByVisit.has(visit.id) && <VisitTimingSummary timing={timingByVisit.get(visit.id)!} receivedAt={timing.dataUpdatedAt} compact />}
                     {timing.isError && <p role="alert" className="mt-3 text-[12px] text-danger-600">Visit timing is unavailable. <button className="underline" onClick={() => void timing.refetch()}>Retry</button></p>}
                     {visit.transferredFromVisitId && <p className="mt-3 flex items-center gap-2 border-t border-border-subtle pt-3 text-[12px] text-brand-600"><ArrowRightLeft className="size-3.5 shrink-0" aria-hidden />Transferred from {facilityNameByVisitId.get(visit.transferredFromVisitId) ?? "another facility"}</p>}

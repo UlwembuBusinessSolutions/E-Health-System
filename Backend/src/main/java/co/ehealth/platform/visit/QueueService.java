@@ -1,13 +1,21 @@
 package co.ehealth.platform.visit;
 
 import co.ehealth.platform.core.audit.AuditLogService;
+import co.ehealth.platform.core.notification.SmsGateway;
 import co.ehealth.platform.core.tenant.ModuleCode;
+import co.ehealth.platform.facility.Facility;
+import co.ehealth.platform.facility.FacilityService;
+import co.ehealth.platform.facility.FacilityType;
+import co.ehealth.platform.identity.Gender;
 import co.ehealth.platform.identity.PermissionLevel;
 import co.ehealth.platform.identity.PermissionService;
 import co.ehealth.platform.facility.FacilityNotFoundException;
 import co.ehealth.platform.facility.FacilityRepository;
+import co.ehealth.platform.patient.InvalidIdNumberException;
 import co.ehealth.platform.patient.Patient;
+import co.ehealth.platform.patient.PatientClinicService;
 import co.ehealth.platform.patient.PatientService;
+import co.ehealth.platform.patient.SouthAfricanIdNumber;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -16,34 +24,51 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class QueueService {
 
     private final QueueTokenRepository queueTokenRepository;
     private final QueueTokenEventRepository queueTokenEventRepository;
+    private final QueueTokenIntakeRepository queueTokenIntakeRepository;
     private final VisitRepository visitRepository;
     private final PatientService patientService;
     private final AuditLogService auditLogService;
     private final Clock clock;
     private final PermissionService permissionService;
     private final FacilityRepository facilityRepository;
+    private final FacilityService facilityService;
+    private final SmsGateway smsGateway;
+    private final PatientClinicService patientClinicService;
+    private final ServiceStreamService streamService;
 
     public QueueService(QueueTokenRepository queueTokenRepository,
-                         QueueTokenEventRepository queueTokenEventRepository, VisitRepository visitRepository,
+                         QueueTokenEventRepository queueTokenEventRepository,
+                         QueueTokenIntakeRepository queueTokenIntakeRepository, VisitRepository visitRepository,
                          PatientService patientService, AuditLogService auditLogService, Clock clock,
-                         PermissionService permissionService, FacilityRepository facilityRepository) {
+                         PermissionService permissionService, FacilityRepository facilityRepository,
+                         FacilityService facilityService, SmsGateway smsGateway,
+                         PatientClinicService patientClinicService, ServiceStreamService streamService) {
+        this.streamService = streamService;
         this.queueTokenRepository = queueTokenRepository;
         this.queueTokenEventRepository = queueTokenEventRepository;
+        this.queueTokenIntakeRepository = queueTokenIntakeRepository;
         this.visitRepository = visitRepository;
         this.patientService = patientService;
         this.auditLogService = auditLogService;
         this.clock = clock;
         this.permissionService = permissionService;
         this.facilityRepository = facilityRepository;
+        this.facilityService = facilityService;
+        this.smsGateway = smsGateway;
+        this.patientClinicService = patientClinicService;
     }
 
     // RECQ-US-001's automatic path — VisitService.createVisit() calls this
@@ -51,45 +76,336 @@ public class QueueService {
     // MPI -> token issued" being one atomic hand-off rather than two
     // separate client calls. Not manual, always NORMAL priority: nothing
     // about a fresh visit implies urgency yet, unlike a receptionist
-    // deliberately flagging one via issueManualToken() below.
+    // deliberately issuing an EMERGENCY token at the manual token desk
+    // (createManualToken() below).
     QueueToken issueAutomaticToken(Visit visit, UUID issuedByUserId) {
-        return issue(visit, TokenPriority.NORMAL, false, issuedByUserId);
+        return issueVisitToken(visit, TokenPriority.NORMAL, issuedByUserId);
     }
 
-    // RECQ-US-002 — "User w/ queue-mgmt permission issues manual token,
-    // same structure, flagged manual for reporting." Takes an existing
-    // visitId rather than creating one: this is for re-queuing or a
-    // priority override on a visit that already has (or previously had) a
-    // token, not an alternate patient-intake path.
-    @Transactional
-    public QueueToken issueManualToken(UUID visitId, TokenPriority priority, UUID issuedByUserId) {
-        permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
-        Visit visit = visitRepository.findById(visitId).orElseThrow(VisitNotFoundException::new);
-        return issue(visit, priority, true, issuedByUserId);
+    // A new ticket for a visit just opened (Start visit, Add New Visit), in the
+    // visit's stream with that stream's letter.
+    QueueToken issueVisitToken(Visit visit, TokenPriority priority, UUID issuedByUserId) {
+        return issue(visit.getId(), visit.getFacilityId(), streamService.get(visit.getServiceStream()),
+                tokenTypeFor(visit.getFacilityId()), priority, false, issuedByUserId,
+                QueueTokenEventType.ISSUED, null);
     }
 
-    private QueueToken issue(Visit visit, TokenPriority priority, boolean manual, UUID issuedByUserId) {
-        return issue(visit, priority, manual, issuedByUserId, QueueTokenEventType.ISSUED, null);
+    // A new visit's number (V71): the organisation's next one for today at this facility.
+    String nextVisitNumber(UUID facilityId) {
+        LocalDate today = LocalDate.ofInstant(clock.instant(), facilityZone(facilityId));
+        return Visit.number(today, visitRepository.nextVisitSequence(today));
     }
 
-    // transferToken()'s destination-side issuance — same status transition
-    // (null -> ISSUED) as any other issue(), but tagged TRANSFERRED_IN and
-    // carrying a reasonNote pointing back at the origin token, same
-    // "distinct event type for the same transition" pattern as
-    // CALLED_OUT_OF_ORDER vs CALLED.
-    private QueueToken issue(Visit visit, TokenPriority priority, boolean manual, UUID issuedByUserId,
+    // The PHC headcount category of a visit opened today at this facility.
+    PatientCategory categoryToday(Patient patient, UUID facilityId) {
+        Facility facility = facilityRepository.findById(facilityId).orElseThrow(FacilityNotFoundException::new);
+        return PatientCategory.of(patient.getDateOfBirth(),
+                LocalDate.ofInstant(clock.instant(), ZoneId.of(facility.getTimezone())));
+    }
+
+    // A token issued at a pharmacy facility is a pharmacy token (letter P),
+    // whichever way it got there.
+    private TokenType tokenTypeFor(UUID facilityId) {
+        Facility facility = facilityRepository.findById(facilityId).orElseThrow(FacilityNotFoundException::new);
+        return facility.getType() == FacilityType.PHARMACY ? TokenType.PHARMACY : TokenType.STANDARD;
+    }
+
+    // The one place a token row is created. transferToken()'s destination
+    // side passes TRANSFERRED_IN with a reasonNote pointing back at the
+    // origin token — same "distinct event type for the same transition"
+    // pattern as CALLED_OUT_OF_ORDER vs CALLED. visitId is null only for a
+    // walk-in waiting to be registered.
+    private QueueToken issue(UUID visitId, UUID facilityId, ServiceStream stream, TokenType tokenType,
+                              TokenPriority priority, boolean manual, UUID issuedByUserId,
                               QueueTokenEventType eventType, String reasonNote) {
         Instant now = clock.instant();
-        int tokenNumber = nextTokenNumber(visit.getFacilityId(), now);
-        QueueToken token = new QueueToken(visit.getId(), visit.getFacilityId(), tokenNumber, priority, manual,
+        int tokenNumber = nextTokenNumber(facilityId, tokenType.prefixFor(stream), now);
+        QueueToken token = new QueueToken(visitId, facilityId, stream, tokenType, tokenNumber, priority, manual,
                 now, issuedByUserId);
         queueTokenRepository.save(token);
-        auditLogService.append(issuedByUserId, visit.getFacilityId(),
+        auditLogService.append(issuedByUserId, facilityId,
                 manual ? "QUEUE_TOKEN_ISSUED_MANUAL" : "QUEUE_TOKEN_ISSUED", "QueueToken", token.getId().toString(),
                 null, null);
         recordEvent(token.getId(), eventType, null, TokenStatus.ISSUED, null, null, null, reasonNote,
                 issuedByUserId, now);
         return token;
+    }
+
+    // ---- Reception's manual token desk -------------------------------------
+
+    // Who the token is for: a registered patient (patientId), or a walk-in
+    // who will register while they wait (names, and an SA ID number unless
+    // they have none).
+    public record ManualTokenCommand(UUID facilityId, ManualTokenKind kind, UUID patientId, String firstName,
+                                     String lastName, String idNumber, LocalDate dateOfBirth,
+                                     String serviceStream, VisitReason visitReason, String smsMobileNumber) {
+    }
+
+    // STANDARD and EMERGENCY wait in their stream's line at the clinic
+    // (EMERGENCY at the very front of it); PHARMACY goes straight to the
+    // organization's pharmacy for medicine collection.
+    public enum ManualTokenKind {
+        STANDARD,
+        EMERGENCY,
+        PHARMACY
+    }
+
+    // Reception management -> Manual token. A registered patient gets a visit
+    // and joins their stream's line straight away (or the pharmacy's line for
+    // a pharmacy token). A walk-in who isn't registered gets a token with no
+    // visit: they wait in the REGISTRATION line, and completeRegistration()
+    // moves the same token into their stream once reception has registered
+    // them. Either way the ticket carries the stream letter (A004).
+    //
+    // An SMS with the token code goes out when a mobile number is given. SMS
+    // can't stop the token being issued: whatever the SMS service says
+    // (including "not configured") is just recorded on the intake.
+    @Transactional
+    public QueueEntryView createManualToken(ManualTokenCommand command, UUID staffUserId) {
+        permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
+        if (command.kind() == null || command.serviceStream() == null || command.visitReason() == null) {
+            throw new InvalidManualTokenException("Choose the token type, stream and reason for the visit.");
+        }
+        ServiceStream stream = streamService.requireActive(command.serviceStream());
+        Facility clinic = facilityRepository.findById(command.facilityId()).orElseThrow(FacilityNotFoundException::new);
+        if (!clinic.isActive()) {
+            throw new InvalidManualTokenException(clinic.getName() + " is not active.");
+        }
+        String smsNumber = normalizeMobileNumber(command.smsMobileNumber());
+        TokenPriority priority = command.kind() == ManualTokenKind.EMERGENCY ? TokenPriority.EMERGENCY
+                : TokenPriority.NORMAL;
+
+        QueueToken token;
+        QueueTokenIntake intake;
+        if (command.patientId() != null) {
+            Patient patient = patientService.get(command.patientId());
+            if (patient.isArchived()) {
+                throw new InvalidManualTokenException(
+                        patient.getFirstName() + " " + patient.getLastName() + "'s record is archived.");
+            }
+            boolean pharmacy = command.kind() == ManualTokenKind.PHARMACY;
+            VisitReason reason = pharmacy ? VisitReason.MEDICATION_COLLECTION : command.visitReason();
+            UUID facilityId = pharmacy ? facilityService.dispensingFacilityFor(clinic.getId()).getId() : clinic.getId();
+            Visit visit = new Visit(patient.getId(), facilityId, reason.visitType(), stream.getCode(),
+                    clock.instant(), staffUserId, null, Visit.Details.category(categoryToday(patient, clinic.getId())));
+            visit.assignNumber(nextVisitNumber(facilityId));
+            visitRepository.save(visit);
+            patientClinicService.recordVisit(patient.getId(), facilityId, staffUserId);
+            token = issue(visit.getId(), facilityId, stream,
+                    pharmacy ? TokenType.PHARMACY : TokenType.STANDARD, priority, true, staffUserId,
+                    QueueTokenEventType.ISSUED, "Manual token");
+            intake = QueueTokenIntake.forRegisteredPatient(token.getId(), reason);
+        } else {
+            // A walk-in who only came to collect medicine still registers first:
+            // the token waits in the registration line at the clinic and moves to
+            // the pharmacy once they are registered (completeRegistration()).
+            boolean toPharmacy = command.kind() == ManualTokenKind.PHARMACY;
+            VisitReason reason = toPharmacy ? VisitReason.MEDICATION_COLLECTION : command.visitReason();
+            if (toPharmacy) {
+                facilityService.dispensingFacilityFor(clinic.getId());
+            }
+            WalkIn walkIn = validateWalkIn(command);
+            token = issue(null, clinic.getId(), stream, TokenType.STANDARD, priority, true,
+                    staffUserId, QueueTokenEventType.ISSUED, toPharmacy
+                            ? "Manual token - walk-in collecting medicine, registers first"
+                            : "Manual token - walk-in, not registered yet");
+            intake = QueueTokenIntake.forWalkIn(token.getId(), reason, walkIn.firstName(), walkIn.lastName(),
+                    walkIn.idNumber(), walkIn.dateOfBirth(), walkIn.gender(), toPharmacy);
+        }
+
+        if (smsNumber != null) {
+            Facility tokenFacility = token.getFacilityId().equals(clinic.getId()) ? clinic
+                    : facilityRepository.findById(token.getFacilityId()).orElseThrow(FacilityNotFoundException::new);
+            intake.recordSms(smsNumber, sendTokenSms(smsNumber, token, tokenFacility), clock.instant());
+        }
+        queueTokenIntakeRepository.save(intake);
+        return toView(token, intake);
+    }
+
+    private record WalkIn(String firstName, String lastName, String idNumber, LocalDate dateOfBirth, Gender gender) {
+    }
+
+    // Names are required. With an SA ID number, the date of birth and sex come
+    // from it (the same parsing patient registration uses), and the number
+    // must not belong to someone already registered — they should get a
+    // registered token instead. Without one, a date of birth is optional.
+    private WalkIn validateWalkIn(ManualTokenCommand command) {
+        String firstName = trimToNull(command.firstName());
+        String lastName = trimToNull(command.lastName());
+        if (firstName == null || lastName == null) {
+            throw new InvalidManualTokenException("Enter the patient's first name and surname.");
+        }
+        if (firstName.length() > 100 || lastName.length() > 100) {
+            throw new InvalidManualTokenException("Names can be at most 100 characters.");
+        }
+        String idNumber = trimToNull(command.idNumber());
+        if (idNumber == null) {
+            LocalDate dateOfBirth = command.dateOfBirth();
+            if (dateOfBirth != null && dateOfBirth.isAfter(LocalDate.now(clock))) {
+                throw new InvalidManualTokenException("The date of birth can't be in the future.");
+            }
+            return new WalkIn(firstName, lastName, null, dateOfBirth, null);
+        }
+        SouthAfricanIdNumber parsed;
+        try {
+            parsed = SouthAfricanIdNumber.parse(idNumber);
+        } catch (InvalidIdNumberException e) {
+            throw new InvalidManualTokenException("That is not a valid South African ID number.");
+        }
+        patientService.findByIdNumber(idNumber).ifPresent(existing -> {
+            throw new InvalidManualTokenException("ID number " + idNumber + " is already registered to "
+                    + existing.getFirstName() + " " + existing.getLastName() + " (MPI " + existing.getMpiNumber()
+                    + "). Issue the token as a registered patient instead.");
+        });
+        return new WalkIn(firstName, lastName, idNumber, parsed.dateOfBirth(), parsed.gender());
+    }
+
+    // South African mobile numbers as reception types them (0821234567, with
+    // or without spaces) or already international (+27821234567). Returns
+    // the international form the SMS service needs, or null when none given.
+    static String normalizeMobileNumber(String raw) {
+        String trimmed = trimToNull(raw);
+        if (trimmed == null) {
+            return null;
+        }
+        String digits = trimmed.replaceAll("[\\s()-]", "");
+        if (digits.matches("0[6-8]\\d{8}")) {
+            return "+27" + digits.substring(1);
+        }
+        if (digits.matches("\\+27[6-8]\\d{8}")) {
+            return digits;
+        }
+        if (digits.matches("27[6-8]\\d{8}")) {
+            return "+" + digits;
+        }
+        throw new InvalidManualTokenException(
+                "Enter a South African mobile number of 10 digits, for example 0821234567.");
+    }
+
+    private SmsStatus sendTokenSms(String mobileNumber, QueueToken token, Facility facility) {
+        String time = token.getIssuedAt().atZone(ZoneId.of(facility.getTimezone()))
+                .format(DateTimeFormatter.ofPattern("HH:mm"));
+        String message = facility.getName() + ": your queue token is " + token.getTokenCode()
+                + " (issued " + time + "). Please wait to be called.";
+        try {
+            return switch (smsGateway.send(mobileNumber, message)) {
+                case SENT -> SmsStatus.SENT;
+                case NOT_CONFIGURED -> SmsStatus.NOT_CONFIGURED;
+                case FAILED -> SmsStatus.FAILED;
+            };
+        } catch (RuntimeException e) {
+            return SmsStatus.FAILED;
+        }
+    }
+
+    // A walk-in in the REGISTRATION line has just been registered (the normal
+    // patient registration form, opened from their token). Creates their visit
+    // in the stream they asked for and attaches it to the SAME token, so they
+    // keep their ticket, number and place and now wait in that stream's line.
+    // When the walk-in gave an ID number, it must be the registered patient's:
+    // that stops a token being linked to the wrong person.
+    @Transactional
+    public QueueEntryView completeRegistration(UUID tokenId, UUID patientId, UUID staffUserId) {
+        permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
+        QueueToken token = findToken(tokenId);
+        QueueTokenIntake intake = requireWalkIn(token);
+        Patient patient = patientService.get(patientId);
+        requireSamePerson(token, intake, patient);
+        Visit visit = new Visit(patient.getId(), token.getFacilityId(), intake.getVisitReason().visitType(),
+                token.getServiceStream(), clock.instant(), staffUserId, null,
+                Visit.Details.category(categoryToday(patient, token.getFacilityId())));
+        visit.assignNumber(nextVisitNumber(token.getFacilityId()));
+        visitRepository.save(visit);
+        patientClinicService.recordVisit(patient.getId(), token.getFacilityId(), staffUserId);
+        return attachVisit(token, intake, visit, patient, staffUserId);
+    }
+
+    // Add New Visit for a walk-in who is waiting with a token: the visit
+    // reception just opened (VisitService.addVisit()) takes over the walk-in's
+    // ticket, so they keep their number and place. The ticket must be at the
+    // same clinic. If reception chose another stream than the ticket's, the
+    // walk-in is registered on their ticket and then moved to that stream
+    // (changeStream()), unless they only came for medicine: they go to the
+    // pharmacy either way.
+    QueueEntryView attachWalkInToken(UUID tokenId, Patient patient, Visit visit, UUID staffUserId) {
+        QueueToken token = findToken(tokenId);
+        QueueTokenIntake intake = requireWalkIn(token);
+        requireSamePerson(token, intake, patient);
+        if (!token.getFacilityId().equals(visit.getFacilityId())) {
+            throw new InvalidVisitException("Token " + token.getTokenCode() + " was issued at another clinic.");
+        }
+        QueueEntryView attached = attachVisit(token, intake, visit, patient, staffUserId);
+        if (!intake.isToPharmacy() && !token.getServiceStream().equals(visit.getServiceStream())) {
+            return changeStream(token, visit, staffUserId);
+        }
+        return attached;
+    }
+
+    // Add New Visit put the visit in another stream than its ticket's. The
+    // ticket's letter is printed and every line is called by its letter, so
+    // the patient gets a new ticket in the visit's stream (that stream's
+    // letter and next number) and the old ticket is cancelled, like a
+    // transfer within the clinic. The priority carries over; the new ticket
+    // joins the end of that stream's line.
+    QueueEntryView changeStream(QueueToken token, Visit visit, UUID staffUserId) {
+        if (!token.getFacilityId().equals(visit.getFacilityId()) || !visit.getId().equals(token.getVisitId())) {
+            throw new IllegalArgumentException("Token " + token.getTokenCode() + " is not this visit's ticket");
+        }
+        ServiceStream from = streamService.get(token.getServiceStream());
+        ServiceStream to = streamService.get(visit.getServiceStream());
+        QueueToken newToken = issue(visit.getId(), visit.getFacilityId(), to, tokenTypeFor(visit.getFacilityId()),
+                token.getPriority(), false, staffUserId, QueueTokenEventType.STREAM_CHANGED,
+                "Moved from " + from.getName() + " (ticket " + token.getTokenCode() + ")");
+        TokenStatus previousStatus = token.getStatus();
+        Instant now = clock.instant();
+        String reason = "Moved to " + to.getName() + ": new ticket " + newToken.getTokenCode();
+        token.cancel(now, reason, staffUserId);
+        queueTokenRepository.save(token);
+        auditLogService.append(staffUserId, token.getFacilityId(), "QUEUE_TOKEN_STREAM_CHANGED", "QueueToken",
+                token.getId().toString(), null, null);
+        recordEvent(token.getId(), QueueTokenEventType.STREAM_CHANGED, previousStatus, TokenStatus.CANCELLED, null,
+                null, null, reason, staffUserId, now);
+        return toView(newToken);
+    }
+
+    private QueueTokenIntake requireWalkIn(QueueToken token) {
+        if (!token.isAwaitingRegistration()) {
+            throw new InvalidManualTokenException("Token " + token.getTokenCode() + " is already registered.");
+        }
+        return queueTokenIntakeRepository.findById(token.getId())
+                .orElseThrow(() -> new InvalidManualTokenException("Token " + token.getTokenCode()
+                        + " has no walk-in details."));
+    }
+
+    // When the walk-in gave an ID number, it must be the patient's: that stops
+    // a token being linked to the wrong person.
+    private static void requireSamePerson(QueueToken token, QueueTokenIntake intake, Patient patient) {
+        if (intake.getWalkInIdNumber() != null && !intake.getWalkInIdNumber().equals(patient.getIdNumber())) {
+            throw new InvalidManualTokenException("This patient's ID number doesn't match the ID number on token "
+                    + token.getTokenCode() + ".");
+        }
+    }
+
+    // The walk-in's ticket now belongs to this visit: they wait in its stream.
+    private QueueEntryView attachVisit(QueueToken token, QueueTokenIntake intake, Visit visit, Patient patient,
+                                       UUID staffUserId) {
+        Instant now = clock.instant();
+        token.linkVisit(visit.getId());
+        queueTokenRepository.save(token);
+        auditLogService.append(staffUserId, token.getFacilityId(), "QUEUE_TOKEN_REGISTERED", "QueueToken",
+                token.getId().toString(), null, null);
+        recordEvent(token.getId(), QueueTokenEventType.REGISTERED, token.getStatus(), token.getStatus(), null, null,
+                null, "Registered as MPI " + patient.getMpiNumber(), staffUserId, now);
+        if (intake.isToPharmacy()) {
+            // Came only to collect medicine: now registered, they go to the
+            // pharmacy, the same transfer "Send to pharmacy" makes (a new P ticket).
+            return sendTokenToPharmacy(token, "Medication collection after registration", staffUserId);
+        }
+        return toView(token, intake);
+    }
+
+    private static String trimToNull(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
     }
 
     // RECQ-US-001's "numbering resets daily per station" — this codebase
@@ -102,11 +418,12 @@ public class QueueService {
     // trade-off here, unlike PatientService's MPI generation which
     // genuinely needs sequence-level concurrency safety (an MPI collision
     // would corrupt patient identity; a skipped/duplicate queue number
-    // just means someone re-prints a ticket).
-    private int nextTokenNumber(UUID facilityId, Instant now) {
+    // just means someone re-prints a ticket). Numbered per ticket letter:
+    // the acute line runs A001, A002 ... independently of C001, P001 ...
+    private int nextTokenNumber(UUID facilityId, String prefix, Instant now) {
         DayBounds bounds = dayBounds(facilityId, now.atZone(facilityZone(facilityId)).toLocalDate());
-        long issuedToday = queueTokenRepository.countByFacilityIdAndIssuedAtBetween(facilityId, bounds.startOfDay(),
-                bounds.startOfNextDay());
+        long issuedToday = queueTokenRepository.countByFacilityIdAndTokenPrefixAndIssuedAtBetween(facilityId, prefix,
+                bounds.startOfDay(), bounds.startOfNextDay());
         return (int) issuedToday + 1;
     }
 
@@ -139,14 +456,25 @@ public class QueueService {
     // existing "accepted N+1" trade-off below: a single facility's daily
     // queue is realistically a handful of people, not a scale where either
     // the N+1 lookup or an in-memory filter matters yet.
+    // lane (optional) narrows the list: a stream shows every ticket with its
+    // letter, walk-ins included; REGISTRATION shows walk-ins of every stream;
+    // PHARMACY the pharmacy tokens (QueueLane.shows()).
     public QueuePageView listQueueView(UUID facilityId, String search, Set<TokenStatus> statuses,
-                                        TokenPriority priority, LocalDate date, int page, int pageSize) {
+                                        TokenPriority priority, QueueLane lane, LocalDate date, int page,
+                                        int pageSize) {
         permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.VIEW);
         LocalDate selectedDate = date != null ? date : clock.instant().atZone(facilityZone(facilityId)).toLocalDate();
         DayBounds bounds = dayBounds(facilityId, selectedDate);
-        List<QueueEntryView> views = queueTokenRepository
-                .findFacilityDayQueue(facilityId, bounds.startOfDay(), bounds.startOfNextDay()).stream().map(this::toView)
-                .toList();
+        List<QueueToken> tokens = queueTokenRepository
+                .findFacilityDayQueue(facilityId, bounds.startOfDay(), bounds.startOfNextDay());
+        if (lane != null) {
+            tokens = tokens.stream().filter(lane::shows).toList();
+        }
+        // One query for every token's desk details rather than one per row.
+        Map<UUID, QueueTokenIntake> intakes = queueTokenIntakeRepository
+                .findAllById(tokens.stream().map(QueueToken::getId).toList()).stream()
+                .collect(Collectors.toMap(QueueTokenIntake::getTokenId, Function.identity()));
+        List<QueueEntryView> views = tokens.stream().map(t -> toView(t, intakes.get(t.getId()))).toList();
         if (statuses != null && !statuses.isEmpty()) {
             views = views.stream().filter(v -> statuses.contains(v.token().getStatus())).toList();
         }
@@ -166,24 +494,41 @@ public class QueueService {
         return new QueuePageView(views.subList(from, to), safePage, safeSize, totalElements, totalPages, selectedDate);
     }
 
+    // Token code (A004, or just 4), name, MPI, or a walk-in's ID number.
     private boolean matchesSearch(QueueEntryView view, String needle) {
-        return String.valueOf(view.token().getTokenNumber()).contains(needle)
+        QueueTokenIntake intake = view.intake();
+        return view.token().getTokenCode().toLowerCase().contains(needle)
+                || String.valueOf(view.token().getTokenNumber()).contains(needle)
                 || view.patientName().toLowerCase().contains(needle)
-                || view.patientMpi().toLowerCase().contains(needle);
+                || (view.patientMpi() != null && view.patientMpi().toLowerCase().contains(needle))
+                || (intake != null && intake.getWalkInIdNumber() != null && intake.getWalkInIdNumber().contains(needle));
     }
 
     private QueueEntryView toView(QueueToken token) {
+        return toView(token, queueTokenIntakeRepository.findById(token.getId()).orElse(null));
+    }
+
+    // A walk-in still waiting to register has no visit or patient yet: their
+    // name comes from what reception typed at the desk, and there is no MPI.
+    private QueueEntryView toView(QueueToken token, QueueTokenIntake intake) {
+        if (token.isAwaitingRegistration()) {
+            String name = intake == null ? "Walk-in" : intake.getWalkInFirstName() + " " + intake.getWalkInLastName();
+            return new QueueEntryView(token, null, name, null, null, intake);
+        }
         Visit visit = visitRepository.findById(token.getVisitId()).orElseThrow(VisitNotFoundException::new);
         Patient patient = patientService.get(visit.getPatientId());
         return new QueueEntryView(token, patient.getId(), patient.getFirstName() + " " + patient.getLastName(),
-                patient.getMpiNumber());
+                patient.getMpiNumber(), visit.getVisitNumber(), intake);
     }
 
     // patientId — not previously exposed here — is what lets the queue
     // page's "Vitals" action link straight to a patient's page (and that
     // patient's specific visit) without the caller having to search for
-    // them by name mid-workflow.
-    public record QueueEntryView(QueueToken token, UUID patientId, String patientName, String patientMpi) {
+    // them by name mid-workflow. patientId and patientMpi are null for a
+    // walk-in still waiting to register. intake is what the manual token desk
+    // captured, or null for a token issued when a visit was started.
+    public record QueueEntryView(QueueToken token, UUID patientId, String patientName, String patientMpi,
+                                 String visitNumber, QueueTokenIntake intake) {
     }
 
     public record QueuePageView(List<QueueEntryView> items, int page, int pageSize, int totalElements,
@@ -202,14 +547,16 @@ public class QueueService {
     // RECQ-US-004 — "the highest-priority/longest-waiting token for the
     // station is called." findCallableQueue() already returns the queue in
     // exactly that order (bounded to today); calling next is just taking
-    // its head.
+    // its head. With a lane, the head of that one line (a stream, the
+    // pharmacy, or walk-ins waiting to register); without, of all of them.
     @Transactional
-    public QueueEntryView callNext(UUID facilityId, UUID calledByUserId) {
+    public QueueEntryView callNext(UUID facilityId, QueueLane lane, UUID calledByUserId) {
         permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
         Instant now = clock.instant();
         DayBounds bounds = dayBounds(facilityId, now.atZone(facilityZone(facilityId)).toLocalDate());
         QueueToken next = queueTokenRepository
-                .claimNextCallable(facilityId, bounds.startOfDay(), bounds.startOfNextDay())
+                .claimNextCallable(facilityId, bounds.startOfDay(), bounds.startOfNextDay(),
+                        lane == null ? null : lane.name())
                 .orElseThrow(EmptyQueueException::new);
         next.call(now);
         queueTokenRepository.save(next);
@@ -221,7 +568,7 @@ public class QueueService {
     }
 
     // Boosting (or demoting) priority in place — the fix for a real bug:
-    // this used to be done by calling issueManualToken() again against the
+    // this used to be done by issuing a second manual token against the
     // same visit, which issues a genuinely new token/token-number rather
     // than changing the existing one. That left the original token sitting
     // in today's list untouched, so boosting a waiting patient produced two
@@ -251,8 +598,11 @@ public class QueueService {
         QueueToken token = findToken(tokenId);
         Instant now = clock.instant();
         DayBounds bounds = dayBounds(token.getFacilityId(), now.atZone(facilityZone(token.getFacilityId())).toLocalDate());
+        // Each line has its own order (an A ticket isn't "skipping" a C ticket),
+        // so out-of-order means: not the head of this token's own line.
+        QueueLane lane = QueueLane.of(token);
         List<QueueToken> callable = queueTokenRepository.findCallableQueue(token.getFacilityId(), bounds.startOfDay(),
-                bounds.startOfNextDay());
+                bounds.startOfNextDay()).stream().filter(candidate -> QueueLane.of(candidate).equals(lane)).toList();
         if (callable.isEmpty() || callable.stream().noneMatch(candidate -> candidate.getId().equals(tokenId))) {
             throw new InvalidTokenTransitionException(token.getStatus(), TokenStatus.CALLED);
         }
@@ -363,10 +713,21 @@ public class QueueService {
     // destination facility's own daily sequence.
     @Transactional
     public QueueEntryView transferToken(UUID tokenId, UUID destinationFacilityId, String reason, UUID staffUserId) {
+        return transferToken(tokenId, destinationFacilityId, reason, staffUserId, null);
+    }
+
+    // tokenType: the ticket the patient gets at the destination; null means a
+    // pharmacy ticket at a pharmacy and a standard one anywhere else.
+    private QueueEntryView transferToken(UUID tokenId, UUID destinationFacilityId, String reason, UUID staffUserId,
+                                         TokenType tokenType) {
         permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
         QueueToken token = findToken(tokenId);
         if (destinationFacilityId.equals(token.getFacilityId())) {
             throw new InvalidTransferException();
+        }
+        if (token.isAwaitingRegistration()) {
+            throw new InvalidManualTokenException("Register " + token.getTokenCode()
+                    + " before transferring it: a walk-in has no visit to transfer yet.");
         }
         var destinationFacility = facilityRepository.findById(destinationFacilityId)
                 .orElseThrow(FacilityNotFoundException::new);
@@ -384,10 +745,16 @@ public class QueueService {
                 null, null, cancelReason, staffUserId, now);
 
         Visit destinationVisit = new Visit(originVisit.getPatientId(), destinationFacilityId,
-                originVisit.getVisitType(), originVisit.getServiceStream(), now, staffUserId, originVisit.getId());
+                originVisit.getVisitType(), originVisit.getServiceStream(), now, staffUserId, originVisit.getId(),
+                originVisit.details());
+        destinationVisit.assignNumber(originVisit.getVisitNumber());
         visitRepository.save(destinationVisit);
-        QueueToken newToken = issue(destinationVisit, token.getPriority(), true, staffUserId,
-                QueueTokenEventType.TRANSFERRED_IN, "Transferred from token #" + token.getTokenNumber());
+        patientClinicService.recordVisit(originVisit.getPatientId(), destinationFacilityId, staffUserId);
+        TokenType destinationType = tokenType != null ? tokenType
+                : destinationFacility.getType() == FacilityType.PHARMACY ? TokenType.PHARMACY : TokenType.STANDARD;
+        QueueToken newToken = issue(destinationVisit.getId(), destinationFacilityId,
+                streamService.get(destinationVisit.getServiceStream()), destinationType, token.getPriority(), true, staffUserId,
+                QueueTokenEventType.TRANSFERRED_IN, "Transferred from token " + token.getTokenCode());
         auditLogService.append(staffUserId, destinationFacilityId, "QUEUE_TOKEN_TRANSFERRED_IN", "QueueToken",
                 newToken.getId().toString(), null, null);
 
@@ -403,6 +770,38 @@ public class QueueService {
     // completed/cancelled/transferred) fails here exactly the way a
     // staff-initiated transfer of a terminal token already would —
     // QueueToken.cancel()'s own transition guard, not a separate check.
+    @Transactional
+    public QueueEntryView sendVisitToPharmacy(UUID visitId, String reason, UUID staffUserId) {
+        QueueToken token = queueTokenRepository.findFirstByVisitIdOrderByIssuedAtDesc(visitId)
+                .orElseThrow(QueueTokenNotFoundException::new);
+        return sendTokenToPharmacy(token, reason, staffUserId);
+    }
+
+    // To the pharmacy that dispenses for the patient's clinic: its own
+    // pharmacy line when the clinic dispenses itself (same visit, a new
+    // pharmacy ticket), otherwise a transfer to the dispensing facility.
+    private QueueEntryView sendTokenToPharmacy(QueueToken token, String reason, UUID staffUserId) {
+        Facility dispensing = facilityService.dispensingFacilityFor(token.getFacilityId());
+        if (!dispensing.getId().equals(token.getFacilityId())) {
+            return transferToken(token.getId(), dispensing.getId(), reason, staffUserId, TokenType.PHARMACY);
+        }
+        permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
+        TokenStatus previousStatus = token.getStatus();
+        Instant now = clock.instant();
+        String note = "Sent to the pharmacy" + (StringUtils.hasText(reason) ? ": " + reason : "");
+        token.cancel(now, note, staffUserId);
+        queueTokenRepository.save(token);
+        recordEvent(token.getId(), QueueTokenEventType.TRANSFERRED_OUT, previousStatus, TokenStatus.CANCELLED, null,
+                null, null, note, staffUserId, now);
+        Visit visit = visitRepository.findById(token.getVisitId()).orElseThrow(VisitNotFoundException::new);
+        QueueToken pharmacyToken = issue(visit.getId(), token.getFacilityId(), streamService.get(visit.getServiceStream()),
+                TokenType.PHARMACY, token.getPriority(), true, staffUserId, QueueTokenEventType.TRANSFERRED_IN,
+                "Sent to the pharmacy from token " + token.getTokenCode());
+        auditLogService.append(staffUserId, token.getFacilityId(), "QUEUE_TOKEN_SENT_TO_PHARMACY", "QueueToken",
+                pharmacyToken.getId().toString(), null, null);
+        return toView(pharmacyToken);
+    }
+
     @Transactional
     public QueueEntryView transferVisitToFacility(UUID visitId, UUID destinationFacilityId, String reason,
                                                    UUID staffUserId) {

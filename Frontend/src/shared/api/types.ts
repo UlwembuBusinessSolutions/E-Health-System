@@ -1,6 +1,10 @@
 export interface Facility {
   id: string;
   name: string;
+  /** CLINIC, HOSPITAL, STORE or PHARMACY. */
+  type?: "CLINIC" | "HOSPITAL" | "STORE" | "PHARMACY";
+  /** True for the signed-in person's own facility (GET /api/v1/facilities). */
+  home?: boolean;
 }
 
 /** The `{items, page, size, totalItems, hasMore}` envelope paged list endpoints return. */

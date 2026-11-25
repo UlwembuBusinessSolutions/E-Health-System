@@ -1,285 +1,229 @@
 import { useMemo, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, GitMerge, Plus, Truck } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import {
-  archiveSupplier,
-  reactivateSupplier,
-  type Supplier,
-} from "@/shared/api/pharmacyReceiving";
+import { Eye, GitMerge, Pencil, Plus, Star, Truck } from "lucide-react";
+import { getFacilities } from "@/shared/api/facilities";
+import { ApiError } from "@/shared/api/client";
+import { listSuppliers, makeDefaultSupplier, supplierTypeLabel, type Supplier, type SupplierStatus } from "@/shared/api/pharmacySuppliers";
 import { Button } from "@/shared/components/Button";
+import { Card } from "@/shared/components/Card";
 import { PageHeader } from "@/shared/components/PageHeader";
-import { StatusPill } from "@/shared/components/StatusPill";
+import { Select } from "@/shared/components/Select";
 import { useToast } from "@/shared/components/toast/ToastProvider";
+import { ConfirmDialog } from "@/pharmacy/components/ConfirmDialog";
 import { EmptyState } from "@/pharmacy/components/EmptyState";
-import { FilterChips, type FilterChipOption } from "@/pharmacy/components/FilterChips";
-import { PageToolbar } from "@/pharmacy/components/PageToolbar";
-import { ResponsiveTable, type TableColumn } from "@/pharmacy/components/ResponsiveTable";
+import { ErrorState } from "@/pharmacy/components/ErrorState";
+import { FilterChips } from "@/pharmacy/components/FilterChips";
 import { SearchInput } from "@/pharmacy/components/SearchInput";
+import { SkeletonRows } from "@/pharmacy/components/SkeletonRows";
 import { describeError } from "@/pharmacy/lib/problem";
 import { pharmacyKeys } from "@/pharmacy/lib/queryKeys";
 import { MergeSuppliersDialog } from "./MergeSuppliersDialog";
-import { SupplierDialog } from "./SupplierDialog";
-import { SupplierReceiptsList } from "./SupplierReceiptsList";
-import { useSuppliers } from "./useSuppliers";
 
-type StatusFilter = "all" | "active" | "archived";
+type StatusFilter = "active" | "inactive" | "all";
+const STATUS_OF: Record<StatusFilter, SupplierStatus | undefined> = { active: "ACTIVE", inactive: "ARCHIVED", all: undefined };
 
-// What the open dialog is for. One union instead of three booleans keeps
-// "two dialogs open at once" unrepresentable.
-type DialogState =
-  | { kind: "closed" }
-  | { kind: "add" }
-  | { kind: "edit"; supplier: Supplier }
-  | { kind: "merge"; duplicate?: Supplier };
+const matches = (s: Supplier, needle: string) =>
+  !needle || [s.name, s.code, s.shortName, s.contactName, s.phone, s.email].some((v) => v?.toLowerCase().includes(needle));
 
-function matchesFilter(supplier: Supplier, filter: StatusFilter): boolean {
-  if (filter === "all") return true;
-  return (supplier.status === "ACTIVE") === (filter === "active");
-}
-
-function matchesQuery(supplier: Supplier, query: string): boolean {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return true;
-  return [supplier.name, supplier.phone, supplier.email].some((field) => field?.toLowerCase().includes(needle));
-}
-
+/** Tshwane's Supplier List (Pharmacy > Distributors > Suppliers). */
 export function SuppliersPage() {
-  const { showToast } = useToast();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const suppliers = useSuppliers();
-
+  const { showToast } = useToast();
+  const [params, setParams] = useSearchParams();
+  const clinicId = params.get("clinicId") ?? "";
+  const statusFilter = (params.get("status") as StatusFilter | null) ?? "active";
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<StatusFilter>("all");
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<DialogState>({ kind: "closed" });
+  const [override, setOverride] = useState<{ supplier: Supplier; facilityId: string | null; message: string } | null>(null);
+  const [merging, setMerging] = useState(false);
 
-  const all = useMemo(() => suppliers.data ?? [], [suppliers.data]);
-  const active = useMemo(() => all.filter((supplier) => supplier.status === "ACTIVE"), [all]);
-  const visible = useMemo(
-    () => all.filter((supplier) => matchesFilter(supplier, filter) && matchesQuery(supplier, query)),
-    [all, filter, query],
-  );
+  const facilities = useQuery({ queryKey: ["facilities"], queryFn: getFacilities, staleTime: 5 * 60_000 });
+  const filters = { clinicId: clinicId || undefined, status: STATUS_OF[statusFilter] };
+  const suppliers = useQuery({
+    queryKey: pharmacyKeys.suppliers.filtered(filters),
+    queryFn: () => listSuppliers(filters),
+    placeholderData: keepPreviousData,
+  });
+  const active = useQuery({ queryKey: pharmacyKeys.suppliers.list("ACTIVE"), queryFn: () => listSuppliers({ status: "ACTIVE" }) });
+  const rows = useMemo(() => (suppliers.data ?? []).filter((s) => matches(s, query.trim().toLowerCase())), [suppliers.data, query]);
+  const clinicName = facilities.data?.find((f) => f.id === clinicId)?.name ?? null;
 
-  const statusChips: FilterChipOption<StatusFilter>[] = [
-    { value: "all", label: "All", count: all.length },
-    { value: "active", label: "Active", count: active.length },
-    { value: "archived", label: "Archived", count: all.length - active.length },
-  ];
+  function setParam(key: string, value: string | null) {
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value) next.set(key, value);
+      else next.delete(key);
+      return next;
+    }, { replace: true });
+  }
 
-  const lifecycle = useMutation({
-    mutationFn: (supplier: Supplier) =>
-      supplier.status === "ACTIVE" ? archiveSupplier(supplier.id) : reactivateSupplier(supplier.id),
-    onSuccess: (updated) => {
+  const makeDefault = useMutation({
+    mutationFn: ({ supplier, facilityId, force }: { supplier: Supplier; facilityId: string | null; force: boolean }) =>
+      makeDefaultSupplier(supplier.id, facilityId, force),
+    onSuccess: (view) => {
       void queryClient.invalidateQueries({ queryKey: pharmacyKeys.suppliers.all });
-      void queryClient.invalidateQueries({ queryKey: pharmacyKeys.reorder.all });
-      showToast(
-        updated.status === "ACTIVE"
-          ? `${updated.name} is active again and appears when receiving stock.`
-          : `${updated.name} archived. It no longer appears when receiving stock; its history is kept.`,
-        "success",
-      );
+      setOverride(null);
+      showToast(`${view.details.name} is now the default supplier for ${view.defaultFor.at(-1) ?? "the clinic"}.`, "success");
     },
-    onError: (error) => showToast(describeError(error), "error"),
+    onError: (error, { supplier, facilityId }) => {
+      if (error instanceof ApiError && error.status === 409 && error.fieldErrors?.confirm === "replaceDefault") {
+        setOverride({ supplier, facilityId, message: error.message });
+        return;
+      }
+      setOverride(null);
+      showToast(describeError(error, "The default supplier couldn't be set."), "error");
+    },
   });
 
-  function closeDialog() {
-    setDialog({ kind: "closed" });
+  // A supplier is made default for its own clinic; one without a clinic
+  // for the clinic chosen in the filter.
+  function defaultCell(s: Supplier) {
+    const forClinic = s.clinicName ?? clinicName;
+    if (forClinic && s.defaultFor.includes(forClinic)) {
+      return <span className="inline-flex items-center gap-1 rounded-full bg-warning-50 px-2 py-0.5 text-[12px] font-semibold text-warning-600"><Star className="size-3" aria-hidden />Default</span>;
+    }
+    if (s.status !== "ACTIVE" || !forClinic) return <span className="text-text-tertiary">—</span>;
+    return (
+      <button
+        type="button"
+        onClick={() => makeDefault.mutate({ supplier: s, facilityId: s.facilityId ? null : clinicId, force: false })}
+        disabled={makeDefault.isPending}
+        className="rounded-full border border-warning-500/50 bg-warning-50 px-2.5 py-0.5 text-[12px] font-medium text-warning-600 hover:brightness-95 disabled:opacity-60"
+        aria-label={`Make ${s.name} the default supplier for ${forClinic}`}
+      >
+        Set default
+      </button>
+    );
   }
-
-  function handleUseExisting(existing: { id: string; name: string }) {
-    closeDialog();
-    setQuery("");
-    setFilter("all");
-    setExpandedId(existing.id);
-    showToast(`Using the existing supplier ${existing.name}.`, "info");
-  }
-
-  // The server names only the id a merged supplier went into; the list already holds that supplier.
-  const nameOf = (supplierId: string | null) => all.find((supplier) => supplier.id === supplierId)?.name ?? null;
-
-  const columns: TableColumn<Supplier>[] = [
-    {
-      key: "name",
-      header: "Supplier",
-      role: "primary",
-      cell: (supplier) => (
-        <ExpandToggle
-          supplier={supplier}
-          expanded={expandedId === supplier.id}
-          onToggle={() => setExpandedId(expandedId === supplier.id ? null : supplier.id)}
-        />
-      ),
-    },
-    { key: "contact", header: "Contact", cell: (supplier) => <Contact supplier={supplier} /> },
-    { key: "products", header: "Linked products", cell: (supplier) => supplier.productCount },
-    {
-      key: "status",
-      header: "Status",
-      role: "secondary",
-      cell: (supplier) => <SupplierStatusCell supplier={supplier} mergedIntoName={nameOf(supplier.mergedIntoId)} />,
-    },
-    {
-      key: "actions",
-      header: "Actions",
-      align: "right",
-      cell: (supplier) => (
-        <SupplierActions
-          supplier={supplier}
-          busy={lifecycle.isPending && lifecycle.variables?.id === supplier.id}
-          onEdit={() => setDialog({ kind: "edit", supplier })}
-          onToggleArchive={() => lifecycle.mutate(supplier)}
-          onMerge={() => setDialog({ kind: "merge", duplicate: supplier })}
-        />
-      ),
-    },
-  ];
 
   return (
     <div>
       <PageHeader
         title="Suppliers"
-        description={`${active.length} active, ${all.length - active.length} archived. Archived suppliers are hidden when receiving stock, but their history is kept.`}
+        description="The companies the clinics order and receive stock from. Each supplier belongs to a clinic; a clinic can have one default supplier."
         action={
-          <>
-            <Button
-              variant="secondary"
-              icon={<GitMerge className="size-4" aria-hidden />}
-              disabled={active.length < 2}
-              onClick={() => setDialog({ kind: "merge" })}
-            >
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" icon={<GitMerge className="size-4" aria-hidden />} disabled={(active.data?.length ?? 0) < 2} onClick={() => setMerging(true)}>
               Merge suppliers
             </Button>
-            <Button icon={<Plus className="size-4" aria-hidden />} onClick={() => setDialog({ kind: "add" })}>
+            <Button icon={<Plus className="size-4" aria-hidden />} onClick={() => navigate(`/app/pharmacy/suppliers/new${clinicId ? `?facilityId=${clinicId}` : ""}`)}>
               Add supplier
             </Button>
-          </>
+          </div>
         }
       />
 
-      <PageToolbar>
-        <SearchInput label="Search suppliers" placeholder="Search by name, phone or email" onSearch={setQuery} className="w-full sm:w-80" />
-        <FilterChips label="Supplier status" options={statusChips} value={filter} onChange={(next) => setFilter(next ?? "all")} />
-      </PageToolbar>
-
-      <ResponsiveTable
-        label="Suppliers"
-        columns={columns}
-        rows={visible}
-        getRowKey={(supplier) => supplier.id}
-        loading={suppliers.isLoading}
-        refreshing={suppliers.isFetching && !suppliers.isLoading}
-        errorMessage={suppliers.isError ? describeError(suppliers.error) : null}
-        onRetry={() => void suppliers.refetch()}
-        renderExpanded={(supplier) => (expandedId === supplier.id ? <SupplierReceiptsList supplierId={supplier.id} /> : null)}
-        empty={
-          all.length === 0 ? (
-            <EmptyState
-              icon={Truck}
-              title="No suppliers yet"
-              description="Add the companies you receive stock from. They are picked from a list on every receipt."
-              action={<Button onClick={() => setDialog({ kind: "add" })}>Add supplier</Button>}
+      <Card className="p-0">
+        <div className="flex flex-col gap-3 border-b border-border-subtle p-4 lg:flex-row lg:items-end">
+          <div className="w-full lg:w-64">
+            <Select
+              label="Clinic"
+              value={clinicId}
+              onChange={(e) => setParam("clinicId", e.target.value || null)}
+              options={[{ value: "", label: "All clinics" }, ...(facilities.data ?? []).map((f) => ({ value: f.id, label: f.name }))]}
             />
-          ) : (
-            <EmptyState icon={Truck} title="No suppliers match" description="Try a different search or status filter." />
-          )
-        }
+          </div>
+          <div className="flex-1">
+            <SearchInput label="Search suppliers" placeholder="Search by name, code, contact, phone or email" onSearch={setQuery} />
+          </div>
+          <FilterChips<StatusFilter>
+            label="Status"
+            value={statusFilter}
+            onChange={(v) => setParam("status", v && v !== "active" ? v : null)}
+            options={[{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }, { value: "all", label: "All" }]}
+          />
+        </div>
+
+        {suppliers.isError ? (
+          <ErrorState message={describeError(suppliers.error)} onRetry={() => void suppliers.refetch()} />
+        ) : suppliers.isLoading ? (
+          <SkeletonRows rows={6} />
+        ) : rows.length === 0 ? (
+          <EmptyState
+            icon={Truck}
+            title={query ? "No suppliers match your search" : "No suppliers here yet"}
+            description={query ? "Try another name or code." : "Add the companies this clinic orders from."}
+            action={!query && <Button icon={<Plus className="size-4" aria-hidden />} onClick={() => navigate("/app/pharmacy/suppliers/new")}>Add supplier</Button>}
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[64rem] text-[13.5px]" aria-label="Suppliers">
+              <thead>
+                <tr className="border-b border-border-subtle text-left text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
+                  <th scope="col" className="px-4 py-3">#</th>
+                  <th scope="col" className="px-3 py-3">Clinic</th>
+                  <th scope="col" className="px-3 py-3">Code</th>
+                  <th scope="col" className="px-3 py-3">Supplier name</th>
+                  <th scope="col" className="px-3 py-3">Type</th>
+                  <th scope="col" className="px-3 py-3">Contact person</th>
+                  <th scope="col" className="px-3 py-3">Phone</th>
+                  <th scope="col" className="px-3 py-3 text-right">Orders</th>
+                  <th scope="col" className="px-3 py-3">Default</th>
+                  <th scope="col" className="px-3 py-3">Status</th>
+                  <th scope="col" className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-subtle">
+                {rows.map((s, i) => (
+                  <tr key={s.id} className="hover:bg-surface-sunken">
+                    <td className="px-4 py-2.5 tabular-nums text-text-secondary">{i + 1}</td>
+                    <td className="px-3 py-2.5">{s.clinicName ?? <span className="text-text-tertiary">No clinic</span>}</td>
+                    <td className="px-3 py-2.5 font-mono text-[12.5px]">{s.code ?? "—"}</td>
+                    <td className="px-3 py-2.5">
+                      <Link to={`/app/pharmacy/suppliers/${s.id}`} className="font-medium text-text-primary hover:text-text-accent hover:underline">{s.name}</Link>
+                      {s.shortName && <span className="ml-1.5 text-[12.5px] text-text-secondary">{s.shortName}</span>}
+                    </td>
+                    <td className="px-3 py-2.5">{s.type ? <span className="rounded-full bg-surface-sunken px-2 py-0.5 text-[12px] font-medium text-text-accent">{supplierTypeLabel(s.type)}</span> : "—"}</td>
+                    <td className="px-3 py-2.5">{s.contactName ?? "—"}</td>
+                    <td className="px-3 py-2.5 tabular-nums">{s.phone ?? "—"}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{s.purchaseOrders}</td>
+                    <td className="px-3 py-2.5">{defaultCell(s)}</td>
+                    <td className="px-3 py-2.5">
+                      <span className={clsx("rounded-full px-2 py-0.5 text-[12px] font-semibold", s.status === "ACTIVE" ? "bg-success-50 text-success-600" : "bg-ink-100 text-ink-600")}>
+                        {s.status === "ACTIVE" ? "Active" : s.mergedIntoId ? "Merged" : "Inactive"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <div className="flex justify-end gap-1">
+                        <Link to={`/app/pharmacy/suppliers/${s.id}`} className="grid size-9 place-items-center rounded-lg text-text-secondary hover:bg-surface-raised hover:text-text-accent" aria-label={`View ${s.name}`} title="View">
+                          <Eye className="size-4" aria-hidden />
+                        </Link>
+                        {!s.mergedIntoId && (
+                          <Link to={`/app/pharmacy/suppliers/${s.id}/edit`} className="grid size-9 place-items-center rounded-lg text-text-secondary hover:bg-surface-raised hover:text-text-accent" aria-label={`Edit ${s.name}`} title="Edit">
+                            <Pencil className="size-4" aria-hidden />
+                          </Link>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <ConfirmDialog
+        open={override !== null}
+        title="Override default supplier?"
+        body={override?.message ?? ""}
+        confirmLabel="Yes, override"
+        loading={makeDefault.isPending}
+        onConfirm={() => override && makeDefault.mutate({ supplier: override.supplier, facilityId: override.facilityId, force: true })}
+        onCancel={() => setOverride(null)}
       />
-
-      {(dialog.kind === "add" || dialog.kind === "edit") && (
-        <SupplierDialog
-          supplier={dialog.kind === "edit" ? dialog.supplier : undefined}
-          onClose={closeDialog}
-          onUseExisting={handleUseExisting}
-          onSaved={(saved) => {
-            closeDialog();
-            showToast(dialog.kind === "edit" ? `Changes to ${saved.name} saved.` : `${saved.name} added. It now appears when receiving stock.`, "success");
-          }}
-        />
-      )}
-
-      {dialog.kind === "merge" && (
+      {merging && (
         <MergeSuppliersDialog
-          suppliers={active}
-          initialDuplicate={dialog.duplicate}
-          onClose={closeDialog}
+          suppliers={active.data ?? []}
+          onClose={() => setMerging(false)}
           onMerged={(kept, mergedAway) => {
-            closeDialog();
-            setExpandedId(kept.id);
+            setMerging(false);
             showToast(`${mergedAway.name} merged into ${kept.name}.`, "success");
           }}
         />
       )}
     </div>
-  );
-}
-
-interface ExpandToggleProps {
-  supplier: Supplier;
-  expanded: boolean;
-  onToggle: () => void;
-}
-
-function ExpandToggle({ supplier, expanded, onToggle }: ExpandToggleProps) {
-  return (
-    <button
-      type="button"
-      aria-expanded={expanded}
-      onClick={onToggle}
-      className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-left font-semibold text-text-primary hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
-    >
-      <ChevronRight
-        className={clsx("size-4 shrink-0 text-text-secondary transition-transform duration-150 motion-reduce:transition-none", expanded && "rotate-90")}
-        aria-hidden
-      />
-      {supplier.name}
-    </button>
-  );
-}
-
-function Contact({ supplier }: { supplier: Supplier }) {
-  return (
-    <span className="flex flex-col">
-      <span>{supplier.phone ?? "No phone"}</span>
-      <span className="break-all text-text-secondary">{supplier.email ?? "No email"}</span>
-    </span>
-  );
-}
-
-function SupplierStatusCell({ supplier, mergedIntoName }: { supplier: Supplier; mergedIntoName: string | null }) {
-  const active = supplier.status === "ACTIVE";
-  return (
-    <span className="flex flex-col items-start gap-1">
-      <StatusPill tone={active ? "success" : "neutral"}>{active ? "Active" : "Archived"}</StatusPill>
-      {mergedIntoName && <span className="text-[12px] text-text-secondary">Merged into {mergedIntoName}</span>}
-    </span>
-  );
-}
-
-interface SupplierActionsProps {
-  supplier: Supplier;
-  busy: boolean;
-  onEdit: () => void;
-  onToggleArchive: () => void;
-  onMerge: () => void;
-}
-
-function SupplierActions({ supplier, busy, onEdit, onToggleArchive, onMerge }: SupplierActionsProps) {
-  const active = supplier.status === "ACTIVE";
-  const archiveLabel = active ? "Archive" : "Reactivate";
-  return (
-    <span className="flex flex-wrap justify-end gap-1">
-      <Button variant="ghost" aria-label={`Edit ${supplier.name}`} onClick={onEdit}>
-        Edit
-      </Button>
-      <Button variant="ghost" loading={busy} aria-label={`${archiveLabel} ${supplier.name}`} onClick={onToggleArchive}>
-        {archiveLabel}
-      </Button>
-      {active && (
-        <Button variant="ghost" aria-label={`Merge ${supplier.name} into another supplier`} onClick={onMerge}>
-          Merge
-        </Button>
-      )}
-    </span>
   );
 }

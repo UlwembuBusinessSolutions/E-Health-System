@@ -1,5 +1,9 @@
 package co.ehealth.platform.facility;
 
+import co.ehealth.platform.core.audit.AuditDetails;
+import co.ehealth.platform.core.audit.AuditLogService;
+import co.ehealth.platform.core.security.CurrentStaff;
+
 import co.ehealth.platform.identity.DuplicateFieldException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,8 +22,11 @@ public class FacilityService {
 
     private final FacilityRepository facilityRepository;
 
-    public FacilityService(FacilityRepository facilityRepository) {
+    private final AuditLogService auditLogService;
+
+    public FacilityService(FacilityRepository facilityRepository, AuditLogService auditLogService) {
         this.facilityRepository = facilityRepository;
+        this.auditLogService = auditLogService;
     }
 
     // Pre-checked, not left to the table's own UNIQUE constraint, same
@@ -29,6 +36,11 @@ public class FacilityService {
     // own why-note on that handler), not the primary path.
     public Facility create(String name, String code, FacilityType type, String address, String phone,
                             String operatingHours) {
+        return create(name, code, type, address, phone, operatingHours, null);
+    }
+
+    public Facility create(String name, String code, FacilityType type, String address, String phone,
+                            String operatingHours, UUID dispensingFacilityId) {
         if (facilityRepository.existsByCode(code)) {
             throw new DuplicateFieldException("code", "A clinic with this code already exists.");
         }
@@ -36,7 +48,12 @@ public class FacilityService {
         facility.setAddress(address);
         facility.setPhone(phone);
         facility.setOperatingHours(operatingHours);
-        return facilityRepository.save(facility);
+        Facility saved = facilityRepository.save(facility);
+        if (dispensingFacilityId != null) {
+            setDispensingFacility(saved, dispensingFacilityId);
+            saved = facilityRepository.save(saved);
+        }
+        return saved;
     }
 
     // visit.VisitService's own read — the module-boundary rule ("no module
@@ -49,16 +66,21 @@ public class FacilityService {
 
     @Transactional
     public Facility update(UUID id, String name, String code, FacilityType type, String address, String phone,
-                           String operatingHours) {
+                           String operatingHours, UUID dispensingFacilityId) {
         Facility facility = get(id);
         if (facilityRepository.existsByCodeAndIdNot(code, id)) {
             throw new DuplicateFieldException("code", "A facility with this code already exists.");
         }
+        String before = details(facility);
         facility.updateDetails(name, code, type);
         facility.setAddress(address);
         facility.setPhone(phone);
         facility.setOperatingHours(operatingHours);
-        return facilityRepository.save(facility);
+        setDispensingFacility(facility, dispensingFacilityId);
+        Facility saved = facilityRepository.save(facility);
+        auditLogService.append(CurrentStaff.userId(), id, "FACILITY_UPDATED", "Facility", id.toString(), before,
+                details(saved));
+        return saved;
     }
 
     // SADM-US-006's read half, for the platform console's clinic list —
@@ -71,12 +93,48 @@ public class FacilityService {
         return facilityRepository.findAll();
     }
 
-    // ConsultationService's "Send to pharmacy" outcome. One pharmacy
-    // facility is assumed per organization for this slice — if more than
-    // one is ever configured, the first active one found is used; there's
-    // no picker for a clinician to choose between several yet.
-    public Facility findPharmacyFacility() {
-        return facilityRepository.findByTypeAndActiveTrue(FacilityType.PHARMACY).stream().findFirst()
-                .orElseThrow(PharmacyFacilityNotConfiguredException::new);
+    /**
+     * Where the patients of this facility are dispensed: the facility itself
+     * (its own pharmacy or medicine room) unless it is set to send them to
+     * another facility. "Send to pharmacy", pharmacy tickets and the
+     * prescriber's stock check all go by this.
+     */
+    public Facility dispensingFacilityFor(UUID facilityId) {
+        Facility facility = get(facilityId);
+        if (facility.getDispensingFacilityId() == null) {
+            return facility;
+        }
+        Facility dispensing = get(facility.getDispensingFacilityId());
+        if (!dispensing.isActive()) {
+            throw new DispensingFacilityUnavailableException(facility.getName() + "'s patients are dispensed at "
+                    + dispensing.getName() + ", which is closed. An administrator can change this under Settings > Clinics.");
+        }
+        return dispensing;
+    }
+
+    // Null means "here". Another facility must exist, be open, and dispense
+    // for itself (no chains: a pharmacy that sends its patients elsewhere is
+    // not a pharmacy to send patients to).
+    private void setDispensingFacility(Facility facility, UUID dispensingFacilityId) {
+        if (dispensingFacilityId == null || dispensingFacilityId.equals(facility.getId())) {
+            facility.dispenseAt(null);
+            return;
+        }
+        Facility dispensing = get(dispensingFacilityId);
+        if (!dispensing.isActive()) {
+            throw new DispensingFacilityUnavailableException(dispensing.getName()
+                    + " is closed, so it can't dispense for another clinic.");
+        }
+        if (dispensing.getDispensingFacilityId() != null) {
+            throw new DispensingFacilityUnavailableException(dispensing.getName()
+                    + " sends its own patients elsewhere, so it can't dispense for another clinic.");
+        }
+        facility.dispenseAt(dispensing.getId());
+    }
+
+    private static String details(Facility f) {
+        return AuditDetails.of("name", f.getName(), "code", f.getCode(), "type", String.valueOf(f.getType()),
+                "address", f.getAddress(), "phone", f.getPhone(), "operatingHours", f.getOperatingHours(),
+                "dispensingFacilityId", String.valueOf(f.getDispensingFacilityId()));
     }
 }

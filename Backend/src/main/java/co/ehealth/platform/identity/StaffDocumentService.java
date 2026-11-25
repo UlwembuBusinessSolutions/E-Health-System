@@ -1,5 +1,9 @@
 package co.ehealth.platform.identity;
 
+import co.ehealth.platform.core.audit.AuditDetails;
+import co.ehealth.platform.core.audit.AuditLogService;
+import co.ehealth.platform.core.security.CurrentStaff;
+
 import co.ehealth.platform.core.common.InvalidFileTypeException;
 import co.ehealth.platform.core.tenant.TenantContext;
 import org.springframework.beans.factory.annotation.Value;
@@ -47,9 +51,13 @@ public class StaffDocumentService {
     private final String bucketName;
     private final Clock clock;
 
+    private final AuditLogService auditLogService;
+
     public StaffDocumentService(UserRepository userRepository, StaffDocumentRepository staffDocumentRepository,
                                  S3Client s3Client, S3Presigner s3Presigner,
-                                 @Value("${app.storage.bucket-name}") String bucketName, Clock clock) {
+                                 @Value("${app.storage.bucket-name}") String bucketName, Clock clock,
+                                 AuditLogService auditLogService) {
+        this.auditLogService = auditLogService;
         this.userRepository = userRepository;
         this.staffDocumentRepository = staffDocumentRepository;
         this.s3Client = s3Client;
@@ -91,7 +99,11 @@ public class StaffDocumentService {
         String originalFilename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document";
         StaffDocument document = new StaffDocument(userId, documentType, originalFilename, file.getContentType(),
                 file.getSize(), key, uploadedByUserId, clock.instant());
-        return staffDocumentRepository.save(document);
+        StaffDocument saved = staffDocumentRepository.save(document);
+        auditLogService.append(uploadedByUserId, null, "STAFF_DOCUMENT_UPLOADED", "StaffDocument",
+                saved.getId().toString(), null, AuditDetails.of("staff", userId.toString(),
+                        "documentType", documentType.name(), "fileName", saved.getOriginalFilename()));
+        return saved;
     }
 
     public List<StaffDocument> list(UUID userId) {
@@ -136,5 +148,8 @@ public class StaffDocumentService {
         }
         s3Client.deleteObject(DeleteObjectRequest.builder().bucket(bucketName).key(document.getS3Key()).build());
         staffDocumentRepository.delete(document);
+        auditLogService.append(CurrentStaff.userId(), null, "STAFF_DOCUMENT_DELETED", "StaffDocument",
+                documentId.toString(), AuditDetails.of("staff", userId.toString(),
+                        "documentType", document.getDocumentType().name(), "fileName", document.getOriginalFilename()), null);
     }
 }

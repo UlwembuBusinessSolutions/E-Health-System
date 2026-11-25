@@ -50,9 +50,10 @@ public class Patient {
     @Column(name = "last_name", nullable = false, length = 100)
     private String lastName;
 
-    // Derived from idNumber at registration (SouthAfricanIdNumber.parse()),
-    // not taken directly from the request — PREG-US-003's "DOB/gender
-    // auto-derived."
+    // For a South African, derived from idNumber at registration
+    // (SouthAfricanIdNumber.parse()), not taken directly from the request —
+    // PREG-US-003's "DOB/gender auto-derived." A patient without an SA ID
+    // number (V66) gives them at the desk.
     @Column(name = "date_of_birth", nullable = false)
     private LocalDate dateOfBirth;
 
@@ -64,7 +65,9 @@ public class Patient {
     @Column(name = "citizenship_status", nullable = false, length = 20)
     private CitizenshipStatus citizenshipStatus;
 
-    @Column(name = "id_number", nullable = false, unique = true, length = 13)
+    // Only South Africans have one (citizenshipStatus.hasSaIdNumber()); null
+    // for a foreign national or an undocumented patient (V66).
+    @Column(name = "id_number", unique = true, length = 13)
     private String idNumber;
 
     @Column(nullable = false, length = 500)
@@ -96,6 +99,11 @@ public class Patient {
 
     @Column(name = "passport_expiry")
     private LocalDate passportExpiry;
+
+    // A foreign national's asylum seeker or refugee permit number (V66), when
+    // that, not a passport, is the document they carry.
+    @Column(name = "asylum_number", length = 30)
+    private String asylumNumber;
 
     @Column(name = "registered_by_user_id")
     private UUID registeredByUserId;
@@ -218,6 +226,15 @@ public class Patient {
 
     public LocalDate getPassportExpiry() {
         return passportExpiry;
+    }
+
+    public String getAsylumNumber() {
+        return asylumNumber;
+    }
+
+    // Set once at registration, for a foreign national (PatientService).
+    void recordAsylumNumber(String asylumNumber) {
+        this.asylumNumber = asylumNumber;
     }
 
     public UUID getRegisteredByUserId() {

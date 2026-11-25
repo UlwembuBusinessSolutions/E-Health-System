@@ -36,10 +36,10 @@ public class PharmacyProduct {
     @Column(name = "generic_name", length = 200)
     private String genericName;
 
-    @Column(length = 100)
+    @Column(length = 200)
     private String strength;
 
-    @Column(name = "dosage_form", length = 100)
+    @Column(name = "dosage_form", length = 200)
     private String dosageForm;
 
     @Enumerated(EnumType.STRING)

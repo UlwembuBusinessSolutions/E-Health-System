@@ -1,5 +1,9 @@
 package co.ehealth.platform.identity;
 
+import co.ehealth.platform.core.audit.AuditDetails;
+import co.ehealth.platform.core.audit.AuditLogService;
+import co.ehealth.platform.core.security.CurrentStaff;
+
 import co.ehealth.platform.core.common.InvalidFileTypeException;
 import co.ehealth.platform.core.tenant.TenantContext;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,10 +38,13 @@ public class StaffPhotoService {
     private final S3Client s3Client;
     private final String bucketName;
     private final String publicBaseUrl;
+    private final AuditLogService auditLogService;
 
     public StaffPhotoService(UserRepository userRepository, S3Client s3Client,
                               @Value("${app.storage.bucket-name}") String bucketName,
-                              @Value("${app.storage.public-base-url}") String publicBaseUrl) {
+                              @Value("${app.storage.public-base-url}") String publicBaseUrl,
+                              AuditLogService auditLogService) {
+        this.auditLogService = auditLogService;
         this.userRepository = userRepository;
         this.s3Client = s3Client;
         this.bucketName = bucketName;
@@ -74,6 +81,8 @@ public class StaffPhotoService {
         String url = publicBaseUrl + "/" + key;
         user.setProfilePhotoUrl(url);
         userRepository.save(user);
+        auditLogService.append(CurrentStaff.userId(), null, "STAFF_PHOTO_UPDATED", "User", userId.toString(),
+                null, null);
         return url;
     }
 }

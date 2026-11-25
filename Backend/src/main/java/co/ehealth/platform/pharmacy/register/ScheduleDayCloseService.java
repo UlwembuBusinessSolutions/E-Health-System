@@ -1,5 +1,7 @@
 package co.ehealth.platform.pharmacy.register;
 
+import co.ehealth.platform.core.audit.AuditDetails;
+import co.ehealth.platform.core.audit.AuditLogService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,18 +31,20 @@ public class ScheduleDayCloseService {
     private final RegisterProductLockRepository productLockRepository;
     private final ScheduledProductLookup scheduledProducts;
     private final FacilityBusinessDay businessDay;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     public ScheduleDayCloseService(ScheduleRegisterEntryRepository entryRepository,
                                    ScheduleDayCloseRepository dayCloseRepository,
                                    RegisterProductLockRepository productLockRepository,
                                    ScheduledProductLookup scheduledProducts, FacilityBusinessDay businessDay,
-                                   Clock clock) {
+                                   AuditLogService auditLogService, Clock clock) {
         this.entryRepository = entryRepository;
         this.dayCloseRepository = dayCloseRepository;
         this.productLockRepository = productLockRepository;
         this.scheduledProducts = scheduledProducts;
         this.businessDay = businessDay;
+        this.auditLogService = auditLogService;
         this.clock = clock;
     }
 
@@ -64,6 +68,11 @@ public class ScheduleDayCloseService {
         ScheduleDayClose close = dayCloseRepository.save(new ScheduleDayClose(command.facilityId(),
                 command.productId(), command.date(), figures, command.countedQuantity(), reason,
                 new RegisterStaff(actorUserId, actorName), clock.instant()));
+        auditLogService.append(actorUserId, command.facilityId(), "SCHEDULE_REGISTER_DAY_SIGNED_OFF",
+                "ScheduleDayClose", close.getId().toString(), null,
+                AuditDetails.of("productId", command.productId(), "businessDate", command.date().toString(),
+                        "expected", close.getExpected(), "counted", close.getCounted(),
+                        "variance", close.getVariance(), "varianceReason", close.getVarianceReason()));
         return new Reconciliation(command.facilityId(), command.productId(), command.date(), figures, close);
     }
 

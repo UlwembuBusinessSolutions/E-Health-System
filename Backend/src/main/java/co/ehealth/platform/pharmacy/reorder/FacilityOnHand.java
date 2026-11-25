@@ -20,7 +20,7 @@ class FacilityOnHand {
     }
 
     Map<UUID, Long> byProduct(UUID facilityId) {
-        return stockAccountRepository.findPositiveByFacility(facilityId).stream()
+        return stockAccountRepository.findPositiveInStores(facilityId).stream()
                 .collect(Collectors.groupingBy(PharmacyStockAccount::getProductId,
                         Collectors.summingLong(PharmacyStockAccount::getQuantity)));
     }

@@ -59,8 +59,15 @@ public class TriageAssessment {
     @Column(name = "emergency_sign_note")
     private String emergencySignNote;
 
+    // Clinical Services -> Vitals (PHC_VITALS) or the earlier SATS triage
+    // (SATS_TRIAGE, V74): only a triage reading has a profile, TEWS score,
+    // colour, AVPU, mobility and oxygen support.
     @Enumerated(EnumType.STRING)
-    @Column(name = "scoring_profile", nullable = false, length = 30)
+    @Column(name = "form", nullable = false, length = 20)
+    private VitalsForm form;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "scoring_profile", length = 30)
     private ScoringProfile scoringProfile;
 
     @Column(name = "profile_manually_confirmed", nullable = false)
@@ -85,7 +92,7 @@ public class TriageAssessment {
     private Integer spo2Percent;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "oxygen_support", nullable = false, length = 20)
+    @Column(name = "oxygen_support", length = 20)
     private OxygenSupport oxygenSupport;
 
     @Column(name = "oxygen_device")
@@ -126,16 +133,32 @@ public class TriageAssessment {
     @Column(name = "tews_score")
     private Integer tewsScore;
 
-    @Column(name = "scoring_version", nullable = false, length = 30)
+    @Column(name = "scoring_version", length = 30)
     private String scoringVersion;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "calculated_colour", nullable = false, length = 10)
+    @Column(name = "calculated_colour", length = 10)
     private TriageColour calculatedColour;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "final_colour", nullable = false, length = 10)
+    @Column(name = "final_colour", length = 10)
     private TriageColour finalColour;
+
+    // Clinical Services -> Vitals: the nurse's notes and the allergies asked about.
+    @Column(name = "vital_notes")
+    private String vitalNotes;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "allergy_status", length = 20)
+    private co.ehealth.platform.consultation.AllergyStatus allergyStatus;
+
+    @Column(name = "allergies")
+    private String allergies;
+
+    // Set when vitals were taken again later in the same visit (V75).
+    @Enumerated(EnumType.STRING)
+    @Column(name = "recapture_reason", length = 30)
+    private RecaptureReason recaptureReason;
 
     @Column(name = "override_reason")
     private String overrideReason;
@@ -169,6 +192,36 @@ public class TriageAssessment {
     protected TriageAssessment() {
     }
 
+    // A reading from Clinical Services -> Vitals: the PHC vitals, no triage scoring.
+    public static TriageAssessment phcVitals(UUID visitId, Integer respiratoryRate, Integer pulseRate,
+                                             Integer systolicBp, Integer diastolicBp, Double temperatureCelsius,
+                                             AdditionalObservations observations, String vitalNotes,
+                                             co.ehealth.platform.consultation.AllergyStatus allergyStatus,
+                                             String allergies, boolean outOfRangeConfirmed, String validationWarnings,
+                                             UUID capturedByUserId, Instant observedAt, Instant recordedAt,
+                                             String idempotencyKey) {
+        TriageAssessment a = new TriageAssessment();
+        a.form = VitalsForm.PHC_VITALS;
+        a.visitId = visitId;
+        a.status = TriageAssessmentStatus.ACTIVE;
+        a.respiratoryRate = respiratoryRate;
+        a.heartRate = pulseRate;
+        a.systolicBp = systolicBp;
+        a.diastolicBp = diastolicBp;
+        a.temperatureCelsius = temperatureCelsius;
+        a.additionalObservations = observations;
+        a.vitalNotes = vitalNotes;
+        a.allergyStatus = allergyStatus;
+        a.allergies = allergies;
+        a.outOfRangeConfirmed = outOfRangeConfirmed;
+        a.validationWarnings = validationWarnings;
+        a.capturedByUserId = capturedByUserId;
+        a.observedAt = observedAt;
+        a.recordedAt = recordedAt;
+        a.idempotencyKey = idempotencyKey;
+        return a;
+    }
+
     public TriageAssessment(UUID visitId, boolean emergencySign, String emergencySignNote,
                              ScoringProfile scoringProfile, boolean profileManuallyConfirmed,
                              Integer respiratoryRate, Integer heartRate, Integer systolicBp, Integer diastolicBp,
@@ -179,6 +232,7 @@ public class TriageAssessment {
                              Set<TriageDiscriminator> discriminators, Integer tewsScore, String scoringVersion,
                              TriageColour calculatedColour, TriageColour finalColour, UUID capturedByUserId,
                              Instant observedAt, Instant recordedAt, String idempotencyKey) {
+        this.form = VitalsForm.SATS_TRIAGE;
         this.visitId = visitId;
         this.status = TriageAssessmentStatus.ACTIVE;
         this.emergencySign = emergencySign;
@@ -218,16 +272,6 @@ public class TriageAssessment {
         this.idempotencyKey = idempotencyKey;
     }
 
-    // A senior clinician disagreeing with the calculated colour — kept
-    // distinct from the calculated result rather than overwriting it, so
-    // "what the algorithm said" and "what a human decided" are both always
-    // visible on the same row, never one clobbering the other.
-    public void override(TriageColour finalColour, String overrideReason, UUID overriddenByUserId) {
-        this.finalColour = finalColour;
-        this.overrideReason = overrideReason;
-        this.overriddenByUserId = overriddenByUserId;
-    }
-
     public void markSuperseded() {
         this.status = TriageAssessmentStatus.SUPERSEDED;
     }
@@ -239,6 +283,30 @@ public class TriageAssessment {
 
     public void linkSupersedes(UUID supersedesAssessmentId) {
         this.supersedesAssessmentId = supersedesAssessmentId;
+    }
+
+    public void markRecapture(RecaptureReason reason) {
+        this.recaptureReason = reason;
+    }
+
+    public RecaptureReason getRecaptureReason() {
+        return recaptureReason;
+    }
+
+    public VitalsForm getForm() {
+        return form;
+    }
+
+    public String getVitalNotes() {
+        return vitalNotes;
+    }
+
+    public co.ehealth.platform.consultation.AllergyStatus getAllergyStatus() {
+        return allergyStatus;
+    }
+
+    public String getAllergies() {
+        return allergies;
     }
 
     public UUID getId() {

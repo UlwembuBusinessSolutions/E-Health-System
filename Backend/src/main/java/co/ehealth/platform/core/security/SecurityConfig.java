@@ -134,6 +134,11 @@ public class SecurityConfig {
                                 List.of("Authorization", "Content-Type", "X-Tenant-ID", "X-Platform-Key",
                                                 "X-Patient-Key",
                                                 "Idempotency-Key"));
+                // A browser only lets the page read a cross-origin response's
+                // Content-Disposition when it is exposed: without it every CSV
+                // export (visits, audit trail) saved under the fallback name
+                // instead of e.g. visits-DEMO-01-2026-11-17.csv.
+                configuration.setExposedHeaders(List.of("Content-Disposition"));
                 UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
                 source.registerCorsConfiguration("/**", configuration);
                 return source;

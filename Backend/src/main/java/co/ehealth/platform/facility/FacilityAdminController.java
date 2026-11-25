@@ -28,25 +28,26 @@ public class FacilityAdminController {
     public ResponseEntity<FacilityDetails> create(@Valid @RequestBody FacilityRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(FacilityDetails.from(service.create(
                 request.name().trim(), request.code().trim(), request.type(),
-                request.address(), request.phone(), request.operatingHours())));
+                request.address(), request.phone(), request.operatingHours(), request.dispensingFacilityId())));
     }
 
     @PatchMapping("/{id}")
     public FacilityDetails update(@PathVariable UUID id, @Valid @RequestBody FacilityRequest request) {
         return FacilityDetails.from(service.update(id, request.name().trim(), request.code().trim(), request.type(),
-                request.address(), request.phone(), request.operatingHours()));
+                request.address(), request.phone(), request.operatingHours(), request.dispensingFacilityId()));
     }
 
     public record FacilityRequest(@NotBlank @Size(max = 200) String name,
             @NotBlank @Size(max = 20) String code, @NotNull FacilityType type,
             @Size(max = 300) String address, @Size(max = 20) String phone,
-            @Size(max = 200) String operatingHours) {}
+            @Size(max = 200) String operatingHours, UUID dispensingFacilityId) {}
 
     public record FacilityDetails(UUID id, String name, String code, FacilityType type, String address,
-                                  String phone, String operatingHours, boolean active) {
+                                  String phone, String operatingHours, boolean active, UUID dispensingFacilityId) {
         static FacilityDetails from(Facility facility) {
             return new FacilityDetails(facility.getId(), facility.getName(), facility.getCode(), facility.getType(),
-                    facility.getAddress(), facility.getPhone(), facility.getOperatingHours(), facility.isActive());
+                    facility.getAddress(), facility.getPhone(), facility.getOperatingHours(), facility.isActive(),
+                    facility.getDispensingFacilityId());
         }
     }
 }

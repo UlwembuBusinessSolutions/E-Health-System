@@ -16,6 +16,8 @@ public interface PharmacyStockCountRepository extends JpaRepository<PharmacyStoc
 
     List<PharmacyStockCount> findByFacilityIdAndStatusOrderByStartedAtDesc(UUID facilityId, CountStatus status);
 
+    boolean existsByLocationIdAndStatus(UUID locationId, CountStatus status);
+
     // The latest posted time per area label, in one grouped query.
     @Query("SELECT new co.ehealth.platform.pharmacy.count.AreaLastCounted(c.scopeLabel, MAX(c.postedAt)) "
             + "FROM PharmacyStockCount c WHERE c.facilityId = :facilityId "

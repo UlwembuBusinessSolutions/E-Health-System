@@ -1,9 +1,37 @@
-import { NavLink, useNavigate } from "react-router-dom";
+import { Fragment, useEffect, useState } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ClipboardList, Gauge, HeartPulse, LogOut, Pill, RefreshCw, Settings, ShieldCheck, Ticket, UserRound, Users as UsersIcon } from "lucide-react";
+import {
+  BookOpenText,
+  Building2,
+  ChevronDown,
+  ClipboardList,
+  ClipboardPlus,
+  Gauge,
+  HeartPulse,
+  LayoutDashboard,
+  ListOrdered,
+  LogOut,
+  NotebookPen,
+  PackageCheck,
+  PackagePlus,
+  Pill,
+  ReceiptText,
+  RefreshCw,
+  Settings,
+  ShieldCheck,
+  Stethoscope,
+  Ticket,
+  TicketPlus,
+  Truck,
+  UserPlus,
+  UserRound,
+  UserRoundPlus,
+  Users as UsersIcon,
+  type LucideIcon,
+} from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
-import { canTakeVitals } from "@/auth/roles";
 import { getTenantSlug } from "@/shared/api/auth";
 import { getOrganizationSelf } from "@/shared/api/organization";
 import { CalendarDays } from "lucide-react";
@@ -32,6 +60,92 @@ const APPOINTMENT_ROLES = new Set([
   "Occupational Health Practitioner",
 ]);
 
+interface NavItem {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  end: boolean;
+  // A section with sub-pages: the row opens and closes the list instead of navigating.
+  // group puts a small heading above the first child of a group (Pharmacy ->
+  // Distributors -> Suppliers).
+  children?: Array<{ to: string; label: string; icon: LucideIcon; end?: boolean; group?: string }>;
+}
+
+const NAV_LINK_CLASSES = "group relative flex items-center gap-2.5 rounded-md px-3 py-2.5 text-[13.5px] font-medium transition-colors duration-150";
+
+// A sidebar section with sub-pages (Reception -> Manual token, Queue
+// management). Open whenever one of its pages is showing, and can be
+// opened or closed by hand from anywhere else.
+function NavSection({ item }: { item: NavItem & { children: NonNullable<NavItem["children"]> } }) {
+  const { pathname } = useLocation();
+  const inSection = pathname === item.to || pathname.startsWith(`${item.to}/`);
+  const [open, setOpen] = useState(inSection);
+  useEffect(() => {
+    if (inSection) setOpen(true);
+  }, [inSection]);
+  const Icon = item.icon;
+  const listId = `nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`;
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => setOpen((value) => !value)}
+        className={clsx(
+          NAV_LINK_CLASSES,
+          "w-full text-left",
+          inSection ? "text-text-primary" : "text-text-secondary hover:bg-surface-sunken hover:text-text-primary",
+        )}
+      >
+        <Icon className="size-4" aria-hidden />
+        <span className="flex-1">{item.label}</span>
+        <ChevronDown
+          className={clsx("size-4 transition-transform duration-150", open ? "rotate-0" : "-rotate-90")}
+          aria-hidden
+        />
+      </button>
+      {open && (
+        <div id={listId} className="ml-[21px] mt-0.5 flex flex-col gap-0.5 border-l border-border-subtle pl-2">
+          {item.children.map(({ to, label, icon: ChildIcon, end, group }, index) => (
+            <Fragment key={to}>
+            {group && group !== item.children[index - 1]?.group && (
+              <span className="px-2.5 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-text-tertiary">{group}</span>
+            )}
+            <NavLink
+              to={to}
+              end={end}
+              className={({ isActive }) =>
+                clsx(
+                  "relative flex items-center gap-2 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors duration-150",
+                  isActive
+                    ? "bg-brand-50 text-brand-700"
+                    : "text-text-secondary hover:bg-surface-sunken hover:text-text-primary",
+                )
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <span
+                    className={clsx(
+                      "absolute -left-[9px] h-4.5 w-0.5 rounded-r bg-brand-500 transition-opacity duration-150",
+                      isActive ? "opacity-100" : "opacity-0",
+                    )}
+                    aria-hidden
+                  />
+                  <ChildIcon className="size-3.5" aria-hidden />
+                  {label}
+                </>
+              )}
+            </NavLink>
+            </Fragment>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // The tenant app's own rail — light surface-raised against the app's
 // surface canvas, brand-500 accent, deliberately the opposite register from
 // the Platform Console's dark ink-900 sidebar. Structure (logo mark, nav
@@ -44,19 +158,61 @@ export function Sidebar() {
   const orgQuery = useQuery({ queryKey: ["organization", "self"], queryFn: getOrganizationSelf });
   const org = orgQuery.data;
 
-  const navItems = [
+  const navItems: NavItem[] = [
     { to: "/app", label: "Dashboard", icon: Gauge, end: true },
     { to: "/app/patients", label: "Patients", icon: UserRound, end: false },
-    { to: "/app/queue", label: "Queue", icon: Ticket, end: false },
+    {
+      to: "/app/registration",
+      label: "Patient Registration",
+      icon: UserPlus,
+      end: false,
+      children: [
+        { to: "/app/registration/new-patient", label: "Add New Patient", icon: UserRoundPlus },
+        { to: "/app/registration/new-visit", label: "Add New Visit", icon: ClipboardPlus },
+        { to: "/app/registration/visits", label: "Patients' Visits", icon: ClipboardList },
+      ],
+    },
+    {
+      to: "/app/reception",
+      label: "Reception",
+      icon: Ticket,
+      end: false,
+      children: [
+        { to: "/app/reception/manual-token", label: "Manual token", icon: TicketPlus },
+        { to: "/app/reception/queue", label: "Queue management", icon: ListOrdered },
+      ],
+    },
+    {
+      to: "/app/clinical",
+      label: "Clinical Services",
+      icon: Stethoscope,
+      end: false,
+      children: [
+        { to: "/app/clinical/vitals", label: "Vitals", icon: HeartPulse },
+        { to: "/app/clinical/patient-care", label: "Patient Care", icon: NotebookPen },
+      ],
+    },
     { to: "/app/sync", label: "Sync", icon: RefreshCw, end: false }, // OFFLINE
     { to: "/app/security", label: "Security", icon: ShieldCheck, end: false },
     ...(user?.role && APPOINTMENT_ROLES.has(user.role)
       ? [{ to: "/app/appointments", label: "Appointments", icon: CalendarDays, end: false }]
       : []),
-    ...(canTakeVitals(user?.role)
-      ? [{ to: "/app/vitals", label: "Take Vitals", icon: HeartPulse, end: false }]
-      : []),
-    { to: "/app/pharmacy", label: "Pharmacy", icon: Pill, end: false },
+    {
+      to: "/app/pharmacy",
+      label: "Pharmacy",
+      icon: Pill,
+      end: false,
+      children: [
+        { to: "/app/pharmacy", label: "Pharmacy home", icon: LayoutDashboard, end: true },
+        { to: "/app/pharmacy/catalogue", label: "Product Catalogue", icon: BookOpenText, end: true },
+        { to: "/app/pharmacy/catalogue/new", label: "Add product", icon: PackagePlus },
+        { to: "/app/pharmacy/demanders", label: "Demanders", icon: Building2, group: "Distributors" },
+        { to: "/app/pharmacy/suppliers", label: "Suppliers", icon: Truck, group: "Distributors" },
+        { to: "/app/pharmacy/receive-orders", label: "Receive orders", icon: PackageCheck, group: "Ordering & Receiving" },
+        { to: "/app/pharmacy/purchase-orders", label: "Purchase orders", icon: ReceiptText, group: "Ordering & Receiving" },
+        { to: "/app/pharmacy/requisitions", label: "Requisitions", icon: ClipboardList, group: "Ordering & Receiving" },
+      ],
+    },
     ...(user?.role === "ORG_ADMIN" ? [{ to: "/app/staff", label: "Staff", icon: UsersIcon, end: false }] : []),
     ...(user?.role === "ORG_ADMIN" ? [{ to: "/app/settings", label: "Settings", icon: Settings, end: false }] : []),
     ...(user?.role === "ORG_ADMIN"
@@ -96,14 +252,17 @@ export function Sidebar() {
       </div>
 
       <nav className="mt-6 flex flex-1 flex-col gap-0.5 px-3">
-        {navItems.map(({ to, label, icon: Icon, end }) => (
+        {navItems.map((item) => {
+          const { to, label, icon: Icon, end, children } = item;
+          if (children) return <NavSection key={to} item={{ ...item, children }} />;
+          return (
           <NavLink
             key={to}
             to={to}
             end={end}
             className={({ isActive }) =>
               clsx(
-                "group relative flex items-center gap-2.5 rounded-md px-3 py-2.5 text-[13.5px] font-medium transition-colors duration-150",
+                NAV_LINK_CLASSES,
                 isActive
                   ? "bg-brand-50 text-brand-700"
                   : "text-text-secondary hover:bg-surface-sunken hover:text-text-primary",
@@ -124,7 +283,8 @@ export function Sidebar() {
               </>
             )}
           </NavLink>
-        ))}
+          );
+        })}
       </nav>
 
       {user && (

@@ -56,9 +56,12 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
           )}
           {...rest}
         >
-          <option value="" disabled>
-            {placeholder}
-          </option>
+          {/* A caller offering its own empty choice ("All clinics") doesn't get a second, disabled one in front of it. */}
+          {!options.some((option) => option.value === "") && (
+            <option value="" disabled>
+              {placeholder}
+            </option>
+          )}
           {options.map((opt) => (
             <option key={opt.value} value={opt.value}>
               {opt.label}

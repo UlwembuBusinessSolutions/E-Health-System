@@ -27,6 +27,7 @@ import co.ehealth.platform.platform.OrganizationNotFoundException;
 import co.ehealth.platform.platform.OrganizationSuspendedException;
 import co.ehealth.platform.platform.PlatformOperatorNotFoundException;
 import co.ehealth.platform.patient.InvalidIdNumberException;
+import co.ehealth.platform.patient.InvalidPatientDetailsException;
 import co.ehealth.platform.patient.InvalidMigrationDestinationException;
 import co.ehealth.platform.patient.MigrationNotFoundException;
 import co.ehealth.platform.patient.PatientAlreadyArchivedException;
@@ -44,7 +45,7 @@ import co.ehealth.platform.patient.OfflineSyncRecordNotFoundException;
 import co.ehealth.platform.patient.OfflineSyncStateException;
 
 import co.ehealth.platform.facility.FacilityNotFoundException;
-import co.ehealth.platform.facility.PharmacyFacilityNotConfiguredException;
+import co.ehealth.platform.facility.DispensingFacilityUnavailableException;
 import co.ehealth.platform.pharmacy.NotLicensedException;
 import co.ehealth.platform.pharmacy.PrescriptionAlreadyDispensedException;
 import co.ehealth.platform.pharmacy.InvalidPrescriberMessageException;
@@ -52,6 +53,13 @@ import co.ehealth.platform.pharmacy.PrescriptionItemNotFoundException;
 import co.ehealth.platform.pharmacy.PrescriptionNotFoundException;
 import co.ehealth.platform.visit.EmptyQueueException;
 import co.ehealth.platform.visit.InvalidTokenTransitionException;
+import co.ehealth.platform.visit.InvalidManualTokenException;
+import co.ehealth.platform.visit.InvalidServiceStreamException;
+import co.ehealth.platform.visit.InvalidVisitException;
+import co.ehealth.platform.patientcare.ConsentFormNotFoundException;
+import co.ehealth.platform.patientcare.InvalidPatientCareException;
+import co.ehealth.platform.patientcare.ConsultationSectionConflictException;
+import co.ehealth.platform.visit.ServiceStreamNotFoundException;
 import co.ehealth.platform.visit.InvalidQueueReasonException;
 import co.ehealth.platform.visit.InvalidTransferException;
 import co.ehealth.platform.visit.QueueTokenNotFoundException;
@@ -323,6 +331,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.badRequest().body(new ApiErrorResponse(ex.getMessage(), null));
     }
 
+    // Patient Registration's extra details (PatientProfileService): a file
+    // number already used at the clinic, a malformed phone number, ...
+    @ExceptionHandler(InvalidPatientDetailsException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidPatientDetails(InvalidPatientDetailsException ex) {
+        return ResponseEntity.badRequest().body(new ApiErrorResponse(ex.getMessage(), null));
+    }
+
     @ExceptionHandler(PatientNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handlePatientNotFound(PatientNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponse(ex.getMessage(), null));
@@ -397,9 +412,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponse(ex.getMessage(), null));
     }
 
-    @ExceptionHandler(PharmacyFacilityNotConfiguredException.class)
-    public ResponseEntity<ApiErrorResponse> handlePharmacyFacilityNotConfigured(
-            PharmacyFacilityNotConfiguredException ex) {
+    @ExceptionHandler(DispensingFacilityUnavailableException.class)
+    public ResponseEntity<ApiErrorResponse> handleDispensingFacilityUnavailable(
+            DispensingFacilityUnavailableException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponse(ex.getMessage(), null));
     }
 
@@ -436,6 +451,42 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InvalidQueueReasonException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidQueueReason(InvalidQueueReasonException ex) {
         return ResponseEntity.badRequest().body(new ApiErrorResponse(ex.getMessage(), null));
+    }
+
+    // The manual token desk (QueueService.createManualToken() and
+    // completeRegistration()); the message says what to fix.
+    @ExceptionHandler(InvalidManualTokenException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidManualToken(InvalidManualTokenException ex) {
+        return ResponseEntity.badRequest().body(new ApiErrorResponse(ex.getMessage(), null));
+    }
+
+    // Settings -> Streams, and a stream or sub-stream chosen for a visit or
+    // ticket; the message says what to fix.
+    @ExceptionHandler({InvalidServiceStreamException.class, InvalidVisitException.class})
+    public ResponseEntity<ApiErrorResponse> handleInvalidVisitOrStream(RuntimeException ex) {
+        return ResponseEntity.badRequest().body(new ApiErrorResponse(ex.getMessage(), null));
+    }
+
+    // Patient Care: what the clinician entered can't be saved; the message says what to fix.
+    @ExceptionHandler(InvalidPatientCareException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidPatientCare(InvalidPatientCareException ex) {
+        return ResponseEntity.badRequest().body(new ApiErrorResponse(ex.getMessage(), null));
+    }
+
+    // Patient Care -> Consultation: someone else saved the sub-form meanwhile.
+    @ExceptionHandler(ConsultationSectionConflictException.class)
+    public ResponseEntity<ApiErrorResponse> handleConsultationSectionConflict(ConsultationSectionConflictException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponse(ex.getMessage(), null));
+    }
+
+    @ExceptionHandler(ConsentFormNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleConsentFormNotFound(ConsentFormNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponse(ex.getMessage(), null));
+    }
+
+    @ExceptionHandler(ServiceStreamNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleServiceStreamNotFound(ServiceStreamNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponse(ex.getMessage(), null));
     }
 
     // QueueService.transferToken() — destination facility chosen is the same
@@ -559,6 +610,34 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponse(ex.getMessage(), null));
     }
 
+    // The clinic already has another default supplier; the screen asks
+    // before replacing it. "confirm" tells this apart from other conflicts.
+    @ExceptionHandler(co.ehealth.platform.pharmacy.supplier.DefaultSupplierConflictException.class)
+    public ResponseEntity<ApiErrorResponse> handleDefaultSupplierConflict(
+            co.ehealth.platform.pharmacy.supplier.DefaultSupplierConflictException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiErrorResponse(ex.getMessage(), java.util.Map.of("confirm", "replaceDefault")));
+    }
+
+    @ExceptionHandler(co.ehealth.platform.pharmacy.stock.StaleRecordException.class)
+    public ResponseEntity<ApiErrorResponse> handleStaleRecord(co.ehealth.platform.pharmacy.stock.StaleRecordException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiErrorResponse(ex.getMessage(), java.util.Map.of("conflict", "stale")));
+    }
+
+    @ExceptionHandler(co.ehealth.platform.pharmacy.catalogue.StaleProductException.class)
+    public ResponseEntity<ApiErrorResponse> handleStaleProduct(co.ehealth.platform.pharmacy.catalogue.StaleProductException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponse(ex.getMessage(), null));
+    }
+
+    // Two saves of the same record at the same moment: the second is refused
+    // rather than shown as a server error.
+    @ExceptionHandler(org.springframework.orm.ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ApiErrorResponse> handleOptimisticLock(org.springframework.orm.ObjectOptimisticLockingFailureException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponse(
+                "Someone else saved this record at the same moment. Reload it and try again.", null));
+    }
+
     @ExceptionHandler(PharmacyProductNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handlePharmacyProductNotFound(PharmacyProductNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponse(ex.getMessage(), null));
@@ -593,6 +672,32 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InsufficientStockException.class)
     public ResponseEntity<ApiErrorResponse> handleInsufficientStock(InsufficientStockException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponse(ex.getMessage(), null));
+    }
+
+    @ExceptionHandler({ co.ehealth.platform.pharmacy.count.StockLocationCountingException.class,
+            co.ehealth.platform.pharmacy.requisition.InvalidRequisitionException.class,
+            co.ehealth.platform.pharmacy.purchasing.InvalidPurchaseOrderException.class })
+    public ResponseEntity<ApiErrorResponse> handleStockWorkflowConflict(RuntimeException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponse(ex.getMessage(), null));
+    }
+
+    @ExceptionHandler({ co.ehealth.platform.pharmacy.purchasing.PurchaseOrderNotFoundException.class,
+            co.ehealth.platform.pharmacy.purchasing.GrnNotFoundException.class })
+    public ResponseEntity<ApiErrorResponse> handlePurchaseOrderNotFound(RuntimeException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponse(ex.getMessage(), null));
+    }
+
+    // Acting for a clinic the person is not assigned to (FacilityAccess), or
+    // doing to an order what only someone else may (a draft another person raised).
+    @ExceptionHandler({ co.ehealth.platform.facility.FacilityAccessDeniedException.class,
+            co.ehealth.platform.pharmacy.purchasing.PurchaseOrderForbiddenException.class })
+    public ResponseEntity<ApiErrorResponse> handleFacilityAccessDenied(RuntimeException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ApiErrorResponse(ex.getMessage(), null));
+    }
+
+    @ExceptionHandler(co.ehealth.platform.pharmacy.requisition.RequisitionNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleRequisitionNotFound(RuntimeException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponse(ex.getMessage(), null));
     }
 
     // Stock-backed dispensing (co.ehealth.platform.pharmacy.dispensing): an
@@ -642,7 +747,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(DuplicateSupplierResponse.from(ex));
     }
 
-    @ExceptionHandler({ SupplierNotFoundException.class, ReceiptNotFoundException.class,
+    @ExceptionHandler({ SupplierNotFoundException.class, co.ehealth.platform.pharmacy.demander.DemanderNotFoundException.class, ReceiptNotFoundException.class,
             ImportBatchNotFoundException.class })
     public ResponseEntity<ApiErrorResponse> handlePharmacyRecordNotFound(RuntimeException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponse(ex.getMessage(), null));

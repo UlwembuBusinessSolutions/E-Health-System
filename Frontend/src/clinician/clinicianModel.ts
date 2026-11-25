@@ -50,17 +50,6 @@ export function waitText(minutes: number): string {
   return `${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ""}`;
 }
 
-const STREAMS: Record<string, string> = {
-  GENERAL: "General",
-  CHRONIC_CARE: "Chronic care",
-  MATERNAL_CHILD: "Maternal & child health",
-  OCCUPATIONAL_HEALTH: "Occupational health",
-};
-
-export function streamLabel(stream: string | null): string {
-  if (!stream) return "";
-  return STREAMS[stream] ?? stream.charAt(0) + stream.slice(1).toLowerCase().replace(/_/g, " ");
-}
 
 /** "M, 65"; parts that are unknown are left out rather than guessed. */
 export function patientFacts(patient: WaitingPatient): string {

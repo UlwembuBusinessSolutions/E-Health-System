@@ -3,14 +3,16 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ChevronDown, ClipboardCheck, FlaskConical, Pill, Plus, Stethoscope, Trash2, TriangleAlert } from "lucide-react";
+import { ChevronDown, ClipboardCheck, FlaskConical, HeartPulse, Pill, Plus, Stethoscope, Trash2, TriangleAlert } from "lucide-react";
+import { useAuth } from "@/auth/AuthContext";
+import { canTakeVitals } from "@/auth/roles";
 import { Button } from "@/shared/components/Button";
 import { Card } from "@/shared/components/Card";
 import { Input } from "@/shared/components/Input";
 import { Select } from "@/shared/components/Select";
 import { StatusPill } from "@/shared/components/StatusPill";
 import { ApiError } from "@/shared/api/client";
-import { getLatestTriage } from "@/shared/api/triage";
+import { getLatestTriage, RECAPTURE_REASON_LABEL, type TriageAssessment } from "@/shared/api/triage";
 import { getFacilities } from "@/shared/api/facilities";
 import {
   addConsultationDiagnosis,
@@ -117,7 +119,12 @@ export function PatientConsultationTab({
         </div>
       )}
       {shownVisitId ? (
-        <VisitConsultation key={shownVisitId} visitId={shownVisitId} onTakeVitals={openedVisit ? undefined : onTakeVitals} />
+        <VisitConsultation
+          key={shownVisitId}
+          visitId={shownVisitId}
+          onTakeVitals={openedVisit ? undefined : onTakeVitals}
+          isCurrentVisit={!openedVisit}
+        />
       ) : (
         <Card className="mb-6 p-6">
           <h2 className="mb-3 text-[14.5px] font-semibold text-text-primary">Consultation</h2>
@@ -141,8 +148,56 @@ export function PatientConsultationTab({
   );
 }
 
-function VisitConsultation({ visitId, onTakeVitals }: { visitId: string; onTakeVitals?: () => void }) {
+// The latest vitals at the top of the consultation, with Recapture vitals for
+// when they may have changed (e.g. the patient waited a long time).
+function LatestVitalsStrip({ reading, visitId, canRecapture }: { reading: TriageAssessment; visitId: string; canRecapture: boolean }) {
+  const navigate = useNavigate();
+  const o = reading.additionalObservations;
+  const values = [
+    reading.temperatureCelsius != null && `Temp ${reading.temperatureCelsius} °C`,
+    reading.heartRate != null && `Pulse ${reading.heartRate}`,
+    reading.systolicBp != null && reading.diastolicBp != null && `BP ${reading.systolicBp}/${reading.diastolicBp}`,
+    reading.respiratoryRate != null && `Resp ${reading.respiratoryRate}`,
+    o?.glucoseMmolL != null && `Glucose ${o.glucoseMmolL}`,
+    o?.weightKg != null && `Weight ${o.weightKg} kg`,
+  ].filter(Boolean);
+  const minutes = Math.max(0, Math.round((Date.now() - new Date(reading.observedAt).getTime()) / 60_000));
+  const since = minutes < 1 ? "just now" : minutes < 60 ? `${minutes} min ago` : `${Math.floor(minutes / 60)} h ${minutes % 60} min ago`;
+  const time = new Date(reading.observedAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" });
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border-subtle bg-surface-sunken/60 px-3.5 py-2.5">
+      <div className="min-w-0">
+        <p className="text-[11px] font-medium uppercase tracking-wide text-text-secondary">
+          Vitals at {time} · {since}
+          {reading.recaptureReason && ` · retaken (${RECAPTURE_REASON_LABEL[reading.recaptureReason].toLowerCase()})`}
+        </p>
+        <p className="mt-0.5 text-[13.5px] tabular-nums text-text-primary">{values.length ? values.join(" · ") : "See the Vitals tab"}</p>
+      </div>
+      {canRecapture && (
+        <Button
+          variant="secondary"
+          size="md"
+          icon={<HeartPulse className="size-3.5" aria-hidden />}
+          onClick={() => navigate(`/app/clinical/vitals?visitId=${visitId}&back=consultation`)}
+        >
+          Recapture vitals
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function VisitConsultation({
+  visitId,
+  onTakeVitals,
+  isCurrentVisit,
+}: {
+  visitId: string;
+  onTakeVitals?: () => void;
+  isCurrentVisit: boolean;
+}) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
 
   const currentQuery = useQuery({
     queryKey: ["consultation-current", visitId],
@@ -208,6 +263,10 @@ function VisitConsultation({ visitId, onTakeVitals }: { visitId: string; onTakeV
         {current?.status === "SIGNED" && <StatusPill tone="success">Signed</StatusPill>}
         {current?.status === "DRAFT" && <StatusPill tone="warning">Draft</StatusPill>}
       </div>
+
+      {triageQuery.data && (
+        <LatestVitalsStrip reading={triageQuery.data} visitId={visitId} canRecapture={isCurrentVisit && canTakeVitals(user?.role)} />
+      )}
 
       {currentQuery.isLoading ? (
         <p className="text-[13.5px] text-text-secondary">Loading…</p>
@@ -861,6 +920,7 @@ function DraftView({
         onChange={changePrescription}
         allergyNote={allergyNoteOf(fields)}
         patientLabel="Prescription for this visit"
+        visitId={consultation.visitId}
       />
 
       {showOutcomePicker ? (
@@ -1174,6 +1234,7 @@ function AmendForm({
         onChange={setPrescription}
         allergyNote={allergyNoteOf(fields)}
         patientLabel="Prescription for this amendment"
+        visitId={consultation.visitId}
       />
 
       {showOutcomePicker ? (

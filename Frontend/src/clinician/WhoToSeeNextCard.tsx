@@ -7,7 +7,8 @@ import { Card } from "@/shared/components/Card";
 import { TriageColourBadge } from "@/shared/components/TriageColourBadge";
 import { plural } from "@/shared/lib/chartFormat";
 import { EmptyState } from "@/pharmacy/components/EmptyState";
-import { TRIAGE, patientFacts, streamLabel, targetSpan, targetText, triageKey, triageMix, waitText } from "./clinicianModel";
+import { TRIAGE, patientFacts, targetSpan, targetText, triageKey, triageMix, waitText } from "./clinicianModel";
+import { useServiceStreams } from "@/shared/lib/useServiceStreams";
 
 interface Props {
   waiting: ClinicianDashboard["waiting"];
@@ -29,7 +30,7 @@ export function WhoToSeeNextCard({ waiting, canCall, callingTokenId, onCall }: P
             <p className="mt-0.5 text-[13px] text-text-secondary">Sorted by triage colour, then longest wait.</p>
           </div>
           <Link
-            to="/app/queue"
+            to="/app/reception/queue"
             className="inline-flex min-h-11 items-center rounded-lg border border-border-strong bg-surface-raised px-4 text-[13.5px] font-semibold text-text-primary transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
           >
             Open the queue
@@ -79,7 +80,7 @@ export function WhoToSeeNextCard({ waiting, canCall, callingTokenId, onCall }: P
             </ol>
             {total > patients.length && (
               <p className="text-[12.5px] text-text-secondary">
-                Showing the first {patients.length} of {total}. <Link to="/app/queue" className="font-semibold text-text-accent underline-offset-2 hover:underline">See everyone in the queue</Link>
+                Showing the first {patients.length} of {total}. <Link to="/app/reception/queue" className="font-semibold text-text-accent underline-offset-2 hover:underline">See everyone in the queue</Link>
               </p>
             )}
           </>
@@ -99,6 +100,7 @@ interface RowProps {
 }
 
 function PatientRow({ patient, first, canCall, calling, busy, onCall }: RowProps) {
+  const streams = useServiceStreams();
   const facts = patientFacts(patient);
   return (
     <li
@@ -124,9 +126,13 @@ function PatientRow({ patient, first, canCall, calling, busy, onCall }: RowProps
           {facts && <span className="font-normal text-text-secondary"> · {facts}</span>}
         </p>
         <p className="mt-0.5 text-[12px] text-text-secondary">
-          Ticket {patient.ticketNumber}
-          {patient.serviceStream && ` · ${streamLabel(patient.serviceStream)}`}
-          {patient.priority && <span className="font-semibold text-text-accent"> · Priority</span>}
+          Ticket {patient.ticketCode}
+          {patient.serviceStream && ` · ${streams.label(patient.serviceStream)}`}
+          {patient.emergency ? (
+            <span className="font-semibold text-danger-600"> · Emergency</span>
+          ) : (
+            patient.priority && <span className="font-semibold text-text-accent"> · Priority</span>
+          )}
         </p>
       </div>
       <div className="min-w-[7rem] text-right">

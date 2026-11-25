@@ -5,6 +5,6 @@ package co.ehealth.platform.pharmacy.stock;
 // first, then receive.
 public class ProductNotStockedAtFacilityException extends RuntimeException {
     public ProductNotStockedAtFacilityException() {
-        super("This product isn't in this facility's assortment yet. Add it before receiving stock.");
+        super("This facility doesn't stock this product. Switch it on for this facility under Pharmacy > Product Catalogue before receiving it.");
     }
 }

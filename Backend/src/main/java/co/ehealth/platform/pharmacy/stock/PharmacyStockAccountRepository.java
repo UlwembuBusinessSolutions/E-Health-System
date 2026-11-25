@@ -50,12 +50,22 @@ public interface PharmacyStockAccountRepository extends JpaRepository<PharmacySt
                                                                                     UUID locationId,
                                                                                     StockBucket bucket);
 
-    // The facility-wide balance sweep behind GET /api/v1/pharmacy/stock —
-    // joined through location to scope by facility, since a stock account
-    // itself only knows its location, not the facility that owns it.
+    // Everything the facility holds, wards included — joined through location
+    // to scope by facility, since a stock account only knows its location.
     @Query("SELECT a FROM PharmacyStockAccount a, PharmacyStockLocation l "
             + "WHERE a.locationId = l.id AND l.facilityId = :facilityId AND a.quantity > 0")
     List<PharmacyStockAccount> findPositiveByFacility(@Param("facilityId") UUID facilityId);
 
+    // The clinic's own stock behind GET /api/v1/pharmacy/stock and the
+    // reorder sheet: its stores only, not what has been issued to wards.
+    @Query("SELECT a FROM PharmacyStockAccount a, PharmacyStockLocation l "
+            + "WHERE a.locationId = l.id AND l.facilityId = :facilityId AND a.quantity > 0 "
+            + "AND l.kind = co.ehealth.platform.pharmacy.stock.StockLocationKind.STORE")
+    List<PharmacyStockAccount> findPositiveInStores(@Param("facilityId") UUID facilityId);
+
     List<PharmacyStockAccount> findByProductId(UUID productId);
+
+    @Query("SELECT a FROM PharmacyStockAccount a, PharmacyStockLocation l WHERE a.locationId = l.id "
+            + "AND a.productId = :productId AND l.kind = co.ehealth.platform.pharmacy.stock.StockLocationKind.STORE")
+    List<PharmacyStockAccount> findStoreAccountsByProductId(@Param("productId") UUID productId);
 }

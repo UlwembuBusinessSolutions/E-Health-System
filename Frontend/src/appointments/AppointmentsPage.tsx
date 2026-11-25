@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Mail, Plus, RefreshCw, Search, StickyNote, Stethoscope, UserRound, X } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { bookAppointment, cancelAppointment, getAppointments, getAppointmentStaff, rescheduleAppointment, type Appointment, type AppointmentDiary, type AppointmentStaff } from "@/shared/api/appointments";
-import { getFacilities } from "@/shared/api/facilities";
+import { defaultFacilityId, getFacilities } from "@/shared/api/facilities";
 import { searchPatients, type Patient } from "@/shared/api/patients";
 import { Button } from "@/shared/components/Button";
 import { Card } from "@/shared/components/Card";
@@ -347,7 +347,7 @@ function BookingForm({ facilityId, diary, close, onBooked }: { facilityId: strin
             <p className="p-3 text-[13.5px] text-text-secondary">Searching patients…</p>
           ) : patients.data.length === 0 ? (
             <p className="p-3 text-[13.5px] text-text-secondary">
-              No matching patients. <Link to="/app/patients/new" className="font-medium text-brand-600 hover:underline">Register a patient</Link> before booking.
+              No matching patients. <Link to="/app/registration/new-patient" className="font-medium text-brand-600 hover:underline">Register a patient</Link> before booking.
             </p>
           ) : (
             patients.data.map((p) => (
@@ -573,7 +573,7 @@ export function AppointmentsPage() {
   const [staffFilter, setStaffFilter] = useState(() => (user && CLINICAL_ROLES.has(user.role) ? user.id : ""));
   const [statusFilter, setStatusFilter] = useState("");
   const facilities = useQuery({ queryKey: ["facilities"], queryFn: getFacilities });
-  const facilityId = selectedFacility || facilities.data?.[0]?.id || "";
+  const facilityId = selectedFacility || defaultFacilityId(facilities.data ?? []) || "";
   const filters = {
     assignedStaffId: staffFilter && staffFilter !== "UNASSIGNED" ? staffFilter : undefined,
     unassignedOnly: staffFilter === "UNASSIGNED",

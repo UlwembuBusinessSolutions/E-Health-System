@@ -1,7 +1,13 @@
 package co.ehealth.platform.triage;
 
+import co.ehealth.platform.consultation.AllergyStatus;
+import co.ehealth.platform.core.audit.AuditDetails;
 import co.ehealth.platform.core.audit.AuditLogService;
 import co.ehealth.platform.core.tenant.ModuleCode;
+import co.ehealth.platform.facility.Facility;
+import co.ehealth.platform.facility.FacilityService;
+import co.ehealth.platform.identity.ClinicalRoles;
+import co.ehealth.platform.identity.Gender;
 import co.ehealth.platform.identity.PermissionLevel;
 import co.ehealth.platform.identity.PermissionService;
 import co.ehealth.platform.identity.User;
@@ -9,6 +15,8 @@ import co.ehealth.platform.identity.UserRepository;
 import co.ehealth.platform.patient.Patient;
 import co.ehealth.platform.patient.PatientArchivedException;
 import co.ehealth.platform.patient.PatientService;
+import co.ehealth.platform.visit.ConsultationRoom;
+import co.ehealth.platform.visit.ConsultationRoomService;
 import co.ehealth.platform.visit.Visit;
 import co.ehealth.platform.visit.VisitNotFoundException;
 import co.ehealth.platform.visit.VisitRepository;
@@ -19,32 +27,27 @@ import org.springframework.util.StringUtils;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.Period;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.ArrayList;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+// Clinical Services -> Vitals: the PHC vitals a clinic takes for a visit, as
+// in the City of Tshwane's system (V74). The earlier SATS triage (TEWS score,
+// colour, emergency signs, AVPU, mobility, oxygen, pain) is no longer taken;
+// readings already taken that way stay on record and readable.
 @Service
 public class TriageService {
 
-    // Who may capture/correct/override clinical observations — a
-    // deliberately narrower gate than RECQ:MANAGE alone (PermissionService.
-    // requireAnyRole()'s own why-note): RECQ:MANAGE also covers Queue
-    // Marshall, Admin Staff, and Facility Manager, none of whom should be
-    // able to submit a patient's vital signs just because they can call
-    // the next token. Matches the roles V13__rbac_matrix_fix_visit_creation.sql
-    // deliberately granted RECQ:MANAGE to for clinical front-line work.
-    private static final Set<String> CLINICAL_ROLES =
-            Set.of("Professional Nurse", "Doctor", "Clinician", "Occupational Health Practitioner");
-
-    private static final String NOT_CLINICAL_ROLE_MESSAGE =
-            "Only clinical staff (nurse, doctor, clinician, or occupational health practitioner) may do this.";
+    // Recording or correcting vitals needs a clinical role (ClinicalRoles), a
+    // deliberately narrower gate than RECQ:MANAGE alone.
 
     private final TriageAssessmentRepository triageAssessmentRepository;
     private final VisitRepository visitRepository;
@@ -53,10 +56,13 @@ public class TriageService {
     private final AuditLogService auditLogService;
     private final PermissionService permissionService;
     private final Clock clock;
+    private final FacilityService facilityService;
+    private final ConsultationRoomService roomService;
 
     public TriageService(TriageAssessmentRepository triageAssessmentRepository, VisitRepository visitRepository,
                           PatientService patientService, UserRepository userRepository,
-                          AuditLogService auditLogService, PermissionService permissionService, Clock clock) {
+                          AuditLogService auditLogService, PermissionService permissionService, Clock clock,
+                          FacilityService facilityService, ConsultationRoomService roomService) {
         this.triageAssessmentRepository = triageAssessmentRepository;
         this.visitRepository = visitRepository;
         this.patientService = patientService;
@@ -64,17 +70,34 @@ public class TriageService {
         this.auditLogService = auditLogService;
         this.permissionService = permissionService;
         this.clock = clock;
+        this.facilityService = facilityService;
+        this.roomService = roomService;
     }
 
-    // RECQ-US-008/009/010 — capture one triage/vitals assessment.
-    // Idempotent: a request carrying a key already used for this visit
-    // returns the existing row instead of inserting a duplicate (a
-    // double-click or a client retry after a dropped response must never
-    // create two assessments for one real observation).
+    public record VitalsCommand(UUID visitId, Double temperatureCelsius, Integer respiratoryRate, Integer pulseRate,
+                                Integer systolicBp, Integer diastolicBp, AdditionalObservations observations,
+                                String notes, AllergyStatus allergyStatus, String allergies,
+                                UUID consultationRoomId, UUID supersedesAssessmentId, Instant observedAt,
+                                String idempotencyKey, boolean confirmOutOfRange,
+                                RecaptureReason recaptureReason) {
+    }
+
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
+
+    // Records one set of vitals for a visit. Idempotent: a request carrying a
+    // key already used for this visit returns the existing reading instead of
+    // a duplicate (a double-click or a retry after a dropped response).
+    // Unusual values (outside what a person can plausibly have, or a likely
+    // typing slip) must be confirmed. With a consultation room, the patient
+    // is sent on to that room (Tshwane's "Refer patient to consultation room").
+    // Vitals can be taken again later in the visit (a long wait, a change in
+    // condition, the doctor asks): the earlier reading stays and the new one
+    // must say why it was retaken. Correcting a wrong entry is different — it
+    // supersedes that reading and needs no recapture reason.
     @Transactional
-    public TriageAssessment capture(TriageCaptureCommand cmd, UUID staffUserId) {
+    public TriageAssessment recordVitals(VitalsCommand cmd, UUID staffUserId) {
         permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
-        permissionService.requireAnyRole(CLINICAL_ROLES, NOT_CLINICAL_ROLE_MESSAGE);
+        permissionService.requireAnyRole(ClinicalRoles.NAMES, ClinicalRoles.DENIED_MESSAGE);
 
         if (!StringUtils.hasText(cmd.idempotencyKey())) {
             throw new InvalidTriageCaptureException("An idempotency key is required for vitals capture.");
@@ -82,7 +105,6 @@ public class TriageService {
         if (cmd.observedAt() != null && cmd.observedAt().isAfter(clock.instant().plusSeconds(300))) {
             throw new InvalidTriageCaptureException("Observation time cannot be in the future.");
         }
-
         Optional<TriageAssessment> existing =
                 triageAssessmentRepository.findByVisitIdAndIdempotencyKey(cmd.visitId(), cmd.idempotencyKey());
         if (existing.isPresent()) {
@@ -95,117 +117,152 @@ public class TriageService {
             throw new PatientArchivedException();
         }
 
-        if (cmd.emergencySign() && !StringUtils.hasText(cmd.emergencySignNote())) {
-            throw new InvalidTriageCaptureException(
-                    "Describe the emergency sign observed before assigning Red this way.");
+        AdditionalObservations observations = cmd.observations() == null ? new AdditionalObservations()
+                : cmd.observations();
+        observations.traumaPresent = null;
+        observations.urinalysisNote = trimToNull(observations.urinalysisNote);
+        observations.validate();
+        // Only a female patient has a pregnancy test (the form doesn't ask anyone else).
+        if ((observations.pregnancyTest != null || observations.pregnancyWeeks != null)
+                && patient.getGender() != Gender.FEMALE) {
+            throw new InvalidTriageCaptureException("A pregnancy test is only recorded for female patients.");
         }
-        // Emergency fast path saves the minimum available context and
-        // does not wait for a complete set of vitals (SATS's own
-        // "start emergency care; do not delay for data entry" workflow,
-        // Docs/vitals-triage-plan.md §1.1) — the requirement below only
-        // applies once that fast path isn't in play.
-        if (!cmd.emergencySign()) {
-            requireVitalsForScoring(cmd);
+        boolean anyMeasurement = cmd.temperatureCelsius() != null || cmd.respiratoryRate() != null
+                || cmd.pulseRate() != null || cmd.systolicBp() != null || cmd.diastolicBp() != null
+                || !observations.isEmpty();
+        if (!anyMeasurement) {
+            throw new InvalidTriageCaptureException("Enter at least one vital sign.");
+        }
+        if ((cmd.systolicBp() == null) != (cmd.diastolicBp() == null)) {
+            throw new InvalidTriageCaptureException("Enter the blood pressure as systolic/diastolic, e.g. 120/80.");
+        }
+        if (cmd.systolicBp() != null && cmd.systolicBp() <= cmd.diastolicBp()) {
+            throw new InvalidTriageCaptureException("The systolic pressure (first number) must be higher than the "
+                    + "diastolic (second).");
+        }
+        String notes = trimToNull(cmd.notes());
+        if (notes != null && notes.length() > 2000) {
+            throw new InvalidTriageCaptureException("Vital notes can be at most 2000 characters.");
+        }
+        String allergies = trimToNull(cmd.allergies());
+        if (cmd.allergyStatus() == AllergyStatus.KNOWN && allergies == null) {
+            throw new InvalidTriageCaptureException("List the patient's allergies.");
+        }
+        if (cmd.allergyStatus() != AllergyStatus.KNOWN) {
+            allergies = null;
         }
 
-        if (cmd.additionalObservations() != null) cmd.additionalObservations().validate();
-        List<String> validationWarnings = validateMeasurements(cmd);
-        if (!validationWarnings.isEmpty() && !cmd.confirmOutOfRange()) {
+        List<String> warnings = unusualValues(cmd, observations);
+        if (!warnings.isEmpty() && !cmd.confirmOutOfRange()) {
             throw new InvalidTriageCaptureException("Confirm these unusual measurements before saving: "
-                    + String.join("; ", validationWarnings));
-        }
-
-        ScoringProfile profile = cmd.scoringProfileOverride() != null ? cmd.scoringProfileOverride()
-                : deriveScoringProfile(patient.getDateOfBirth());
-        boolean manuallyConfirmed = cmd.scoringProfileOverride() != null;
-
-        Set<TriageDiscriminator> discriminators = cmd.discriminators() == null ? Set.of() : cmd.discriminators();
-        TewsCalculator.Result result = new TewsCalculator().calculate(cmd.emergencySign(), profile,
-                cmd.respiratoryRate(), cmd.heartRate(), cmd.systolicBp(), cmd.temperatureCelsius(), cmd.avpu(),
-                cmd.mobility(), discriminators, cmd.additionalObservations());
-        if (!cmd.emergencySign() && profile != ScoringProfile.ADULT
-                && (cmd.clinicianConfirmedColour() == null || !StringUtils.hasText(cmd.colourConfirmationReason()))) {
-            throw new InvalidTriageCaptureException(
-                    "Paediatric TEWS tables are not approved yet; select and explain the clinician-confirmed colour.");
+                    + String.join("; ", warnings));
         }
 
         TriageAssessment superseded = null;
         if (cmd.supersedesAssessmentId() != null) {
             superseded = findAssessment(cmd.supersedesAssessmentId());
             if (!superseded.getVisitId().equals(cmd.visitId())) {
-                throw new InvalidTriageCaptureException("That assessment doesn't belong to this visit.");
+                throw new InvalidTriageCaptureException("That reading doesn't belong to this visit.");
             }
             if (superseded.getStatus() != TriageAssessmentStatus.ACTIVE) {
-                throw new InvalidTriageCaptureException("Only an active assessment can be superseded.");
+                throw new InvalidTriageCaptureException("Only the current reading can be corrected.");
             }
+        }
+
+        RecaptureReason recapture = null;
+        if (superseded == null) {
+            List<TriageAssessment> earlier = triageAssessmentRepository.findActiveOrderByObservedAtDesc(cmd.visitId());
+            if (!earlier.isEmpty()) {
+                if (cmd.recaptureReason() == null) {
+                    ZoneId zone = ZoneId.of(facilityService.get(visit.getFacilityId()).getTimezone());
+                    throw new InvalidTriageCaptureException("Vitals were already taken for this visit at "
+                            + TIME.format(earlier.get(0).getObservedAt().atZone(zone))
+                            + ". Choose why you're taking them again.");
+                }
+                recapture = cmd.recaptureReason();
+            }
+        }
+
+        ConsultationRoom room = null;
+        if (cmd.consultationRoomId() != null) {
+            Facility facility = facilityService.get(visit.getFacilityId());
+            room = roomService.requireForVisit(cmd.consultationRoomId(), facility);
         }
 
         Instant now = clock.instant();
-        TriageAssessment assessment = new TriageAssessment(cmd.visitId(), cmd.emergencySign(),
-                cmd.emergencySignNote(), profile, manuallyConfirmed, cmd.respiratoryRate(), cmd.heartRate(),
-                cmd.systolicBp(), cmd.diastolicBp(), cmd.temperatureCelsius(), cmd.spo2Percent(),
-                cmd.oxygenSupport() == null ? OxygenSupport.ROOM_AIR : cmd.oxygenSupport(), cmd.oxygenDevice(),
-                cmd.oxygenFlowLpm(), cmd.avpu(), cmd.mobility(), cmd.painScore(), cmd.painScale(),
-                cmd.presentingComplaint(), !validationWarnings.isEmpty(), String.join("; ", validationWarnings),
-                discriminators, result.tewsScore(), TewsCalculator.SCORING_VERSION,
-                result.calculatedColour(), result.calculatedColour(), staffUserId, cmd.observedAt() != null
-                        ? cmd.observedAt() : now, now, cmd.idempotencyKey());
-
+        TriageAssessment reading = TriageAssessment.phcVitals(cmd.visitId(), cmd.respiratoryRate(), cmd.pulseRate(),
+                cmd.systolicBp(), cmd.diastolicBp(), cmd.temperatureCelsius(), observations, notes,
+                cmd.allergyStatus(), allergies, !warnings.isEmpty(), warnings.isEmpty() ? null
+                        : String.join("; ", warnings), staffUserId,
+                cmd.observedAt() != null ? cmd.observedAt() : now, now, cmd.idempotencyKey());
         if (superseded != null) {
-            assessment.linkSupersedes(superseded.getId());
+            reading.linkSupersedes(superseded.getId());
         }
-        if (!cmd.emergencySign() && profile != ScoringProfile.ADULT) {
-            if (cmd.clinicianConfirmedColour().compareTo(result.calculatedColour()) < 0) {
-                throw new InvalidTriageCaptureException("The selected colour is below the urgency identified by this assessment.");
-            }
-            assessment.override(cmd.clinicianConfirmedColour(), cmd.colourConfirmationReason(), staffUserId);
-        }
-        assessment.setAdditionalObservations(cmd.additionalObservations());
-        triageAssessmentRepository.save(assessment);
-
+        reading.markRecapture(recapture);
+        triageAssessmentRepository.save(reading);
         if (superseded != null) {
             superseded.markSuperseded();
             triageAssessmentRepository.save(superseded);
         }
+        if (room != null) {
+            visit.assignConsultationRoom(room.getId());
+            visitRepository.save(visit);
+        }
 
-        auditLogService.append(staffUserId, visit.getFacilityId(), "TRIAGE_ASSESSMENT_CAPTURED",
-                "TriageAssessment", assessment.getId().toString(), null, null);
-        return assessment;
+        auditLogService.append(staffUserId, visit.getFacilityId(), "VITALS_RECORDED", "TriageAssessment",
+                reading.getId().toString(), null, AuditDetails.of("visitNumber", visit.getVisitNumber(),
+                        "corrects", superseded == null ? null : superseded.getId().toString(),
+                        "recapture", recapture == null ? null : recapture.name(),
+                        "consultationRoom", room == null ? null : room.getName()));
+        return reading;
     }
 
-    // A senior clinician disagreeing with the calculated colour — kept as
-    // its own action rather than letting a second capture() call silently
-    // change a result, so "the algorithm said X, a person changed it to Y,
-    // here's why" is always explicit on the record. Scoped to the same
-    // clinical roles as capture(); this codebase has no concept of a
-    // "senior" clinician role yet to narrow it further than that (a real
-    // gap, not an oversight — see Docs/vitals-triage-plan.md §6).
-    @Transactional
-    public TriageAssessment override(UUID assessmentId, TriageColour finalColour, String reason, UUID staffUserId) {
-        permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
-        permissionService.requireAnyRole(CLINICAL_ROLES, NOT_CLINICAL_ROLE_MESSAGE);
-        if (!StringUtils.hasText(reason)) {
-            throw new InvalidTriageCaptureException("A reason is required to override the calculated colour.");
+    // Values a person is very unlikely to have — most often a typing slip
+    // (a misplaced decimal, a pulse typed into the BP box). Not the clinical
+    // normal ranges: those are shown on the form as Fever, Hypertension, ...
+    private static List<String> unusualValues(VitalsCommand cmd, AdditionalObservations o) {
+        List<String> warnings = new ArrayList<>();
+        outside(warnings, cmd.temperatureCelsius(), 30, 43, "Temperature", "°C");
+        outside(warnings, cmd.respiratoryRate(), 5, 90, "Respiration rate", "breaths/min");
+        outside(warnings, cmd.pulseRate(), 30, 230, "Pulse rate", "bpm");
+        outside(warnings, cmd.systolicBp(), 60, 260, "Systolic blood pressure", "mmHg");
+        outside(warnings, cmd.diastolicBp(), 30, 160, "Diastolic blood pressure", "mmHg");
+        outside(warnings, o.glucoseMmolL, 1, 33, "Blood glucose", "mmol/L");
+        outside(warnings, o.weightKg, 0.5, 300, "Weight", "kg");
+        outside(warnings, o.heightCm, 30, 230, "Height", "cm");
+        outside(warnings, o.headCircumferenceCm, 25, 65, "Head circumference", "cm");
+        outside(warnings, o.muacCm, 6, 45, "MUAC", "cm");
+        outside(warnings, o.peakFlowLpm, 50, 900, "Peak flow", "L/min");
+        outside(warnings, o.haemoglobinGdl, 3, 22, "HB", "g/dL");
+        for (Integer v : new Integer[] {cmd.respiratoryRate(), cmd.pulseRate(), cmd.systolicBp(), cmd.diastolicBp()}) {
+            if (v != null && v <= 0) {
+                throw new InvalidTriageCaptureException("Vital signs must be greater than zero.");
+            }
         }
-        TriageAssessment assessment = findAssessment(assessmentId);
-        if (assessment.getStatus() != TriageAssessmentStatus.ACTIVE) {
-            throw new InvalidTriageCaptureException("Only an active assessment can be overridden.");
+        if (cmd.temperatureCelsius() != null && cmd.temperatureCelsius() <= 0) {
+            throw new InvalidTriageCaptureException("Temperature must be greater than zero.");
         }
-        assessment.override(finalColour, reason, staffUserId);
-        triageAssessmentRepository.save(assessment);
-        Visit visit = visitRepository.findById(assessment.getVisitId()).orElseThrow(VisitNotFoundException::new);
-        auditLogService.append(staffUserId, visit.getFacilityId(), "TRIAGE_COLOUR_OVERRIDDEN", "TriageAssessment",
-                assessment.getId().toString(), null, null);
-        return assessment;
+        return warnings;
+    }
+
+    private static void outside(List<String> warnings, Number value, double min, double max, String label,
+                                String unit) {
+        if (value != null && (value.doubleValue() < min || value.doubleValue() > max)) {
+            warnings.add(label + " " + value + " " + unit);
+        }
+    }
+
+    private static String trimToNull(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
     }
 
     // A pure mistake — wrong patient, fat-fingered entry — with nothing to
-    // replace it, unlike capture(..., supersedesAssessmentId) which
+    // replace it, unlike recordVitals(..., supersedesAssessmentId) which
     // corrects by replacing. Still never deletes the row.
     @Transactional
     public TriageAssessment markEnteredInError(UUID assessmentId, String reason, UUID staffUserId) {
         permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
-        permissionService.requireAnyRole(CLINICAL_ROLES, NOT_CLINICAL_ROLE_MESSAGE);
+        permissionService.requireAnyRole(ClinicalRoles.NAMES, ClinicalRoles.DENIED_MESSAGE);
         if (!StringUtils.hasText(reason)) {
             throw new InvalidTriageCaptureException("A reason is required.");
         }
@@ -227,6 +284,16 @@ public class TriageService {
     public List<TriageAssessment> getHistory(UUID visitId) {
         permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.VIEW);
         return triageAssessmentRepository.findByVisitIdOrderByObservedAtAsc(visitId);
+    }
+
+    // Clinical Services -> Vitals: a visit's readings with who took each, so a
+    // recapture can show the earlier reading ("at 10:05 by Sr Dlamini").
+    public VisitVitalsHistory getVisitHistory(UUID visitId) {
+        List<TriageAssessment> items = getHistory(visitId);
+        return new VisitVitalsHistory(items, resolveCapturedByNames(items));
+    }
+
+    public record VisitVitalsHistory(List<TriageAssessment> items, Map<UUID, String> capturedByNames) {
     }
 
     public Optional<TriageAssessment> getLatestActive(UUID visitId) {
@@ -302,7 +369,7 @@ public class TriageService {
 
     // observedAt is a point in time; from/to are calendar dates a clinician
     // picked in a date-range filter — UTC is the same pragmatic choice
-    // deriveScoringProfile() already makes below rather than resolving a
+    // the visit list makes elsewhere rather than resolving a
     // specific facility's timezone, since a patient's vitals here can span
     // several facilities with no single timezone to prefer.
     private boolean withinDateRange(Instant observedAt, LocalDate from, LocalDate to) {
@@ -331,120 +398,8 @@ public class TriageService {
                                           String patientMpi) {
     }
 
-    private void requireVitalsForScoring(TriageCaptureCommand cmd) {
-        if (cmd.additionalObservations() == null || cmd.additionalObservations().traumaPresent == null) {
-            throw new InvalidTriageCaptureException("Record whether trauma is present before calculating TEWS.");
-        }
-        if (cmd.respiratoryRate() == null) {
-            throw new InvalidTriageCaptureException("Respiratory rate is required.");
-        }
-        if (cmd.heartRate() == null) {
-            throw new InvalidTriageCaptureException("Heart rate is required.");
-        }
-        if (cmd.systolicBp() == null) {
-            throw new InvalidTriageCaptureException("Systolic blood pressure is required.");
-        }
-        if (cmd.temperatureCelsius() == null) {
-            throw new InvalidTriageCaptureException("Temperature is required.");
-        }
-        if (cmd.avpu() == null) {
-            throw new InvalidTriageCaptureException("AVPU is required.");
-        }
-        if (cmd.mobility() == null) {
-            throw new InvalidTriageCaptureException("Mobility is required.");
-        }
-    }
-
-    private List<String> validateMeasurements(TriageCaptureCommand cmd) {
-        List<String> warnings = new ArrayList<>();
-        requirePositive(cmd.respiratoryRate(), "Respiratory rate");
-        requirePositive(cmd.heartRate(), "Heart rate");
-        requirePositive(cmd.systolicBp(), "Systolic blood pressure");
-        requirePositive(cmd.diastolicBp(), "Diastolic blood pressure");
-        if (cmd.temperatureCelsius() != null && cmd.temperatureCelsius() <= 0) {
-            throw new InvalidTriageCaptureException("Temperature must be greater than zero.");
-        }
-        if (cmd.spo2Percent() != null && (cmd.spo2Percent() < 0 || cmd.spo2Percent() > 100)) {
-            throw new InvalidTriageCaptureException("SpO2 must be between 0 and 100%.");
-        }
-        if (cmd.oxygenFlowLpm() != null && cmd.oxygenFlowLpm() < 0) {
-            throw new InvalidTriageCaptureException("Oxygen flow cannot be negative.");
-        }
-        if (cmd.painScore() != null && (cmd.painScore() < 0 || cmd.painScore() > 10)) {
-            throw new InvalidTriageCaptureException("Pain score must be between 0 and 10.");
-        }
-        if (cmd.oxygenSupport() == OxygenSupport.SUPPLEMENTAL
-                && (!StringUtils.hasText(cmd.oxygenDevice()) || cmd.oxygenFlowLpm() == null)) {
-            throw new InvalidTriageCaptureException(
-                    "Oxygen device and flow rate are required when supplemental oxygen is selected.");
-        }
-        warnOutside(warnings, cmd.respiratoryRate(), 1, 100, "Respiratory rate");
-        warnOutside(warnings, cmd.heartRate(), 20, 300, "Heart rate");
-        warnOutside(warnings, cmd.systolicBp(), 40, 300, "Systolic blood pressure");
-        warnOutside(warnings, cmd.diastolicBp(), 20, 200, "Diastolic blood pressure");
-        if (cmd.temperatureCelsius() != null
-                && (cmd.temperatureCelsius() < 25 || cmd.temperatureCelsius() > 45)) {
-            warnings.add("Temperature " + cmd.temperatureCelsius() + " °C");
-        }
-        if (cmd.spo2Percent() != null && cmd.spo2Percent() < 50) {
-            warnings.add("SpO2 " + cmd.spo2Percent() + "%");
-        }
-        if (cmd.additionalObservations() != null) {
-            var a = cmd.additionalObservations();
-            warnAdditional(warnings, a.weightKg, 0.2, 500, "Weight (kg)");
-            warnAdditional(warnings, a.heightCm, 10, 250, "Height (cm)");
-            warnAdditional(warnings, a.glucoseMmolL, 0.1, 100, "Glucose (mmol/L)");
-            warnAdditional(warnings, a.haemoglobinGdl, 0.1, 30, "Haemoglobin (g/dL)");
-        }
-        return warnings;
-    }
-
-    // Data-entry plausibility checks, not normal clinical ranges. Confirmed extremes remain recordable.
-    private void warnAdditional(List<String> warnings, Double value, double minimum, double maximum, String label) {
-        if (value != null && (value < minimum || value > maximum)) warnings.add(label + " " + value);
-    }
-
-    private void requirePositive(Integer value, String label) {
-        if (value != null && value <= 0) {
-            throw new InvalidTriageCaptureException(label + " must be greater than zero.");
-        }
-    }
-
-    private void warnOutside(List<String> warnings, Integer value, int minimum, int maximum, String label) {
-        if (value != null && (value < minimum || value > maximum)) {
-            warnings.add(label + " " + value);
-        }
-    }
-
-    // Age-from-date-of-birth is a pragmatic stand-in for SATS's real,
-    // height-based paediatric bands (ScoringProfile's own why-note) — a
-    // digital form has no way to read a height-based colour tape, and age
-    // is the closest single field this system already has. The clinician
-    // can always override via scoringProfileOverride when age alone isn't
-    // a confident signal.
-    private ScoringProfile deriveScoringProfile(LocalDate dateOfBirth) {
-        int ageYears = Period.between(dateOfBirth, clock.instant().atZone(ZoneOffset.UTC).toLocalDate()).getYears();
-        if (ageYears >= 13) {
-            return ScoringProfile.ADULT;
-        }
-        if (ageYears >= 3) {
-            return ScoringProfile.PAEDIATRIC_OLDER_CHILD;
-        }
-        return ScoringProfile.PAEDIATRIC_YOUNGER_CHILD;
-    }
-
     private TriageAssessment findAssessment(UUID id) {
         return triageAssessmentRepository.findById(id).orElseThrow(TriageAssessmentNotFoundException::new);
     }
 
-    public record TriageCaptureCommand(UUID visitId, boolean emergencySign, String emergencySignNote,
-                                        ScoringProfile scoringProfileOverride, Integer respiratoryRate,
-                                        Integer heartRate, Integer systolicBp, Integer diastolicBp,
-                                        Double temperatureCelsius, Integer spo2Percent, OxygenSupport oxygenSupport,
-                                        String oxygenDevice, Double oxygenFlowLpm, Avpu avpu, Mobility mobility,
-                                        Integer painScore, String painScale, String presentingComplaint,
-                                        Set<TriageDiscriminator> discriminators, UUID supersedesAssessmentId,
-                                        Instant observedAt, String idempotencyKey, boolean confirmOutOfRange,
-                                        TriageColour clinicianConfirmedColour, String colourConfirmationReason, AdditionalObservations additionalObservations) {
-    }
 }

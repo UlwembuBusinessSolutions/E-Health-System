@@ -87,27 +87,30 @@ public class StockCountController {
 
     @PutMapping("/{countId}/lines/{lineId}")
     public StockCountLineResponse recordCount(@PathVariable UUID countId, @PathVariable UUID lineId,
-                                              @Valid @RequestBody RecordCountRequest request) {
+                                              @Valid @RequestBody RecordCountRequest request,
+                                              @AuthenticationPrincipal AuthenticatedPrincipal principal) {
         permissionService.requireAccess(ModuleCode.PHRM, PermissionLevel.MANAGE);
-        recordingService.recordCount(countId, lineId, request.countedQuantity());
+        recordingService.recordCount(countId, lineId, request.countedQuantity(), principal.userId());
         return queryService.line(countId, lineId);
     }
 
     @PutMapping("/{countId}/lines/{lineId}/reason")
     public StockCountLineResponse recordReason(@PathVariable UUID countId, @PathVariable UUID lineId,
-                                               @Valid @RequestBody ReasonRequest request) {
+                                               @Valid @RequestBody ReasonRequest request,
+                                               @AuthenticationPrincipal AuthenticatedPrincipal principal) {
         permissionService.requireAccess(ModuleCode.PHRM, PermissionLevel.MANAGE);
-        recordingService.recordReason(countId, lineId, request.reason());
+        recordingService.recordReason(countId, lineId, request.reason(), principal.userId());
         return queryService.line(countId, lineId);
     }
 
     @PostMapping("/{countId}/found-lots")
     public ResponseEntity<StockCountLineResponse> addFoundLot(@PathVariable UUID countId,
-                                                              @Valid @RequestBody FoundLotRequest request) {
+                                                              @Valid @RequestBody FoundLotRequest request,
+                                                              @AuthenticationPrincipal AuthenticatedPrincipal principal) {
         permissionService.requireAccess(ModuleCode.PHRM, PermissionLevel.MANAGE);
         var command = new StockCountRecordingService.FoundLotCommand(request.productId(), request.lotNumber(),
                 request.expiryDate(), request.quantity());
-        PharmacyStockCountLine line = recordingService.addFoundLot(countId, command);
+        PharmacyStockCountLine line = recordingService.addFoundLot(countId, command, principal.userId());
         return ResponseEntity.status(HttpStatus.CREATED).body(queryService.line(countId, line.getId()));
     }
 
@@ -121,9 +124,10 @@ public class StockCountController {
     }
 
     @PostMapping("/{countId}/cancel")
-    public StockCountResponse cancel(@PathVariable UUID countId) {
+    public StockCountResponse cancel(@PathVariable UUID countId,
+                                     @AuthenticationPrincipal AuthenticatedPrincipal principal) {
         permissionService.requireAccess(ModuleCode.PHRM, PermissionLevel.MANAGE);
-        countService.cancel(countId);
+        countService.cancel(countId, principal.userId());
         return queryService.detail(countId);
     }
 

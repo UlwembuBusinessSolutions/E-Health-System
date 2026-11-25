@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { listSupplierReceipts } from "@/shared/api/pharmacyReceiving";
+import { listSupplierReceipts } from "@/shared/api/pharmacySuppliers";
 import { ErrorState } from "@/pharmacy/components/ErrorState";
 import { SkeletonRows } from "@/pharmacy/components/SkeletonRows";
 import { formatDate, pluralise } from "@/pharmacy/lib/format";

@@ -1,13 +1,13 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  createPurchaseOrder,
   getReorderSheet,
   unlinkProductFromSupplier,
-  type PurchaseOrder,
   type ReorderLine,
   type ReorderSupplier,
 } from "@/shared/api/pharmacyPlanning";
+import { createPurchaseOrder } from "@/shared/api/pharmacyPurchaseOrders";
 import { Button } from "@/shared/components/Button";
 import { Input } from "@/shared/components/Input";
 import { useToast } from "@/shared/components/toast/ToastProvider";
@@ -16,6 +16,7 @@ import { SkeletonRows } from "../components/SkeletonRows";
 import { pluralise } from "../lib/format";
 import { describeError } from "../lib/problem";
 import { pharmacyKeys } from "../lib/queryKeys";
+import { useAttemptKey } from "../lib/useAttemptKey";
 import { AddProductToSupplier } from "./AddProductToSupplier";
 import { OrderLinesTable } from "./OrderLinesTable";
 import { orderLinePayloads, totalsFor, type QuantityOverrides } from "./packMath";
@@ -23,13 +24,16 @@ import { orderLinePayloads, totalsFor, type QuantityOverrides } from "./packMath
 interface SupplierOrderPanelProps {
   facilityId: string;
   supplier: ReorderSupplier;
-  onOrderCreated: (order: PurchaseOrder) => void;
 }
 
 // Mounted per supplier (the page keys it), so a quantity typed for one
-// supplier can never leak onto another's order.
-export function SupplierOrderPanel({ facilityId, supplier, onOrderCreated }: SupplierOrderPanelProps) {
+// supplier can never leak onto another's order. "Create order" makes a draft
+// purchase order and opens it, to add the order type and account and send it
+// for approval.
+export function SupplierOrderPanel({ facilityId, supplier }: SupplierOrderPanelProps) {
   const { showToast } = useToast();
+  const navigate = useNavigate();
+  const attempt = useAttemptKey();
   const queryClient = useQueryClient();
   const [overrides, setOverrides] = useState<QuantityOverrides>({});
   const [expectedDelivery, setExpectedDelivery] = useState("");
@@ -51,19 +55,27 @@ export function SupplierOrderPanel({ facilityId, supplier, onOrderCreated }: Sup
   const totals = totalsFor(lines, overrides);
 
   const create = useMutation({
-    mutationFn: () =>
-      createPurchaseOrder({
+    mutationFn: () => {
+      const payload = {
         facilityId,
         supplierId: supplier.id,
-        expectedDelivery: expectedDelivery || undefined,
+        expectedDelivery: expectedDelivery || null,
         lines: orderLinePayloads(lines, overrides),
-      }),
+      };
+      return createPurchaseOrder({ ...payload, requestId: attempt.keyFor(payload) });
+    },
     onSuccess: async (order) => {
+      attempt.settle();
       // The supplier's "last ordered" date and "to order" count just changed.
       await queryClient.invalidateQueries({ queryKey: pharmacyKeys.reorder.all });
-      onOrderCreated(order);
+      await queryClient.invalidateQueries({ queryKey: pharmacyKeys.purchaseOrders.all });
+      showToast(`Draft ${order.number} made. Add the order type and account, then send it for approval.`, "success");
+      navigate(`/app/pharmacy/purchase-orders/${order.id}/edit`);
     },
-    onError: (error) => showToast(describeError(error), "error"),
+    onError: (error) => {
+      attempt.settle(error);
+      showToast(describeError(error), "error");
+    },
   });
 
   const blocked = totals.lineCount === 0 || totals.brokenPackLines > 0;
@@ -88,7 +100,7 @@ export function SupplierOrderPanel({ facilityId, supplier, onOrderCreated }: Sup
             {totals.lineCount === 0 ? "Nothing on this order" : `${pluralise(totals.lineCount, "line")} · ${totals.units} units`}
           </p>
           <Button disabled={blocked} loading={create.isPending} onClick={() => create.mutate()}>
-            Create order
+            Create draft order
           </Button>
         </div>
       </div>

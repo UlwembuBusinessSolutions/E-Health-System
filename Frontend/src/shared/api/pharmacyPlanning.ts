@@ -2,7 +2,7 @@ import { apiClient } from "./client";
 import { tenantAuthHeaders } from "./auth";
 import { queryString } from "./queryString";
 import type { PagedResult } from "./types";
-import type { Supplier, SupplierOrderInfo } from "./pharmacyReceiving";
+import type { Supplier, SupplierOrderInfo } from "./pharmacySuppliers";
 
 // Reorder planning, purchase orders and opening stock, backed by
 // co.ehealth.platform.pharmacy.reorder and .openingstock.
@@ -24,12 +24,14 @@ export interface ReorderLine {
   name: string;
   /** Strength and form, e.g. "500 mg tablet"; empty when neither is on file. */
   sub: string;
-  /** Null when the product is not sold in packs. */
+  /** Stock units in one pack, counted the way purchase orders count them (1 for bottles, vials, sealed packs). */
   packSize: number | null;
   onHand: number;
+  /** Units still coming on the clinic's open purchase orders. */
+  onOrder: number;
   reorderThreshold: number | null;
   targetQuantity: number | null;
-  /** Already rounded up to whole packs; 0 when nothing is needed. */
+  /** Tops up to the target counting stock on order, rounded up to whole packs; 0 when nothing is needed. */
   suggestedQuantity: number;
   status: ReorderStatus;
 }
@@ -69,46 +71,6 @@ export function unlinkProductFromSupplier(supplierId: string, productId: string)
   });
 }
 
-export interface PurchaseOrderLinePayload {
-  productId: string;
-  packs: number;
-  packSize: number;
-  /** Units, i.e. `packs * packSize`. */
-  quantity: number;
-}
-
-export interface CreatePurchaseOrderPayload {
-  facilityId: string;
-  supplierId: string;
-  /** `YYYY-MM-DD`. */
-  expectedDelivery?: string;
-  lines: PurchaseOrderLinePayload[];
-}
-
-export interface PurchaseOrderLine {
-  productId: string;
-  productName: string;
-  packs: number;
-  packSize: number;
-  quantity: number;
-}
-
-export interface PurchaseOrder {
-  id: string;
-  /** The server's number for the order, quoted on the supplier's invoice. */
-  poNumber: string;
-  supplierId: string;
-  supplierName: string;
-  createdAt: string;
-  expectedDelivery: string | null;
-  createdByName: string;
-  totalUnits: number;
-  lines: PurchaseOrderLine[];
-}
-
-export function createPurchaseOrder(payload: CreatePurchaseOrderPayload): Promise<PurchaseOrder> {
-  return apiClient.post<PurchaseOrder>(`${BASE}/purchase-orders`, payload, { headers: tenantAuthHeaders() });
-}
 
 /* ------------------------------------------------------------------ */
 /* Opening stock                                                       */

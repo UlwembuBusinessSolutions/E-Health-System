@@ -150,6 +150,7 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.Clock;
 import java.util.Map;
 
 // Same server-proxied-upload shape as identity.StaffPhotoService, deliberately
@@ -174,10 +175,15 @@ public class OrganizationBrandingService {
     private final S3Client s3Client;
     private final String bucketName;
     private final String publicBaseUrl;
+    private final co.ehealth.platform.core.audit.AuditLogService auditLogService;
+    private final Clock clock;
 
     public OrganizationBrandingService(OrganizationRepository organizationRepository, S3Client s3Client,
             @Value("${app.storage.bucket-name}") String bucketName,
-            @Value("${app.storage.public-base-url}") String publicBaseUrl) {
+            @Value("${app.storage.public-base-url}") String publicBaseUrl,
+            co.ehealth.platform.core.audit.AuditLogService auditLogService, Clock clock) {
+        this.auditLogService = auditLogService;
+        this.clock = clock;
         this.organizationRepository = organizationRepository;
         this.s3Client = s3Client;
         this.bucketName = bucketName;
@@ -186,7 +192,12 @@ public class OrganizationBrandingService {
 
     @Transactional
     public String uploadLogo(MultipartFile file) {
-        return uploadLogo(getOwnOrganization(), file);
+        Organization organization = getOwnOrganization();
+        String url = uploadLogo(organization, file);
+        auditLogService.append(co.ehealth.platform.core.security.CurrentStaff.userId(), null, "ORGANIZATION_LOGO_UPLOADED",
+                "Organization", organization.getId().toString(), null,
+                co.ehealth.platform.core.audit.AuditDetails.of("logoUrl", url));
+        return url;
     }
 
     // The caller's own org, always — schemaName comes from TenantContext,
@@ -241,7 +252,10 @@ public class OrganizationBrandingService {
             throw new UncheckedIOException("Failed to read uploaded file", e);
         }
 
-        String url = publicBaseUrl + "/" + key;
+        // The key is reused, so without a version the saved URL never changes
+        // and browsers keep showing the logo they cached: a replaced logo
+        // looked like it had not uploaded. S3 ignores the query string.
+        String url = "%s/%s?v=%d".formatted(publicBaseUrl, key, clock.millis());
         organization.setBranding(organization.getBranding().withLogoUrl(url));
         organizationRepository.save(organization);
         return url;

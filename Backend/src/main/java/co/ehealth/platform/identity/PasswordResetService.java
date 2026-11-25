@@ -56,6 +56,8 @@ public class PasswordResetService {
         PasswordResetToken token = new PasswordResetToken(user.getId(),
                 passwordEncoder.encode(code), clock.instant().plus(CODE_TTL), requestIp);
         tokenRepository.save(token);
+        auditLogService.append(user.getId(), null, "PASSWORD_RESET_REQUESTED", "User", user.getId().toString(),
+                null, null);
 
         // The code is never stored anywhere the client can read it back
         // from (only its bcrypt hash lives in password_reset_tokens) — this

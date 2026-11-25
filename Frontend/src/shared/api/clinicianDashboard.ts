@@ -12,8 +12,11 @@ export type DashboardAppointmentStatus = "SEEN" | "IN_QUEUE" | "NOT_ARRIVED" | "
 
 export interface WaitingPatient {
   tokenId: string;
-  ticketNumber: number;
+  /** What the ticket says, e.g. A004. */
+  ticketCode: string;
   priority: boolean;
+  /** An Emergency token from the reception desk; always first in "who to see next". */
+  emergency: boolean;
   issuedAt: string;
   waitMinutes: number;
   /** 0 is who the queue's "Call next" would take; anyone else is called out of turn and needs a reason. */

@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { updateProduct, type PharmacyProduct, type StockRow } from "@/shared/api/pharmacyStock";
-import { listSupplierOptions } from "@/shared/api/pharmacyReceiving";
+import { listSupplierOptions } from "@/shared/api/pharmacySuppliers";
 import { Button } from "@/shared/components/Button";
 import { FormRow } from "@/shared/components/FormRow";
 import { Input } from "@/shared/components/Input";

@@ -1,5 +1,5 @@
 import { ApiError } from "@/shared/api/client";
-import { DUPLICATE_SUPPLIER_CODE } from "@/shared/api/pharmacyReceiving";
+import { DUPLICATE_SUPPLIER_CODE } from "@/shared/api/pharmacySuppliers";
 import { WITNESS_REQUIRED_MESSAGE } from "@/shared/api/pharmacy";
 
 const FALLBACK_MESSAGE = "Something went wrong. Please try again.";

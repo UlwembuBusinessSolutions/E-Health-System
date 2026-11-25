@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import type { DrugSchedule } from "@/shared/api/pharmacyStock";
-import { listSupplierOptions } from "@/shared/api/pharmacyReceiving";
+import { listSupplierOptions } from "@/shared/api/pharmacySuppliers";
 import { Input } from "@/shared/components/Input";
 import { Select } from "@/shared/components/Select";
 import { Switch } from "@/shared/components/Switch";

@@ -7,7 +7,7 @@ import co.ehealth.platform.identity.Gender;
 import co.ehealth.platform.visit.Visit;
 import co.ehealth.platform.visit.VisitRepository;
 import co.ehealth.platform.visit.VisitType;
-import co.ehealth.platform.visit.ServiceStream;
+import co.ehealth.platform.visit.ServiceStreamRepository;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -28,7 +28,7 @@ class PatientPortalServiceTest {
     private final PatientRepository patients = mock(PatientRepository.class);
     private final VisitRepository visits = mock(VisitRepository.class);
     private final FacilityRepository facilities = mock(FacilityRepository.class);
-    private final PatientPortalService service = new PatientPortalService(accounts, patients, visits, facilities);
+    private final PatientPortalService service = new PatientPortalService(accounts, patients, visits, facilities, mock(ServiceStreamRepository.class));
 
     @Test
     void ownRecordsAreResolvedOnlyFromTheAuthenticatedAccount() {
@@ -42,7 +42,7 @@ class PatientPortalServiceTest {
                 CitizenshipStatus.SA_CITIZEN, "8001015009087", "1 Main Street", "+27821234567",
                 "patient@example.com", null, null, null, null, null, Instant.parse("2026-10-01T00:00:00Z"));
         org.springframework.test.util.ReflectionTestUtils.setField(patient, "id", patientId);
-        Visit visit = new Visit(patientId, facilityId, VisitType.NEW, ServiceStream.GENERAL,
+        Visit visit = new Visit(patientId, facilityId, VisitType.NEW, "GENERAL",
                 Instant.parse("2026-10-02T08:00:00Z"), null);
         org.springframework.test.util.ReflectionTestUtils.setField(visit, "id", visitId);
         Facility facility = mock(Facility.class);

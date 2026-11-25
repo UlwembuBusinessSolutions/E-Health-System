@@ -19,5 +19,13 @@ public enum QueueTokenEventType {
     CANCELLED,
     PRIORITY_CHANGED,
     TRANSFERRED_OUT,
-    TRANSFERRED_IN
+    TRANSFERRED_IN,
+    // A walk-in waiting in the registration lane was registered and linked
+    // to their new patient record; the token keeps its number and place.
+    REGISTERED,
+    // Add New Visit put the visit in another stream than the ticket's: the old
+    // ticket's event is a CANCELLED transition, the new ticket's (with the new
+    // stream's letter) an ISSUED one, both tagged so the history reads as
+    // "moved to Health Support" rather than an unexplained cancellation.
+    STREAM_CHANGED
 }

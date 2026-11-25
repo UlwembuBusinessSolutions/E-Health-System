@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { usePagedQuery } from "@/pharmacy/lib/usePagedQuery";
 import { pharmacyKeys } from "@/pharmacy/lib/queryKeys";
 import { getReceipt, listReceipts, type ListReceiptsParams } from "@/shared/api/pharmacyLedger";
-import { listSupplierOptions } from "@/shared/api/pharmacyReceiving";
+import { listSupplierOptions } from "@/shared/api/pharmacySuppliers";
 
 export const RECEIPT_PAGE_SIZE = 25;
 

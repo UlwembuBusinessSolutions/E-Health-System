@@ -24,6 +24,7 @@ import {
 import { ApiError } from "@/shared/api/client";
 import { Button } from "@/shared/components/Button";
 import { useToast } from "@/shared/components/toast/ToastProvider";
+import { entityLabel, recordName } from "@/shared/audit/auditRecord";
 import { actionLabel, auditDate, auditTime } from "./auditPresentation";
 import "./OrganizationAuditTrail.css";
 
@@ -289,7 +290,8 @@ export function OrganizationAuditTrail({
                           <UserRound size={11} aria-hidden />
                           {entry.actorName || "Actor not recorded"}
                           <span className="org-audit-entity">
-                            {entry.entityType}
+                            {entityLabel(entry.entityType)}
+                            {recordName(entry) && ` · ${recordName(entry)}`}
                           </span>
                         </span>
                       </span>

@@ -100,7 +100,7 @@ export function PatientPortalPage() {
                 <ol className="divide-y divide-border-subtle">
                   {records.data.visits.map((visit) => (
                     <li key={visit.id} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
-                      <span className="font-medium text-text-primary">{visit.visitType.replaceAll("_", " ")} · {visit.serviceStream.replaceAll("_", " ")}</span>
+                      <span className="font-medium text-text-primary">{visit.visitType.replaceAll("_", " ")} · {visit.serviceStreamName ?? visit.serviceStream.replaceAll("_", " ")} · {visit.visitNumber}</span>
                       <span className="text-sm text-text-secondary">{visit.facilityName ?? "Clinic"} · {new Date(visit.visitDateTime).toLocaleString()}</span>
                     </li>
                   ))}

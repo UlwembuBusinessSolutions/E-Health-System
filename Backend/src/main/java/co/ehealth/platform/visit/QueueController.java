@@ -1,9 +1,11 @@
 package co.ehealth.platform.visit;
 
 import co.ehealth.platform.core.security.AuthenticatedPrincipal;
+import co.ehealth.platform.identity.Gender;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -37,18 +39,21 @@ public class QueueController {
         this.queueService = queueService;
     }
 
-    // RECQ-US-007 — `search` is optional and matches token number, patient
-    // name, or MPI (QueueService.matchesSearch()). Always scoped to today.
+    // RECQ-US-007 — `search` is optional and matches token code/number,
+    // patient name, MPI, or a walk-in's ID number (QueueService.matchesSearch()).
+    // `lane` keeps one line: a stream, PHARMACY, or REGISTRATION. Always
+    // scoped to one day (today unless `date` is given).
     @GetMapping("/api/v1/queue")
     public ResponseEntity<Map<String, Object>> list(@RequestParam UUID facilityId,
                                                        @RequestParam(required = false) String search,
                                                        @RequestParam(required = false) Set<TokenStatus> status,
                                                        @RequestParam(required = false) TokenPriority priority,
+                                                       @RequestParam(required = false) QueueLane lane,
                                                        @RequestParam(required = false) LocalDate date,
                                                        @RequestParam(defaultValue = "0") int page,
                                                        @RequestParam(defaultValue = "25") int pageSize) {
         QueueService.QueuePageView result =
-                queueService.listQueueView(facilityId, search, status, priority, date, page, pageSize);
+                queueService.listQueueView(facilityId, search, status, priority, lane, date, page, pageSize);
         return ResponseEntity.ok(Map.of(
                 "items", result.items().stream().map(QueueEntryResponse::from).toList(),
                 "page", result.page(),
@@ -77,23 +82,33 @@ public class QueueController {
         return ResponseEntity.ok(Map.of("items", events));
     }
 
-    // RECQ-US-002 — manual issuance against an existing visit. This creates
-    // a genuinely new token/token-number; it is NOT how boosting an
-    // already-waiting patient's priority works (see updatePriority() below)
-    // — this is for a visit that doesn't currently have an active token at
-    // all (a fresh walk-in intake, or deliberately re-queuing from scratch).
-    @PostMapping("/api/v1/queue/tokens")
-    public ResponseEntity<QueueTokenResponse> issueManual(@Valid @RequestBody IssueManualTokenRequest request,
-                                                            @AuthenticationPrincipal AuthenticatedPrincipal staff) {
-        QueueToken token = queueService.issueManualToken(request.visitId(), request.priority(), staff.userId());
-        return ResponseEntity.status(HttpStatus.CREATED).body(QueueTokenResponse.from(token));
+    // RECQ-US-002 — Reception management -> Manual token. Either a registered
+    // patient (patientId) or a walk-in (names + optional SA ID number) who
+    // waits in the registration line; see QueueService.createManualToken().
+    @PostMapping("/api/v1/queue/manual-tokens")
+    public ResponseEntity<QueueEntryResponse> createManualToken(@Valid @RequestBody ManualTokenRequest request,
+                                                                   @AuthenticationPrincipal AuthenticatedPrincipal staff) {
+        QueueService.QueueEntryView created = queueService.createManualToken(new QueueService.ManualTokenCommand(
+                request.facilityId(), request.kind(), request.patientId(), request.firstName(), request.lastName(),
+                request.idNumber(), request.dateOfBirth(), request.serviceStream(), request.visitReason(),
+                request.smsMobileNumber()), staff.userId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(QueueEntryResponse.from(created));
+    }
+
+    // A walk-in from the registration line has just been registered: attach
+    // their new patient record to the same token (same number and place).
+    @PostMapping("/api/v1/queue/tokens/{id}/registration")
+    public ResponseEntity<QueueEntryResponse> completeRegistration(@PathVariable UUID id,
+                                                                      @Valid @RequestBody CompleteRegistrationRequest request,
+                                                                      @AuthenticationPrincipal AuthenticatedPrincipal staff) {
+        return ResponseEntity.ok(QueueEntryResponse.from(
+                queueService.completeRegistration(id, request.patientId(), staff.userId())));
     }
 
     // The queue page's "Boost to priority" action — changes the existing
-    // token's priority in place. Deliberately a different endpoint from
-    // issueManual() above: that one creates a new token, which is exactly
-    // the bug this fixes (boosting used to spawn a second row for the same
-    // visit instead of moving the existing one up the queue).
+    // token's priority in place rather than issuing a new token, which is
+    // exactly the bug this fixes (boosting used to spawn a second row for
+    // the same visit instead of moving the existing one up the queue).
     @PatchMapping("/api/v1/queue/tokens/{id}/priority")
     public ResponseEntity<QueueEntryResponse> updatePriority(@PathVariable UUID id,
                                                                 @Valid @RequestBody UpdatePriorityRequest request,
@@ -122,11 +137,13 @@ public class QueueController {
 
     // RECQ-US-004 — calls whichever token findCallableQueue() already
     // ranks first (highest priority, then longest-waiting) among today's
-    // ISSUED tokens; the caller doesn't pick which one.
+    // ISSUED tokens; the caller doesn't pick which one. With `lane`, only
+    // from that line.
     @PostMapping("/api/v1/queue/call-next")
     public ResponseEntity<QueueEntryResponse> callNext(@RequestParam UUID facilityId,
+                                                         @RequestParam(required = false) QueueLane lane,
                                                          @AuthenticationPrincipal AuthenticatedPrincipal staff) {
-        QueueService.QueueEntryView called = queueService.callNext(facilityId, staff.userId());
+        QueueService.QueueEntryView called = queueService.callNext(facilityId, lane, staff.userId());
         return ResponseEntity.ok(QueueEntryResponse.from(called));
     }
 
@@ -165,7 +182,16 @@ public class QueueController {
                 queueService.transferToken(id, request.destinationFacilityId(), request.reason(), staff.userId())));
     }
 
-    public record IssueManualTokenRequest(@NotNull UUID visitId, @NotNull TokenPriority priority) {
+    // patientId for a registered patient; otherwise firstName/lastName and
+    // idNumber (or dateOfBirth when they have no SA ID number) for a walk-in.
+    public record ManualTokenRequest(@NotNull UUID facilityId, @NotNull QueueService.ManualTokenKind kind,
+                                     UUID patientId, @Size(max = 100) String firstName,
+                                     @Size(max = 100) String lastName, @Size(max = 13) String idNumber,
+                                     LocalDate dateOfBirth, @NotNull @Size(max = 30) String serviceStream,
+                                     @NotNull VisitReason visitReason, @Size(max = 20) String smsMobileNumber) {
+    }
+
+    public record CompleteRegistrationRequest(@NotNull UUID patientId) {
     }
 
     public record UpdatePriorityRequest(@NotNull TokenPriority priority, @NotNull QueueActionReason reasonCode,
@@ -181,11 +207,28 @@ public class QueueController {
     public record TransferTokenRequest(@NotNull UUID destinationFacilityId, String reason) {
     }
 
+    // patientId/patientMpi are null for a walk-in awaiting registration;
+    // intake is what the manual token desk captured (null for tokens issued
+    // when a visit was started from the patient record).
     public record QueueEntryResponse(QueueTokenResponse token, UUID patientId, String patientName,
-                                      String patientMpi) {
+                                      String patientMpi, String visitNumber, IntakeResponse intake) {
         static QueueEntryResponse from(QueueService.QueueEntryView view) {
             return new QueueEntryResponse(QueueTokenResponse.from(view.token()), view.patientId(),
-                    view.patientName(), view.patientMpi());
+                    view.patientName(), view.patientMpi(), view.visitNumber(), IntakeResponse.from(view.intake()));
+        }
+    }
+
+    public record IntakeResponse(VisitReason visitReason, boolean walkIn, String firstName, String lastName,
+                                 String idNumber, LocalDate dateOfBirth, Gender gender, String smsMobileNumber,
+                                 SmsStatus smsStatus, boolean toPharmacy) {
+        static IntakeResponse from(QueueTokenIntake intake) {
+            if (intake == null) {
+                return null;
+            }
+            return new IntakeResponse(intake.getVisitReason(), intake.isWalkIn(), intake.getWalkInFirstName(),
+                    intake.getWalkInLastName(), intake.getWalkInIdNumber(), intake.getWalkInDateOfBirth(),
+                    intake.getWalkInGender(), intake.getSmsMobileNumber(), intake.getSmsStatus(),
+                    intake.isToPharmacy());
         }
     }
 

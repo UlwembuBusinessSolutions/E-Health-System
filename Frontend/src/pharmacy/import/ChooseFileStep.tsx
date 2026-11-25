@@ -1,7 +1,7 @@
 import { useRef, useState, type DragEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Download, FileSpreadsheet, ListChecks, Package, Upload } from "lucide-react";
-import { listSupplierOptions } from "@/shared/api/pharmacyReceiving";
+import { listSupplierOptions } from "@/shared/api/pharmacySuppliers";
 import { Button } from "@/shared/components/Button";
 import { Card } from "@/shared/components/Card";
 import { useToast } from "@/shared/components/toast/ToastProvider";

@@ -1,5 +1,7 @@
 package co.ehealth.platform.pharmacy.stock;
 
+import co.ehealth.platform.core.audit.AuditDetails;
+import co.ehealth.platform.core.audit.AuditLogService;
 import co.ehealth.platform.pharmacy.supplier.PharmacySupplierRepository;
 import co.ehealth.platform.pharmacy.supplier.SupplierNotFoundException;
 import org.springframework.data.domain.Page;
@@ -23,16 +25,19 @@ public class PharmacyProductService {
     private final PharmacyFacilityProductRepository facilityProductRepository;
     private final PharmacyStockAccountRepository stockAccountRepository;
     private final PharmacySupplierRepository supplierRepository;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     public PharmacyProductService(PharmacyProductRepository productRepository,
                                    PharmacyFacilityProductRepository facilityProductRepository,
                                    PharmacyStockAccountRepository stockAccountRepository,
-                                   PharmacySupplierRepository supplierRepository, Clock clock) {
+                                   PharmacySupplierRepository supplierRepository, AuditLogService auditLogService,
+                                   Clock clock) {
         this.productRepository = productRepository;
         this.facilityProductRepository = facilityProductRepository;
         this.stockAccountRepository = stockAccountRepository;
         this.supplierRepository = supplierRepository;
+        this.auditLogService = auditLogService;
         this.clock = clock;
     }
 
@@ -68,6 +73,12 @@ public class PharmacyProductService {
                 expiryTracked, storageInstructions, handling, actorUserId, actorName, now));
         facilityProductRepository.save(new PharmacyFacilityProduct(product.getId(), facilityId, reorderThreshold,
                 targetQuantity, now));
+        auditLogService.append(actorUserId, facilityId, "PHARMACY_PRODUCT_CREATED", "PharmacyProduct",
+                product.getId().toString(), null,
+                AuditDetails.of("code", product.getCode(), "name", product.getDisplayName(),
+                        "category", product.getCategory(), "baseUnit", product.getBaseUnit(),
+                        "schedule", product.getSchedule(), "batchTracked", product.isBatchTracked(),
+                        "expiryTracked", product.isExpiryTracked(), "serialTracked", product.isSerialTracked()));
         return product;
     }
 
@@ -82,22 +93,52 @@ public class PharmacyProductService {
                                           String actorName) {
         PharmacyProduct product = get(productId);
         requireSupplierExists(preferredSupplierId);
+        PharmacyFacilityProduct assortment = levels.isPresent()
+                ? facilityProductRepository.findByProductIdAndFacilityId(productId, levels.facilityId()).orElse(null)
+                : null;
+        Object[] before = editableFields(product, assortment);
+
         product.updateDetails(displayName, genericName, strength, dosageForm, packSize, barcode, manufacturer,
                 storageInstructions, actorUserId, actorName, clock.instant());
         product.updateHandling(schedule, coldChain, preferredSupplierId);
         if (levels.isPresent()) {
-            updateAssortmentLevels(productId, levels);
+            assortment = updateAssortmentLevels(productId, levels, assortment);
         }
-        return productRepository.save(product);
+        PharmacyProduct saved = productRepository.save(product);
+
+        Object[] after = editableFields(product, assortment);
+        if (!java.util.Arrays.equals(before, after)) {
+            ChangedFields changes = ChangedFields.between(before, after, "code");
+            auditLogService.append(actorUserId, levels.facilityId(), "PHARMACY_PRODUCT_UPDATED", "PharmacyProduct",
+                    productId.toString(), changes.before(), changes.after());
+        }
+        return saved;
+    }
+
+    // Everything an edit can change, as audit key/value pairs. The levels
+    // belong to one facility's assortment row and are null when the edit
+    // did not touch them (or that facility never stocked the product).
+    private static Object[] editableFields(PharmacyProduct product, PharmacyFacilityProduct assortment) {
+        return new Object[] {"code", product.getCode(), "name", product.getDisplayName(),
+                "genericName", product.getGenericName(), "strength", product.getStrength(),
+                "dosageForm", product.getDosageForm(), "packSize", product.getPackSize(),
+                "barcode", product.getBarcode(), "manufacturer", product.getManufacturer(),
+                "storageInstructions", product.getStorageInstructions(), "schedule", product.getSchedule(),
+                "coldChain", product.isColdChain(), "preferredSupplierId", product.getPreferredSupplierId(),
+                "reorderThreshold", assortment == null ? null : assortment.getReorderThreshold(),
+                "targetQuantity", assortment == null ? null : assortment.getTargetQuantity()};
     }
 
     // The levels belong to the facility's assortment row, which a product
     // edited from a facility that never stocked it gets created on the spot.
-    private void updateAssortmentLevels(UUID productId, AssortmentLevels levels) {
-        PharmacyFacilityProduct assortment = getOrCreateAssortment(productId, levels.facilityId(),
-                levels.reorderThreshold(), levels.targetQuantity());
+    private PharmacyFacilityProduct updateAssortmentLevels(UUID productId, AssortmentLevels levels,
+                                                           PharmacyFacilityProduct existing) {
+        PharmacyFacilityProduct assortment = existing != null ? existing
+                : getOrCreateAssortment(productId, levels.facilityId(), levels.reorderThreshold(),
+                        levels.targetQuantity());
         assortment.updateLevels(levels.reorderThreshold(), levels.targetQuantity());
         facilityProductRepository.save(assortment);
+        return assortment;
     }
 
     // A serial-tracked unit is its own identity while a lot is a group of
@@ -119,7 +160,8 @@ public class PharmacyProductService {
     // plan section 4: "Before archiving require no physical balance in any
     // bucket..." — Phase 1 has no in-transit/mapped-obligation concepts
     // yet, so this checks physical balance only (ProductHasStockException's
-    // own why-note).
+    // own why-note). The product catalogue is shared by every facility, so
+    // the audit entry carries no facility.
     @Transactional
     public PharmacyProduct archive(UUID productId, UUID actorUserId, String actorName) {
         PharmacyProduct product = get(productId);
@@ -129,14 +171,73 @@ public class PharmacyProductService {
             throw new ProductHasStockException();
         }
         product.archive(actorUserId, actorName, clock.instant());
-        return productRepository.save(product);
+        PharmacyProduct saved = productRepository.save(product);
+        auditLogService.append(actorUserId, null, "PHARMACY_PRODUCT_ARCHIVED", "PharmacyProduct",
+                productId.toString(), null, AuditDetails.of("code", product.getCode(), "name",
+                        product.getDisplayName()));
+        return saved;
     }
 
     @Transactional
     public PharmacyProduct reactivate(UUID productId, UUID actorUserId, String actorName) {
         PharmacyProduct product = get(productId);
         product.reactivate(actorUserId, actorName, clock.instant());
-        return productRepository.save(product);
+        PharmacyProduct saved = productRepository.save(product);
+        auditLogService.append(actorUserId, null, "PHARMACY_PRODUCT_REACTIVATED", "PharmacyProduct",
+                productId.toString(), null, AuditDetails.of("code", product.getCode(), "name",
+                        product.getDisplayName()));
+        return saved;
+    }
+
+    // The catalogue's per-clinic switch. A clinic cannot drop a product it
+    // still holds: the stock would vanish from its stock list while staying
+    // on the shelf.
+    @Transactional
+    public void setStockedAtFacility(UUID productId, UUID facilityId, boolean stocked, UUID actorUserId) {
+        PharmacyProduct product = get(productId);
+        PharmacyFacilityProduct assortment = facilityProductRepository
+                .findByProductIdAndFacilityId(productId, facilityId).orElse(null);
+        boolean wasStocked = assortment != null && assortment.isActive();
+        if (wasStocked == stocked) {
+            return;
+        }
+        if (assortment == null) {
+            assortment = new PharmacyFacilityProduct(productId, facilityId, null, null, clock.instant());
+        }
+        if (!stocked && stockAccountRepository.findPositiveByFacility(facilityId).stream()
+                .anyMatch(account -> productId.equals(account.getProductId()))) {
+            throw new PharmacyValidationException("This clinic still has stock of " + product.getDisplayName()
+                    + ". Use or move the stock before removing the product from the clinic.");
+        }
+        assortment.setStocked(stocked);
+        facilityProductRepository.save(assortment);
+        auditLogService.append(actorUserId, facilityId,
+                stocked ? "PRODUCT_STOCKED_AT_CLINIC" : "PRODUCT_REMOVED_FROM_CLINIC", "PharmacyProduct",
+                productId.toString(), null,
+                AuditDetails.of("code", product.getCode(), "name", product.getDisplayName()));
+    }
+
+    // The catalogue's minimum and maximum for a clinic that has the product
+    // on its list; a clinic without that row keeps none.
+    @Transactional
+    public void replaceLevels(UUID productId, UUID facilityId, Integer reorderThreshold, Integer targetQuantity) {
+        facilityProductRepository.findByProductIdAndFacilityId(productId, facilityId).ifPresent(assortment -> {
+            assortment.replaceLevels(reorderThreshold, targetQuantity);
+            facilityProductRepository.save(assortment);
+        });
+    }
+
+    // Loading stock (opening stock, a CSV import) puts the product on the
+    // clinic's list, switching it back on if the clinic had dropped it, so
+    // stock never sits at a clinic that says it does not keep the product.
+    @Transactional
+    public PharmacyFacilityProduct ensureStocked(UUID productId, UUID facilityId) {
+        PharmacyFacilityProduct assortment = getOrCreateAssortment(productId, facilityId, null, null);
+        if (!assortment.isActive()) {
+            assortment.setStocked(true);
+            facilityProductRepository.save(assortment);
+        }
+        return assortment;
     }
 
     public PharmacyFacilityProduct getOrCreateAssortment(UUID productId, UUID facilityId, Integer reorderThreshold,

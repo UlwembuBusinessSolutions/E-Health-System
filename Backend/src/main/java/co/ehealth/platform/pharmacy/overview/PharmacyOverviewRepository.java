@@ -38,6 +38,7 @@ public interface PharmacyOverviewRepository extends Repository<PharmacyStockAcco
             + "FROM pharmacy_stock_entries e "
             + "JOIN pharmacy_stock_transactions t ON t.id = e.transaction_id "
             + "JOIN pharmacy_stock_accounts a ON a.id = e.stock_account_id "
+            + "JOIN pharmacy_stock_locations l ON l.id = a.location_id AND l.kind = 'STORE' "
             + "WHERE t.facility_id = :facilityId AND e.quantity_delta > 0 "
             + "GROUP BY a.product_id) "
             + "SELECT p.id AS \"productId\", p.code AS \"code\", p.display_name AS \"displayName\", "
