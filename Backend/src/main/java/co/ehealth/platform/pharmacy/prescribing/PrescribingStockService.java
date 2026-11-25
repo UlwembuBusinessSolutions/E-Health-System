@@ -114,8 +114,11 @@ public class PrescribingStockService {
 
     // The rule behind "make sure it is on stock": the pharmacy must hold at
     // least what the whole prescription asks of each product. Lines for the
-    // same product add up, and expired lots never count.
-    public void requireCovered(UUID facilityId, List<StockLine> lines) {
+    // same product add up, and expired lots never count. facilityId is the
+    // patient's clinic: the shelf checked is the pharmacy that dispenses for
+    // it (the clinic itself, or its linked pharmacy).
+    public void requireCovered(UUID clinicId, List<StockLine> lines) {
+        UUID facilityId = facilityService.dispensingFacilityFor(clinicId).getId();
         Map<UUID, Integer> askedByProduct = lines.stream().collect(
                 Collectors.groupingBy(StockLine::productId, LinkedHashMap::new, Collectors.summingInt(StockLine::quantity)));
         if (askedByProduct.isEmpty()) {
@@ -141,10 +144,11 @@ public class PrescribingStockService {
     // the time. A medicine the pharmacy could fully cover must be dispensed
     // instead, otherwise the printed prescription would send a patient to buy
     // something that was on the shelf.
-    public PurchaseReason classifyPurchase(UUID facilityId, UUID productId, int quantity, int alreadyDispensed) {
+    public PurchaseReason classifyPurchase(UUID clinicId, UUID productId, int quantity, int alreadyDispensed) {
         if (productId == null) {
             return PurchaseReason.NOT_STOCKED;
         }
+        UUID facilityId = facilityService.dispensingFacilityFor(clinicId).getId();
         PharmacyProduct product = productRepository.findById(productId)
                 .orElseThrow(() -> new PharmacyValidationException("That medicine could not be found."));
         long onShelf = lotReader.shelf(facilityId, productId).usableTotal();
@@ -155,6 +159,24 @@ public class PrescribingStockService {
                     + " available). Prescribe it from the pharmacy instead of asking the patient to buy it.");
         }
         return onShelf == 0 ? PurchaseReason.OUT_OF_STOCK : PurchaseReason.SHORT_STOCK;
+    }
+
+    // The stock and price picture of these products at the pharmacy that
+    // dispenses for the clinic, for Generate Prescription's suggested
+    // medicines (a diagnosis's guideline medicines). Products the pharmacy
+    // doesn't carry come back with nothing available.
+    public Map<UUID, Medicine> stockFor(UUID clinicId, java.util.Collection<UUID> productIds) {
+        Facility pharmacy = facilityService.dispensingFacilityFor(clinicId);
+        if (productIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, PharmacyFacilityProduct> assortment = assortmentOf(pharmacy.getId());
+        StockSnapshot shelf = lotReader.snapshot(Set.of(pharmacy.getId()), new java.util.HashSet<>(productIds));
+        Map<UUID, Medicine> out = new LinkedHashMap<>();
+        for (PharmacyProduct product : productRepository.findAllById(productIds)) {
+            out.put(product.getId(), toMedicine(product, pharmacy.getId(), shelf, assortment.get(product.getId()), List.of()));
+        }
+        return out;
     }
 
     static String shortStockMessage(String name, int asked, long available) {
@@ -200,7 +222,7 @@ public class PrescribingStockService {
                                 PharmacyFacilityProduct assortment, List<Alternative> alternatives) {
         StockPicture picture = shelf.shelf(facilityId, product.getId());
         long available = picture.usableTotal();
-        Integer reorderAt = assortment.getReorderThreshold();
+        Integer reorderAt = assortment == null ? null : assortment.getReorderThreshold();
         StockLevel level = available == 0 ? StockLevel.OUT
                 : reorderAt != null && available <= reorderAt ? StockLevel.LOW : StockLevel.IN_STOCK;
         LocalDate nearestExpiry = picture.usableLots().stream().map(LotAvailability::expiryDate)

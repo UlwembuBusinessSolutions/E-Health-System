@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { BadgeCheck, CheckCircle2, ChevronDown, CircleDashed, Copy, Eye, FileText, History, PenLine, Pill, Printer } from "lucide-react";
@@ -70,6 +71,13 @@ export function ConsultationTab({ visit, canEdit }: { visit: VisitLookup; canEdi
           <Button variant="secondary" onClick={() => setNotesOpen(true)}>
             <FileText className="size-4" aria-hidden /> Show progress notes
           </Button>
+          {canEdit && (
+            <Link to={`/app/clinical/prescribe?visitId=${visit.visitId}`} className="inline-flex">
+              <Button variant="secondary">
+                <Pill className="size-4" aria-hidden /> Generate prescription
+              </Button>
+            </Link>
+          )}
           {canEdit && data.records.length > 0 && (
             <Button onClick={() => setSigning(true)} disabled={!data.canSign} title={data.cannotSignReason ?? undefined}>
               <PenLine className="size-4" aria-hidden /> Sign notes
@@ -366,9 +374,11 @@ function FormCard({
               <Button variant="secondary" onClick={onProgressNotes}>
                 <Printer className="size-4" aria-hidden /> Show progress notes
               </Button>
-              <Button variant="ghost" disabled title="Coming later">
-                <Pill className="size-4" aria-hidden /> Generate prescription (coming later)
-              </Button>
+              <Link to={`/app/clinical/prescribe?visitId=${data.visitId}`} className="inline-flex">
+                <Button variant="secondary">
+                  <Pill className="size-4" aria-hidden /> Generate prescription
+                </Button>
+              </Link>
             </div>
           )}
           {form.notYetAvailable.length > 0 && (

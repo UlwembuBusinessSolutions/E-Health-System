@@ -1,4 +1,5 @@
 import { VisitTimingPanel } from "./VisitTimingPanel";
+import { getPrescriptionSummaries, rands } from "@/shared/api/generatePrescription";
 import { PatientVisitsTab } from "./PatientVisitsTab";
 import { createPortal } from "react-dom";
 import { VitalsOverview } from "./VitalsOverview";
@@ -367,6 +368,12 @@ function PatientPrescriptionsTab({ patientId }: { patientId: string }) {
     queryFn: () => getPatientPrescriptions(patientId),
   });
   const prescriptions = prescriptionsQuery.data ?? [];
+  // Visit, diagnoses and cost of each prescription (Generate prescription).
+  const summariesQuery = useQuery({
+    queryKey: ["patients", patientId, "prescription-summaries"],
+    queryFn: () => getPrescriptionSummaries(patientId),
+  });
+  const summaryOf = (id: string) => summariesQuery.data?.items.find((x) => x.id === id);
 
   return (
     <Card className="mb-6 p-6">
@@ -385,13 +392,24 @@ function PatientPrescriptionsTab({ patientId }: { patientId: string }) {
             <div key={rx.id} className="rounded-lg border border-border-subtle bg-surface-sunken/40 px-3.5 py-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <p className="font-mono text-[13px] font-semibold text-text-primary">{rx.serialNumber}</p>
+                  <p className="font-mono text-[13px] font-semibold text-text-primary">
+                    {rx.serialNumber}
+                    {summaryOf(rx.id)?.prescribedOnVisitNumber && (
+                      <span className="ml-2 font-sans text-[12px] font-normal text-text-secondary">
+                        visit {summaryOf(rx.id)?.prescribedOnVisitNumber}
+                      </span>
+                    )}
+                  </p>
+                  {(summaryOf(rx.id)?.diagnoses.length ?? 0) > 0 && (
+                    <p className="mt-0.5 text-[12.5px] text-text-primary">For {summaryOf(rx.id)?.diagnoses.join(", ")}</p>
+                  )}
                   <p className="mt-0.5 text-[12.5px] text-text-secondary">
                     Prescribed by {rx.prescriberName ?? "Unknown"}
                     {rx.prescriberRegistrationNumber && (
                       <span className="font-mono"> · Reg. {rx.prescriberRegistrationNumber}</span>
                     )}{" "}
                     &middot; {formatDateTime(rx.createdAt)}
+                    {summaryOf(rx.id)?.totalCost != null && <> &middot; {rands(summaryOf(rx.id)?.totalCost)}</>}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
