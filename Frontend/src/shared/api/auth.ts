@@ -16,6 +16,13 @@ function setTenantToken(token: string): void {
   sessionStorage.setItem(TENANT_TOKEN_KEY, token);
 }
 
+// Another open tab's session, handed over so this tab opens signed in
+// (tabSession.ts).
+export function adoptTenantSession(token: string, slug: string | null): void {
+  setTenantToken(token);
+  if (slug) setTenantSlug(slug);
+}
+
 // A successful server-side continuation replaces the signed token in this tab.
 export function replaceTenantToken(token: string): void {
   setTenantToken(token);
