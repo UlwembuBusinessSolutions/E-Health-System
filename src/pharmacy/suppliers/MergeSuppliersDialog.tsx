@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import clsx from "clsx";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { mergeSuppliers, type Supplier } from "@/shared/api/pharmacyReceiving";
+import { mergeSuppliers, type Supplier } from "@/shared/api/pharmacySuppliers";
 import { Button } from "@/shared/components/Button";
 import { Modal } from "@/pharmacy/components/Modal";
 import { pluralise } from "@/pharmacy/lib/format";
@@ -9,7 +9,7 @@ import { describeError } from "@/pharmacy/lib/problem";
 import { pharmacyKeys } from "@/pharmacy/lib/queryKeys";
 
 interface MergeSuppliersDialogProps {
-  /** Active suppliers only: merging into or out of an archived one makes no sense. */
+  /** Active suppliers only: merging into or out of an inactive one makes no sense. */
   suppliers: Supplier[];
   /** Skips step 1 when the dialog is opened from a specific row's "Merge". */
   initialDuplicate?: Supplier;
@@ -31,11 +31,11 @@ export function MergeSuppliersDialog({ suppliers, initialDuplicate, onClose, onM
       if (!duplicate || !keep) throw new Error("Choose both suppliers first.");
       return mergeSuppliers(duplicate.id, keep.id);
     },
-    onSuccess: (kept) => {
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: pharmacyKeys.suppliers.all });
       // Re-pointed receipts change the "recent receipts" of both suppliers and the receipt lists elsewhere.
       void queryClient.invalidateQueries({ queryKey: pharmacyKeys.receipts.all });
-      if (duplicate) onMerged(kept, duplicate);
+      if (duplicate && keep) onMerged(keep, duplicate);
     },
   });
 
@@ -53,7 +53,7 @@ export function MergeSuppliersDialog({ suppliers, initialDuplicate, onClose, onM
       description={
         choosingKeeper
           ? "Step 2 of 2. Which supplier should be kept?"
-          : "Step 1 of 2. Which supplier is the duplicate? It will be archived once merged."
+          : "Step 1 of 2. Which supplier is the duplicate? It will be made inactive once merged."
       }
       dismissible={!merge.isPending}
       onClose={onClose}
@@ -110,7 +110,7 @@ function MergeConsequence({ duplicate, keep }: { duplicate: Supplier; keep: Supp
   return (
     <p role="status" className="rounded-lg bg-brand-50 p-3.5 text-[13.5px] text-text-primary">
       <strong>All of {duplicate.name}'s receipts will be re-pointed to {keep.name}.</strong>{" "}
-      {duplicate.name} will be archived and tagged "Merged into {keep.name}". Receipt history is not deleted.
+      {duplicate.name} will be made inactive and tagged "Merged into {keep.name}". Its receipts, orders, contacts and linked products move to {keep.name}.
     </p>
   );
 }

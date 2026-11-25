@@ -1,13 +1,19 @@
 import { NavLink, Outlet } from "react-router-dom";
 import clsx from "clsx";
 import {
+  BookOpenText,
+  Building2,
   ClipboardCheck,
+  ClipboardList,
   FileUp,
+  Landmark,
   LayoutDashboard,
   Package,
-  PackagePlus,
+  PackageCheck,
   PackageOpen,
+  PackagePlus,
   Pill,
+  ReceiptText,
   ScrollText,
   ShieldCheck,
   ShoppingCart,
@@ -32,6 +38,10 @@ const TABS: PharmacyTab[] = [
   { to: "/app/pharmacy", label: "Overview", icon: LayoutDashboard, end: true },
   { to: "/app/pharmacy/dispensing", label: "Dispensing", icon: Pill },
   { to: "/app/pharmacy/stock", label: "Stock", icon: Package },
+  { to: "/app/pharmacy/requisitions", label: "Requisitions", icon: ClipboardList },
+  { to: "/app/pharmacy/purchase-orders", label: "Purchase orders", icon: ReceiptText },
+  { to: "/app/pharmacy/receive-orders", label: "Receive orders", icon: PackageCheck },
+  { to: "/app/pharmacy/catalogue", label: "Catalogue", icon: BookOpenText },
   { to: "/app/pharmacy/receive", label: "Receive", icon: PackagePlus },
   { to: "/app/pharmacy/reorder", label: "Reorder", icon: ShoppingCart },
   { to: "/app/pharmacy/ledger", label: "Ledger", icon: ScrollText },
@@ -40,6 +50,8 @@ const TABS: PharmacyTab[] = [
 const MORE_LINKS: MoreMenuLink[] = [
   { to: "/app/pharmacy/counts", label: "Count stock", icon: ClipboardCheck },
   { to: "/app/pharmacy/suppliers", label: "Suppliers", icon: Truck },
+  { to: "/app/pharmacy/demanders", label: "Demanders", icon: Building2 },
+  { to: "/app/pharmacy/cost-centres", label: "Accounts & cost centres", icon: Landmark },
   { to: "/app/pharmacy/register", label: "Scheduled register", icon: ShieldCheck },
   { to: "/app/pharmacy/import", label: "Import from CSV", icon: FileUp },
   { to: "/app/pharmacy/opening-stock", label: "Load opening stock", icon: PackageOpen },
@@ -61,7 +73,7 @@ export function PharmacyLayout() {
                   "flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3.5 text-[13.5px] font-medium transition-colors duration-150",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-400",
                   isActive
-                    ? "border-brand-500 text-brand-700"
+                    ? "border-brand-500 text-text-accent"
                     : "border-transparent text-text-secondary hover:text-text-primary",
                 )
               }

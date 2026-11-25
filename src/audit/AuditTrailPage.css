@@ -80,3 +80,4 @@
   .ta-detail { padding: 18px 16px; } .ta-changes { grid-template-columns: 1fr; }
   .ta-pagination { flex-direction: column; padding: 16px; gap: 14px; } .ta-pagination > div { width: 100%; justify-content: space-between; } .ta-pagination button { font-size: 12px; padding-inline: 12px; }
 }
+.ta-unchanged { margin: 14px 0 0; font-size: 12px; color: var(--text-secondary); }

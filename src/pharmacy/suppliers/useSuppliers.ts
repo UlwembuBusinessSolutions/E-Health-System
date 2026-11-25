@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { listSuppliers, type SupplierStatus } from "@/shared/api/pharmacyReceiving";
+import { listSuppliers, type SupplierStatus } from "@/shared/api/pharmacySuppliers";
 import { pharmacyKeys } from "../lib/queryKeys";
 
 /** Every supplier, or only those with `status`. Lists are short, so filtering and search happen client-side. */

@@ -3,11 +3,13 @@ import clsx from "clsx";
 
 export type PillTone = "success" | "danger" | "warning" | "neutral";
 
+// Semantic tokens only: they have dark-mode values. danger-50, amber-* and
+// ink-* are fixed light colours and showed as light pills on dark pages.
 const TONE_CLASSES: Record<PillTone, string> = {
   success: "bg-success-50 text-success-600",
-  danger: "bg-danger-50 text-danger-600",
-  warning: "bg-amber-50 text-amber-600",
-  neutral: "bg-ink-100 text-ink-600",
+  danger: "bg-critical-50 text-critical-600",
+  warning: "bg-warning-50 text-warning-600",
+  neutral: "bg-surface-sunken text-text-secondary",
 };
 
 // Semantic status color, kept deliberately separate from brand-* (the

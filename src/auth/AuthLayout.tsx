@@ -69,7 +69,10 @@ export function AuthLayout({ title, subtitle, children, footer, tenantSlug }: Au
           transition={{ duration: 0.3, ease: "easeOut" }}
           className="w-full max-w-[420px]"
         >
-          <div className="rounded-2xl border border-white/50 bg-white/98 p-7 shadow-2xl backdrop-blur-sm sm:p-8">
+          {/* The card is white by design (like StaffLoginLayout), so it pins the
+              light tokens: otherwise a dark device theme turns its inputs and
+              text dark inside a white card. */}
+          <div data-theme="light" className="rounded-2xl border border-white/50 bg-white/98 p-7 text-text-primary shadow-2xl backdrop-blur-sm sm:p-8">
             <div className="mb-6 flex flex-col items-center gap-3 text-center lg:hidden">
               <img src="/ulwembu-logo.png" alt="Ulwembu" className="h-10 w-auto object-contain" />
             </div>

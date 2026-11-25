@@ -15,14 +15,15 @@ import {
   User,
   Wind,
 } from "lucide-react";
-import type {
-  Avpu,
-  Mobility,
-  OxygenSupport,
-  ScoringProfile,
-  TriageAssessment,
-  TriageColour,
-  TriageDiscriminator,
+import {
+  RECAPTURE_REASON_LABEL,
+  type Avpu,
+  type Mobility,
+  type OxygenSupport,
+  type ScoringProfile,
+  type TriageAssessment,
+  type TriageColour,
+  type TriageDiscriminator,
 } from "@/shared/api/triage";
 import { TriageColourBadge } from "@/shared/components/TriageColourBadge";
 
@@ -157,7 +158,7 @@ export function VitalsDetailContent({
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
-            {overridden ? (
+            {assessment.finalColour == null ? null : overridden ? (
               <>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-surface-sunken px-2.5 py-1 text-[11.5px] font-semibold text-text-secondary line-through opacity-75">
                   Calculated: {calculatedColourLabel}
@@ -170,7 +171,7 @@ export function VitalsDetailContent({
             ) : (
               <TriageColourBadge colour={assessment.finalColour} />
             )}
-            {!assessment.emergencySign && (
+            {assessment.form === "SATS_TRIAGE" && !assessment.emergencySign && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-ink-100 px-2.5 py-1 text-[12px] font-semibold text-ink-600">
                 <Activity className="size-3" aria-hidden />
                 TEWS {assessment.tewsScore ?? "—"} &middot; {scoringProfileLabel}
@@ -185,12 +186,17 @@ export function VitalsDetailContent({
                 <span className="text-[13.5px]">Captured by {capturedByName}</span>
               </div>
             )}
+            {assessment.recaptureReason && (
+              <p className="mt-1 text-[13.5px] text-text-secondary">
+                Vitals retaken later in the visit — {RECAPTURE_REASON_LABEL[assessment.recaptureReason].toLowerCase()}
+              </p>
+            )}
           </div>
         </div>
         {headerAction}
       </div>
 
-      {assessment.scoringVersion.includes("DRAFT") && <p role="note" className="rounded-lg bg-warning-50 p-3 text-xs text-text-primary">Draft triage decision support. Clinical validation is required before production use.</p>}
+      {assessment.scoringVersion?.includes("DRAFT") && <p role="note" className="rounded-lg bg-warning-50 p-3 text-xs text-text-primary">Draft triage decision support. Clinical validation is required before production use.</p>}
       {assessment.status !== "ACTIVE" && (
         <div className="flex gap-3 rounded-2xl border border-border-strong bg-surface-sunken px-4 py-3.5">
           <History className="size-5 shrink-0 text-text-secondary" aria-hidden />
@@ -253,7 +259,7 @@ export function VitalsDetailContent({
               <VitalField icon={Wind} label="Resp. rate" value={String(assessment.respiratoryRate)} unit=" /min" />
             )}
             {assessment.heartRate != null && (
-              <VitalField icon={HeartPulse} label="Heart rate" value={String(assessment.heartRate)} unit=" bpm" />
+              <VitalField icon={HeartPulse} label="Pulse rate" value={String(assessment.heartRate)} unit=" bpm" />
             )}
             {assessment.systolicBp != null && (
               <VitalField
@@ -283,12 +289,14 @@ export function VitalsDetailContent({
                 value={MOBILITY_OPTIONS.find((o) => o.value === assessment.mobility)?.label ?? assessment.mobility}
               />
             )}
-            <VitalField
-              icon={Wind}
-              label="Oxygen"
-              value={assessment.oxygenSupport === "SUPPLEMENTAL" ? "Supplemental" : "Room air"}
-              caption={oxygenCaption}
-            />
+            {assessment.oxygenSupport && (
+              <VitalField
+                icon={Wind}
+                label="Oxygen"
+                value={assessment.oxygenSupport === "SUPPLEMENTAL" ? "Supplemental" : "Room air"}
+                caption={oxygenCaption}
+              />
+            )}
             {assessment.painScore != null && (
               <VitalField
                 icon={Gauge}
@@ -303,6 +311,28 @@ export function VitalsDetailContent({
       )}
 
       <AdditionalVitalsSummary value={assessment.additionalObservations} />
+      {(assessment.allergyStatus || assessment.vitalNotes) && (
+        <div className="grid gap-3 border-t border-border-subtle pt-4 sm:grid-cols-2">
+          {assessment.allergyStatus && (
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-text-secondary">Allergies</p>
+              <p className="mt-0.5 text-[13.5px] text-text-primary">
+                {assessment.allergyStatus === "KNOWN"
+                  ? assessment.allergies ?? "Yes"
+                  : assessment.allergyStatus === "NONE_KNOWN"
+                    ? "None known"
+                    : "Not known"}
+              </p>
+            </div>
+          )}
+          {assessment.vitalNotes && (
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-text-secondary">Vital notes</p>
+              <p className="mt-0.5 whitespace-pre-line text-[13.5px] text-text-primary">{assessment.vitalNotes}</p>
+            </div>
+          )}
+        </div>
+      )}
       {assessment.presentingComplaint && (
         <div className="border-t border-border-subtle pt-4">
           <div className="mb-2 flex items-center gap-2 text-text-accent">

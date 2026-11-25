@@ -1,4 +1,5 @@
-import type { PurchaseOrderLinePayload, ReorderLine } from "@/shared/api/pharmacyPlanning";
+import type { ReorderLine } from "@/shared/api/pharmacyPlanning";
+import type { SaveLine } from "@/shared/api/pharmacyPurchaseOrders";
 import { packsFor } from "../lib/units";
 
 // Order quantities are kept in units (tablets, vials...), but suppliers sell
@@ -42,13 +43,12 @@ export function totalsFor(lines: ReorderLine[], overrides: QuantityOverrides): O
   );
 }
 
-/** The lines that go on the order, as the server wants them: anything set to 0 stays off. */
-export function orderLinePayloads(lines: ReorderLine[], overrides: QuantityOverrides): PurchaseOrderLinePayload[] {
+/** The lines that go on the order in packs (the server prices and sizes them): anything set to 0 stays off. */
+export function orderLinePayloads(lines: ReorderLine[], overrides: QuantityOverrides): SaveLine[] {
   return lines.flatMap((line) => {
     const quantity = quantityFor(line, overrides);
     if (quantity <= 0) return [];
-    const packSize = packSizeOf(line);
-    return [{ productId: line.productId, packs: packsFor(quantity, packSize), packSize, quantity }];
+    return [{ productId: line.productId, packs: packsFor(quantity, packSizeOf(line)) }];
   });
 }
 

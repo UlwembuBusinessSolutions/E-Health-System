@@ -4,15 +4,21 @@ import { Eraser } from "lucide-react";
 interface SignaturePadProps {
   onChange: (signature: Blob | null) => void;
   disabled?: boolean;
+  /** Shown on the empty pad. */
+  prompt?: string;
 }
 
-// A guardian's consent-to-act signature — drawn with mouse/touch/pen via
+// A drawn signature (a guardian's consent to act, a consent form) — drawn with mouse/touch/pen via
 // the Pointer Events API (one handler set for all three input kinds,
 // rather than separate mouse/touch listeners). Exports a PNG blob on every
 // stroke-end; nothing is staged until the caller actually needs it
 // (RegisterPatientScreen holds it in state the same way it holds a picked
 // document file, right up until the guardian record itself exists).
-export function SignaturePad({ onChange, disabled }: SignaturePadProps) {
+export function SignaturePad({
+  onChange,
+  disabled,
+  prompt = "Sign here to consent to act on the patient's behalf",
+}: SignaturePadProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
   const [hasDrawn, setHasDrawn] = useState(false);
@@ -76,7 +82,7 @@ export function SignaturePad({ onChange, disabled }: SignaturePadProps) {
 
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="relative h-28 w-full overflow-hidden rounded-lg border border-dashed border-border-strong bg-surface-sunken/60">
+      <div className="relative h-28 w-full overflow-hidden rounded-lg border border-dashed border-border-strong bg-white">
         <canvas
           ref={canvasRef}
           className="size-full touch-none"
@@ -86,8 +92,8 @@ export function SignaturePad({ onChange, disabled }: SignaturePadProps) {
           onPointerLeave={end}
         />
         {!hasDrawn && (
-          <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-[12.5px] text-text-secondary">
-            Sign here to consent to act on the patient's behalf
+          <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-[12.5px] text-neutral-500">
+            {prompt}
           </p>
         )}
       </div>

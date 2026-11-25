@@ -1,9 +1,11 @@
+// Who may record vitals — exactly TriageService.CLINICAL_ROLES on the server.
+// Everyone sees Clinical Services -> Vitals in the menu; anyone else can look
+// a visit up there but is told vitals are recorded by clinical staff.
 export const VITALS_ROLES = new Set([
-  "Doctor",
-  "Pharmacist",
-  "Nurse",
   "Professional Nurse",
-  "Occupational Nurse",
+  "Doctor",
+  "Clinician",
+  "Occupational Health Practitioner",
 ]);
 
 export function canTakeVitals(role: string | undefined): boolean {

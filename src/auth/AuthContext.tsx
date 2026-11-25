@@ -31,8 +31,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // A fresh page load starts this whole tree from scratch — user is always
   // null here regardless of whether sessionStorage still holds a perfectly
   // valid tenant token, since nothing else ever populated it. Every /app
-  // route reload, and every window.open()'d popup (TicketPrintPage's own
-  // why-note on this), hits exactly this path. Without rehydrating here, a
+  // route reload, and every window.open()'d print popup (VitalsPrintPage,
+  // PrescriptionPrintPage), hits exactly this path. Without rehydrating here, a
   // signed-in person gets bounced to the login screen just for refreshing.
   useEffect(() => {
     let cancelled = false;

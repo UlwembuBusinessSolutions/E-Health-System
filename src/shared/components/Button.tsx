@@ -17,7 +17,9 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
     "bg-brand-500 text-white shadow-sm hover:bg-brand-600 active:bg-brand-700 disabled:bg-brand-300",
   secondary:
     "border border-border-strong bg-surface-raised text-text-primary hover:bg-surface-sunken disabled:text-text-secondary",
-  ghost: "bg-transparent text-brand-600 hover:bg-brand-50 disabled:text-text-secondary",
+  // Semantic tokens, not brand-600/50: those don't change in dark mode, where
+  // brand-600 text on the dark surface is unreadable.
+  ghost: "bg-transparent text-text-accent hover:bg-surface-sunken disabled:text-text-secondary",
   danger: "bg-danger-500 text-white shadow-sm hover:bg-danger-600 active:bg-danger-600 disabled:opacity-60",
 };
 

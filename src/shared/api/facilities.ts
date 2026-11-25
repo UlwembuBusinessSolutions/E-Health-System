@@ -12,6 +12,8 @@ export interface FacilityDetails {
   phone: string | null;
   operatingHours: string | null;
   active: boolean;
+  /** Where this facility's patients are dispensed: null means here, at its own pharmacy or medicine room. */
+  dispensingFacilityId: string | null;
 }
 export type FacilityPayload = Omit<FacilityDetails, "id" | "active">;
 export async function getManagedFacilities(): Promise<FacilityDetails[]> {
@@ -38,4 +40,9 @@ export async function getFacilities(): Promise<Facility[]> {
     headers: tenantAuthHeaders(),
   });
   return response.items;
+}
+
+/** The clinic a picker should open on: the signed-in person's own, else the first. */
+export function defaultFacilityId(facilities: Facility[]): string | undefined {
+  return (facilities.find((facility) => facility.home) ?? facilities[0])?.id;
 }

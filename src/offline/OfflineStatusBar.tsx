@@ -32,7 +32,7 @@ export function OfflineStatusBar() {
     text = total > 0
       ? `You're offline — ${total} record${total === 1 ? "" : "s"} saved on this device will sync automatically when you're back online.`
       : "You're offline — patient registrations will be saved on this device and synced automatically.";
-    action = <Link to="/app/patients/new" className="inline-flex h-11 items-center gap-2 rounded-lg bg-brand-500 px-4 text-[14px] font-semibold text-white hover:bg-brand-600"><UserPlus className="size-4" aria-hidden />Register a patient</Link>;
+    action = <Link to="/app/registration/new-patient" className="inline-flex h-11 items-center gap-2 rounded-lg bg-brand-500 px-4 text-[14px] font-semibold text-white hover:bg-brand-600"><UserPlus className="size-4" aria-hidden />Register a patient</Link>;
   } else if (o.isSyncing) {
     tone = "border-brand-500/30 bg-brand-50 text-brand-700";
     icon = <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden />;

@@ -1,194 +1,97 @@
-import { useId, useState, type FormEvent } from "react";
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/shared/api/client";
-import {
-  createSupplier,
-  DUPLICATE_SUPPLIER_CODE,
-  updateSupplier,
-  type Supplier,
-} from "@/shared/api/pharmacyReceiving";
+import { createSupplier, DUPLICATE_SUPPLIER_CODE } from "@/shared/api/pharmacySuppliers";
 import { Button } from "@/shared/components/Button";
-import { Input } from "@/shared/components/Input";
-import { FormRow } from "@/shared/components/FormRow";
 import { Modal } from "@/pharmacy/components/Modal";
 import { describeError } from "@/pharmacy/lib/problem";
 import { pharmacyKeys } from "@/pharmacy/lib/queryKeys";
-import { findDuplicateSupplier, type DuplicateMatch, type SupplierRef } from "./supplierName";
-import { useSuppliers } from "./useSuppliers";
+import { CompanySection, MainContactSection, useAvailability, type SetSupplierField } from "./SupplierFields";
+import { blankSupplierForm, toPayload, validateSupplier, type SupplierErrors, type SupplierForm } from "./supplierForm";
+import type { SupplierRef } from "./supplierName";
 
 interface SupplierDialogProps {
-  /** Present when editing; omit to add a new supplier. */
-  supplier?: Supplier;
-  /** Pre-fills the name when the dialog is opened from "Add [typed name] as a new supplier". */
+  /** Pre-fills the name when opened from "Add [typed name] as a new supplier". */
   initialName?: string;
+  /** The clinic receiving the stock: the new supplier's clinic unless changed. */
+  facilityId?: string;
   onClose: () => void;
-  onSaved: (supplier: Supplier) => void;
+  onSaved: (supplier: SupplierRef) => void;
   /** The user chose the supplier that already exists instead of adding a duplicate. */
   onUseExisting: (existing: SupplierRef) => void;
 }
 
-// Rendered only while open (callers write `{open && <SupplierDialog … />}`), so
-// every opening starts with a fresh form and no reset logic is needed.
-export function SupplierDialog({ supplier, initialName = "", onClose, onSaved, onUseExisting }: SupplierDialogProps) {
-  const formId = useId();
+// Adding a supplier without leaving the delivery being received: the
+// required part of the Add Supplier form (company information and main
+// contact). Addresses, banking and notes are filled in later on the
+// supplier's page. Rendered only while open, so each opening starts fresh.
+export function SupplierDialog({ initialName = "", facilityId = "", onClose, onSaved, onUseExisting }: SupplierDialogProps) {
   const queryClient = useQueryClient();
-  const suppliers = useSuppliers();
-  const isEdit = supplier !== undefined;
-
-  const [name, setName] = useState(supplier?.name ?? initialName);
-  const [phone, setPhone] = useState(supplier?.phone ?? "");
-  const [email, setEmail] = useState(supplier?.email ?? "");
-  // "No, add as new" is an explicit answer to a warning about one particular name.
-  const [confirmedDistinct, setConfirmedDistinct] = useState(false);
-  // The server can still find a duplicate our local list missed (added moments ago by a colleague).
-  const [serverMatch, setServerMatch] = useState<DuplicateMatch | null>(null);
-
-  const localMatch = findDuplicateSupplier(name, suppliers.data ?? [], supplier?.id);
-  const match = localMatch ?? serverMatch;
-  const blocked = match?.exact === true;
-  const needsAnswer = match !== null && !match.exact && !confirmedDistinct;
+  const [form, setForm] = useState<SupplierForm>(() => ({ ...blankSupplierForm(facilityId), name: initialName }));
+  const [errors, setErrors] = useState<SupplierErrors>({});
+  const [duplicate, setDuplicate] = useState<{ existing: SupplierRef; similar: boolean } | null>(null);
+  const availability = useAvailability(form);
+  const set: SetSupplierField = (key, value) => {
+    setForm((f) => ({ ...f, [key]: value }));
+    setErrors((e) => ({ ...e, [key]: undefined }));
+    if (key === "name") setDuplicate(null);
+  };
 
   const save = useMutation({
-    mutationFn: () => {
-      const payload = {
-        name: name.trim(),
-        phone: phone.trim() || undefined,
-        email: email.trim() || undefined,
-        confirmDistinct: confirmedDistinct || undefined,
-      };
-      return supplier ? updateSupplier(supplier.id, payload) : createSupplier(payload);
-    },
-    onSuccess: (saved) => {
+    mutationFn: (confirmDistinct: boolean) => createSupplier(toPayload(form, { includeStatus: false, confirmDistinct })),
+    onSuccess: (view) => {
       void queryClient.invalidateQueries({ queryKey: pharmacyKeys.suppliers.all });
-      onSaved(saved);
+      onSaved({ id: view.id, name: view.details.name });
     },
     onError: (error) => {
       if (error instanceof ApiError && error.code === DUPLICATE_SUPPLIER_CODE && error.existing) {
-        setServerMatch({ existing: error.existing, exact: !error.similar });
+        setDuplicate({ existing: error.existing, similar: !!error.similar });
       }
     },
   });
 
-  function changeName(next: string) {
-    setName(next);
-    setConfirmedDistinct(false);
-    setServerMatch(null);
+  function submit() {
+    const found = validateSupplier(form);
+    if (availability.codeTaken) found.code = "Supplier code already exists. Please use a unique code.";
+    if (availability.emailTaken) found.email = "Supplier email already exists.";
+    setErrors(found);
+    if (Object.keys(found).length === 0) save.mutate(false);
   }
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!name.trim() || blocked || needsAnswer || save.isPending) return;
-    save.mutate();
-  }
-
-  const saveError = save.error && serverMatch === null ? describeError(save.error) : null;
-
+  const fields = { form, set, errors, availability };
   return (
     <Modal
       open
-      size="md"
-      title={isEdit ? "Edit supplier" : "Add a supplier"}
-      description={isEdit ? undefined : "Saved once and reused on every future receipt, so history groups correctly."}
-      dismissible={!save.isPending}
+      size="lg"
+      title="Add supplier"
+      description="Fields marked * are required. Addresses, banking and contact persons can be added later on the supplier's page."
       onClose={onClose}
+      dismissible={!save.isPending}
       footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={save.isPending}>
-            Cancel
-          </Button>
-          <Button type="submit" form={formId} loading={save.isPending} disabled={!name.trim() || blocked || needsAnswer}>
-            {isEdit ? "Save changes" : "Add supplier"}
-          </Button>
-        </>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose} disabled={save.isPending}>Cancel</Button>
+          <Button onClick={submit} loading={save.isPending}>Save supplier</Button>
+        </div>
       }
     >
-      <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <Input
-          label="Supplier name"
-          required
-          autoFocus
-          autoComplete="off"
-          maxLength={200}
-          value={name}
-          onChange={(event) => changeName(event.target.value)}
-        />
-
-        {match && (
-          <DuplicateNotice
-            match={match}
-            onUseExisting={() => onUseExisting(match.existing)}
-            onConfirmDistinct={() => setConfirmedDistinct(true)}
-            confirmedDistinct={confirmedDistinct}
-          />
+      <div className="space-y-6">
+        <CompanySection {...fields} />
+        <MainContactSection {...fields} />
+        {duplicate && (
+          <div role="alert" className="rounded-lg border border-warning-500/40 bg-warning-50 px-4 py-3 text-[13.5px] text-warning-600">
+            <p>
+              {duplicate.similar ? "The name looks like" : "There is already a supplier called"} <strong>{duplicate.existing.name}</strong>.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button onClick={() => onUseExisting(duplicate.existing)}>Use {duplicate.existing.name}</Button>
+              {duplicate.similar && <Button variant="secondary" onClick={() => save.mutate(true)}>It's a different supplier</Button>}
+            </div>
+          </div>
         )}
-
-        <FormRow>
-          <Input
-            label="Phone (optional)"
-            type="tel"
-            autoComplete="off"
-            maxLength={40}
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-          />
-          <Input
-            label="Email (optional)"
-            type="email"
-            autoComplete="off"
-            maxLength={200}
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </FormRow>
-
-        {saveError && (
-          <p role="alert" className="text-[13.5px] text-danger-600">
-            {saveError}
-          </p>
+        {save.isError && !duplicate && (
+          <p role="alert" className="text-[13px] text-danger-500">{describeError(save.error, "The supplier couldn't be saved.")}</p>
         )}
-      </form>
+      </div>
     </Modal>
-  );
-}
-
-interface DuplicateNoticeProps {
-  match: DuplicateMatch;
-  confirmedDistinct: boolean;
-  onUseExisting: () => void;
-  onConfirmDistinct: () => void;
-}
-
-function DuplicateNotice({ match, confirmedDistinct, onUseExisting, onConfirmDistinct }: DuplicateNoticeProps) {
-  const { existing, exact } = match;
-
-  if (exact) {
-    return (
-      <div role="alert" className="flex flex-col items-start gap-3 rounded-lg bg-danger-50 p-3.5 text-[13.5px] text-danger-600">
-        <p>
-          <strong>{existing.name}</strong> is already in your supplier list, so it can't be added twice.
-        </p>
-        <Button variant="secondary" onClick={onUseExisting}>
-          Use {existing.name}
-        </Button>
-      </div>
-    );
-  }
-
-  if (confirmedDistinct) return null;
-
-  return (
-    <div role="alert" className="flex flex-col items-start gap-3 rounded-lg bg-amber-50 p-3.5 text-[13.5px] text-amber-600">
-      <p>
-        Looks like <strong>{existing.name}</strong>, which is already in your list. Is it the same supplier?
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={onUseExisting}>
-          Yes, use {existing.name}
-        </Button>
-        <Button variant="secondary" onClick={onConfirmDistinct}>
-          No, add as new
-        </Button>
-      </div>
-    </div>
   );
 }

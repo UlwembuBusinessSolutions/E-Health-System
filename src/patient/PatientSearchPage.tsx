@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { identityDocument } from "@/shared/lib/patientIdentity";
 import { InProgressConsultations } from "./InProgressConsultations";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -50,6 +51,8 @@ const CITIZENSHIP_FILTER_OPTIONS: { value: CitizenshipStatus | ""; label: string
   { value: "", label: "All citizenship" },
   { value: "SA_CITIZEN", label: "SA citizen" },
   { value: "PERMANENT_RESIDENT", label: "Permanent resident" },
+  { value: "FOREIGN_NATIONAL", label: "Non-South African" },
+  { value: "UNDOCUMENTED", label: "Non-Documented" },
 ];
 
 // One combined dropdown value per sortBy+sortDir pair, phrased for a
@@ -303,7 +306,7 @@ export function PatientSearchPage() {
         description="Browse the roster, or search by name, MPI number, or ID number."
         action={
           <Link
-            to="/app/patients/new"
+            to="/app/registration/new-patient"
             className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 text-[14px] font-semibold text-white shadow-sm transition-colors duration-150 hover:bg-brand-600"
           >
             <Plus className="size-4" aria-hidden />
@@ -442,7 +445,7 @@ export function PatientSearchPage() {
               </button>
             )}
             <Link
-              to="/app/patients/new"
+              to="/app/registration/new-patient"
               className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 text-[13.5px] font-semibold text-white shadow-sm transition-colors duration-150 hover:bg-brand-600"
             >
               <Plus className="size-4" aria-hidden />
@@ -539,7 +542,7 @@ export function PatientSearchPage() {
                           <p className="truncate text-[14px] font-semibold text-text-primary">
                             {p.firstName} {p.lastName}
                           </p>
-                          <p className="truncate text-[12.5px] text-text-secondary">{p.idNumber}</p>
+                          <p className="truncate text-[12.5px] text-text-secondary">{identityDocument(p)}</p>
                         </div>
                       </Link>
                     </td>

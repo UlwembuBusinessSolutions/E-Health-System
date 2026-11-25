@@ -1,10 +1,18 @@
 import { apiClient } from "./client";
 import { tenantAuthHeaders } from "./auth";
+import type { ServiceStream } from "./visits";
 
 // RECQ-US-001/002/004/005 + the out-and-back recall flow. Matches
 // QueueController field-for-field.
-export type TokenPriority = "NORMAL" | "PRIORITY";
+export type TokenPriority = "EMERGENCY" | "PRIORITY" | "NORMAL";
 export type TokenStatus = "ISSUED" | "CALLED" | "MISSED" | "COMPLETED" | "CANCELLED";
+export type TokenType = "STANDARD" | "PHARMACY";
+// One line people wait in: each stream, the pharmacy, and walk-ins who still
+// have to register (QueueLane on the backend).
+export type QueueLane = "REGISTRATION" | "PHARMACY" | ServiceStream;
+export type VisitReason = "NEW_PROBLEM" | "FOLLOW_UP" | "MEDICATION_COLLECTION" | "ROUTINE_VISIT";
+export type SmsStatus = "SENT" | "NOT_CONFIGURED" | "FAILED";
+export type ManualTokenKind = "STANDARD" | "EMERGENCY" | "PHARMACY";
 export type QueueActionReason =
   | "CLINICAL_CONCERN"
   | "ELDERLY_PATIENT"
@@ -15,14 +23,21 @@ export type QueueActionReason =
   | "CLINICIAN_REQUEST"
   | "OTHER";
 
+// tokenCode is what the ticket shows and the speaker calls (A004). visitId is
+// null while a walk-in waits to be registered (awaitingRegistration).
 export interface QueueToken {
   id: string;
-  visitId: string;
+  visitId: string | null;
   facilityId: string;
   tokenNumber: number;
+  tokenPrefix: string;
+  tokenCode: string;
+  tokenType: TokenType;
+  serviceStream: ServiceStream;
   priority: TokenPriority;
   status: TokenStatus;
   manual: boolean;
+  awaitingRegistration: boolean;
   issuedAt: string;
   calledAt: string | null;
   missedAt: string | null;
@@ -31,14 +46,34 @@ export interface QueueToken {
   cancelReason: string | null;
 }
 
+// What the manual token desk captured; null for a token issued when a visit
+// was started from the patient record.
+export interface TokenIntake {
+  visitReason: VisitReason;
+  walkIn: boolean;
+  firstName: string | null;
+  lastName: string | null;
+  idNumber: string | null;
+  dateOfBirth: string | null;
+  gender: "MALE" | "FEMALE" | "OTHER" | null;
+  smsMobileNumber: string | null;
+  smsStatus: SmsStatus | null;
+  // A walk-in who came to collect medicine: registers first, then moves to the pharmacy.
+  toPharmacy: boolean;
+}
+
 // The staff-facing queue view (patient name attached) — not the public
 // waiting-room display RECQ-US-011 separately specifies as token-numbers-only;
-// that's a different, unbuilt screen.
+// that's a different, unbuilt screen. patientId/patientMpi are null for a
+// walk-in still waiting to register.
 export interface QueueEntry {
   token: QueueToken;
-  patientId: string;
+  patientId: string | null;
   patientName: string;
-  patientMpi: string;
+  patientMpi: string | null;
+  // VST261117-03; null while a walk-in waits to register (no visit yet).
+  visitNumber: string | null;
+  intake: TokenIntake | null;
 }
 
 export interface QueuePageResult {
@@ -54,6 +89,7 @@ export interface QueueFilters {
   search?: string;
   statuses?: TokenStatus[];
   priority?: TokenPriority;
+  lane?: QueueLane;
   date: string;
   page: number;
   pageSize: number;
@@ -64,14 +100,15 @@ export interface QueueReason {
   reasonNote?: string;
 }
 
-// RECQ-US-007 — `search` matches token number, patient name, or MPI, and is
-// applied server-side. Always scoped to today (queue-system-improvements.md
-// §1) — there is no "show me yesterday" mode, by design.
+// RECQ-US-007 — `search` matches token code/number, patient name, MPI or a
+// walk-in's ID number, and is applied server-side; `lane` keeps one line.
+// One day at a time (today unless `date` is another day).
 export async function listQueue(facilityId: string, filters: QueueFilters): Promise<QueuePageResult> {
   const params = new URLSearchParams({ facilityId });
   if (filters.search) params.set("search", filters.search);
   for (const status of filters.statuses ?? []) params.append("status", status);
   if (filters.priority) params.set("priority", filters.priority);
+  if (filters.lane) params.set("lane", filters.lane);
   params.set("date", filters.date);
   params.set("page", String(filters.page));
   params.set("pageSize", String(filters.pageSize));
@@ -80,20 +117,41 @@ export async function listQueue(facilityId: string, filters: QueueFilters): Prom
   });
 }
 
-// RECQ-US-003 — one token's full details, for the print/reprint ticket
-// screen (TicketPrintPage). Not scoped to today: reprinting an older
+// RECQ-US-003 — one token's full details, for printing/reprinting its ticket
+// (shared/lib/printTicket.ts). Not scoped to today: reprinting an older
 // ticket is harmless even outside the live queue view.
 export async function getQueueToken(tokenId: string): Promise<QueueEntry> {
   return apiClient.get<QueueEntry>(`/api/v1/queue/tokens/${tokenId}`, { headers: tenantAuthHeaders() });
 }
 
-// RECQ-US-002 — issues a genuinely NEW token against a visit that doesn't
-// currently have an active one (a fresh walk-in intake, or a deliberate
-// from-scratch re-queue). Not for boosting an already-waiting patient's
-// priority — that's updateTokenPriority() below, which changes the
-// existing token in place instead of creating a second one.
-export async function issueManualToken(visitId: string, priority: TokenPriority): Promise<QueueToken> {
-  return apiClient.post<QueueToken>("/api/v1/queue/tokens", { visitId, priority }, { headers: tenantAuthHeaders() });
+// Reception management -> Manual token. patientId for a registered patient;
+// otherwise firstName/lastName plus idNumber (or dateOfBirth when they have
+// no SA ID number) for a walk-in, who then waits in the registration line.
+export interface ManualTokenPayload {
+  facilityId: string;
+  kind: ManualTokenKind;
+  patientId?: string;
+  firstName?: string;
+  lastName?: string;
+  idNumber?: string;
+  dateOfBirth?: string;
+  serviceStream: ServiceStream;
+  visitReason: VisitReason;
+  smsMobileNumber?: string;
+}
+
+export async function createManualToken(payload: ManualTokenPayload): Promise<QueueEntry> {
+  return apiClient.post<QueueEntry>("/api/v1/queue/manual-tokens", payload, { headers: tenantAuthHeaders() });
+}
+
+// A walk-in from the registration line has just been registered: link the new
+// patient to the same token (same number and place in the queue).
+export async function completeTokenRegistration(tokenId: string, patientId: string): Promise<QueueEntry> {
+  return apiClient.post<QueueEntry>(
+    `/api/v1/queue/tokens/${tokenId}/registration`,
+    { patientId },
+    { headers: tenantAuthHeaders() },
+  );
 }
 
 // The queue page's "Boost to priority" action — changes an existing
@@ -122,10 +180,13 @@ export async function reactivateToken(tokenId: string, reason: QueueReason): Pro
   });
 }
 
-// RECQ-US-004 — refuses (409) on an empty queue.
-export async function callNext(facilityId: string): Promise<QueueEntry> {
+// RECQ-US-004 — refuses (409) on an empty queue. With a lane, calls the next
+// person in that line only.
+export async function callNext(facilityId: string, lane?: QueueLane): Promise<QueueEntry> {
+  const params = new URLSearchParams({ facilityId });
+  if (lane) params.set("lane", lane);
   return apiClient.post<QueueEntry>(
-    `/api/v1/queue/call-next?facilityId=${encodeURIComponent(facilityId)}`,
+    `/api/v1/queue/call-next?${params.toString()}`,
     undefined,
     { headers: tenantAuthHeaders() },
   );

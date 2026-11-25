@@ -7,7 +7,7 @@ import { VitalsDetailContent } from "./VitalsDetailContent";
 
 // A standalone route (no AppShell chrome, see router.tsx's own why-note),
 // opened in its own small window from VitalsDetailModal's print button —
-// same reasoning as TicketPrintPage: the print stylesheet only has to deal
+// so the print stylesheet only has to deal
 // with this content, never the app's sidebar/top-bar, and window.print()
 // prints exactly what's in the tab that called it. Renders the same
 // VitalsDetailContent the on-screen modal does, so what's on paper matches
@@ -21,10 +21,10 @@ export function VitalsPrintPage() {
     enabled: !!assessmentId,
   });
 
-  // A short delay, not an immediate call — see TicketPrintPage's own
-  // why-note on why firing window.print() before the browser has actually
-  // painted the fetched content produces a blank or half-rendered printout
-  // in some browsers. The tab stays open afterward so "Print again" works.
+  // A short delay, not an immediate call: firing window.print() before the
+  // browser has actually painted the fetched content produces a blank or
+  // half-rendered printout in some browsers. The tab stays open afterward so
+  // "Print again" works.
   useEffect(() => {
     if (!query.data) return;
     const timeout = setTimeout(() => window.print(), 200);
@@ -60,7 +60,7 @@ export function VitalsPrintPage() {
       {/* Same card shape as VitalsDetailModal (rounded-[20px], p-7) — this
           page renders the same VitalsDetailContent that modal does, so its
           own frame around it should match rather than drift toward
-          TicketPrintPage's differently-shaped ticket card. */}
+          the queue ticket's differently-shaped card. */}
       <div className="vitals-print-card w-full max-w-[640px] rounded-[20px] border border-border-subtle bg-white p-7 shadow-card print:max-w-none print:rounded-none print:border-0 print:shadow-none">
         <p className="mb-5 text-[12px] font-semibold uppercase tracking-wide text-text-secondary">Vitals reading</p>
         <VitalsDetailContent

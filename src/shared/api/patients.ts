@@ -1,6 +1,7 @@
 import type { Gender } from "./types";
 import { apiClient } from "./client";
 import { tenantAuthHeaders } from "./auth";
+import type { DependantInput, NextOfKinInput, PatientProfileDetails } from "./patientRegistration";
 
 // PREG-US-001/002/003/008. Real from the start, no mock era — matches
 // PatientController.RegisterPatientRequest/PatientSummary field-for-field.
@@ -10,14 +11,35 @@ import { tenantAuthHeaders } from "./auth";
 // user.
 
 // Matches identity.CitizenshipStatus field-for-field.
-export type CitizenshipStatus = "SA_CITIZEN" | "PERMANENT_RESIDENT";
+// A patient's standing (Tshwane's "Nationality"): SA_CITIZEN or
+// PERMANENT_RESIDENT come from the SA ID number; FOREIGN_NATIONAL is
+// Non-South African (passport / asylum permit), UNDOCUMENTED Non-Documented.
+// Only the first two have an SA ID number.
+export type CitizenshipStatus = "SA_CITIZEN" | "PERMANENT_RESIDENT" | "FOREIGN_NATIONAL" | "UNDOCUMENTED";
+
+// Add New Patient's first question. SOUTH_AFRICAN needs idNumber; the others
+// give dateOfBirth and gender instead, and NON_SOUTH_AFRICAN a passport
+// and/or asylum or refugee permit number.
+export type Nationality = "SOUTH_AFRICAN" | "NON_SOUTH_AFRICAN" | "NON_DOCUMENTED";
 
 export interface RegisterPatientPayload {
   firstName: string;
   lastName: string;
-  idNumber: string;
+  nationality?: Nationality;
+  idNumber?: string;
+  dateOfBirth?: string; // "yyyy-MM-dd", without an SA ID number
+  gender?: Gender;
+  asylumNumber?: string;
   address: string;
   contactNumber: string;
+  // Patient Registration -> Add New Patient extras (all optional): the
+  // registering clinic and its paper file number, the wider demographic
+  // profile and next of kin. Not stored by offline registration.
+  facilityId?: string;
+  fileNumber?: string;
+  profile?: PatientProfileDetails;
+  nextOfKin?: NextOfKinInput[];
+  dependants?: DependantInput[];
   // Optional — cross-tenant patient migration's own notification email is
   // the first thing that actually reads this; nothing required it before.
   email?: string;
@@ -40,7 +62,8 @@ export interface Patient {
   dateOfBirth: string;
   gender: Gender;
   citizenshipStatus: CitizenshipStatus;
-  idNumber: string;
+  // Null for a Non-South African or Non-Documented patient.
+  idNumber: string | null;
   address: string;
   contactNumber: string;
   email: string | null;
@@ -48,6 +71,7 @@ export interface Patient {
   medicalAidNumber: string | null;
   passportNumber: string | null;
   passportExpiry: string | null;
+  asylumNumber: string | null;
   createdAt: string;
   // PREG-US-017 AC2 / PREG-US-018 — the only way this record ever leaves
   // active use; there is no delete anywhere in this API. One-way: once
@@ -161,6 +185,21 @@ export interface UpdatePatientPayload {
 
 export async function updatePatient(id: string, payload: UpdatePatientPayload): Promise<Patient> {
   return apiClient.patch<Patient>(`/api/v1/admin/patients/${id}`, payload, { headers: tenantAuthHeaders() });
+}
+
+// Reception's edit (not only an administrator's): how to reach the patient
+// and their medical aid. The reason is kept in the change history.
+export interface ContactDetailsPayload {
+  address: string;
+  contactNumber: string;
+  email?: string;
+  medicalAidProvider?: string;
+  medicalAidNumber?: string;
+  reason: string;
+}
+
+export async function updateContactDetails(id: string, payload: ContactDetailsPayload): Promise<Patient> {
+  return apiClient.patch<Patient>(`/api/v1/patients/${id}/contact-details`, payload, { headers: tenantAuthHeaders() });
 }
 
 export interface PatientFieldHistoryEntry {

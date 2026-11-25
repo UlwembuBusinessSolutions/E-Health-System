@@ -90,7 +90,7 @@ export function SyncCenterPage() {
                 </div>
                 {e.status === "REJECTED" && e.data && (
                   <div className="flex shrink-0 gap-2">
-                    <Button size="md" variant="secondary" onClick={() => navigate("/app/patients/new", { state: { resend: { clientRecordId: e.clientRecordId, values: e.data } } })}>
+                    <Button size="md" variant="secondary" onClick={() => navigate("/app/registration/new-patient", { state: { resend: { clientRecordId: e.clientRecordId, values: e.data } } })}>
                       Correct & resend
                     </Button>
                     <Button size="md" variant="secondary" onClick={() => { if (window.confirm("Discard this registration from the device? This can't be undone.")) void o.discard(e.clientRecordId); }}>

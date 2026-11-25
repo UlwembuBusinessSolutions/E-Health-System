@@ -1,4 +1,4 @@
-import { Activity, Droplets, Gauge, HeartPulse, Thermometer, Wind } from "lucide-react";
+import { Activity, Droplets, Gauge, HeartPulse, Scale, Thermometer, Wind } from "lucide-react";
 import type { TriageAssessment } from "@/shared/api/triage";
 
 /** Consistent, labelled measurements for the history list and latest reading. */
@@ -8,7 +8,10 @@ export function VitalsOverview({ assessment: a }: { assessment: TriageAssessment
     { label: "Pulse", icon: HeartPulse, value: a.heartRate, unit: "bpm" },
     { label: "Respirations", icon: Wind, value: a.respiratoryRate, unit: "/min" },
     { label: "Temperature", icon: Thermometer, value: a.temperatureCelsius, unit: "°C" },
-    { label: "SpO₂", icon: Activity, value: a.spo2Percent, unit: "%" },
+    // SpO2 was only taken with the earlier triage form; current vitals show weight.
+    a.spo2Percent != null
+      ? { label: "SpO₂", icon: Activity, value: a.spo2Percent, unit: "%" }
+      : { label: "Weight", icon: Scale, value: a.additionalObservations?.weightKg, unit: "kg" },
     { label: "Glucose", icon: Droplets, value: a.additionalObservations?.glucoseMmolL, unit: "mmol/L" },
   ];
   return <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">

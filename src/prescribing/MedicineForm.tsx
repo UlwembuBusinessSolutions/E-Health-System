@@ -18,6 +18,8 @@ import {
 } from "./entries";
 
 interface MedicineFormProps {
+  /** The visit being prescribed for: its clinic's pharmacy stock is shown. */
+  visitId?: string;
   entries: Entry[];
   /** The entry being edited, or null when adding a new one. */
   editing: Entry | null;
@@ -72,7 +74,7 @@ function Field({ label, note, className = "", children }: { label: string; note?
 // Step 1 of the prescription: one medicine at a time, with every direction written out. The name box
 // searches the pharmacy's live stock; a medicine picked from it can be supplied by the pharmacy, one
 // typed by hand can only be bought by the patient.
-export function MedicineForm({ entries, editing, onSave, onPharmacyKnown, onCancelEdit }: MedicineFormProps) {
+export function MedicineForm({ entries, editing, onSave, onPharmacyKnown, onCancelEdit, visitId }: MedicineFormProps) {
   const listId = useId();
   const [fields, setFields] = useState<Fields>(() => (editing ? fieldsOf(editing) : EMPTY));
   const [picked, setPicked] = useState<Picked | null>(() =>
@@ -88,7 +90,7 @@ export function MedicineForm({ entries, editing, onSave, onPharmacyKnown, onCanc
   const search = useQuery({
     queryKey: ["prescribing", "medicines", query],
     queryFn: async () => {
-      const result = await searchMedicines(query);
+      const result = await searchMedicines(query, visitId);
       onPharmacyKnown(result.facilityName);
       return result;
     },

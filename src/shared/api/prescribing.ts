@@ -40,9 +40,13 @@ export interface MedicineSearchResult {
   medicines: Medicine[];
 }
 
-/** Needs at least two characters; shorter searches return an empty list. */
-export function searchMedicines(query: string): Promise<MedicineSearchResult> {
-  return apiClient.get<MedicineSearchResult>(`/api/v1/prescribing/medicines?${queryString({ q: query })}`, {
+/**
+ * Needs at least two characters; shorter searches return an empty list. With
+ * the visit, the stock shown is that of the pharmacy dispensing for the
+ * patient's clinic; without it, for the prescriber's own clinic.
+ */
+export function searchMedicines(query: string, visitId?: string): Promise<MedicineSearchResult> {
+  return apiClient.get<MedicineSearchResult>(`/api/v1/prescribing/medicines?${queryString({ q: query, visitId })}`, {
     headers: tenantAuthHeaders(),
   });
 }

@@ -1,7 +1,9 @@
-import { Blocks, Building2, Fingerprint, Mail, MapPin, Search, Settings2, ChevronRight, Palette, ShieldCheck, type LucideIcon } from "lucide-react";
+import { Blocks, Building2, Fingerprint, Mail, MapPin, Search, Settings2, ChevronRight, DoorOpen, Palette, Rows3, ShieldCheck, type LucideIcon } from "lucide-react";
 import { useState, type ComponentType } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FacilitiesSettingsSection } from "./FacilitiesSettingsSection";
+import { StreamsSettingsSection } from "./StreamsSettingsSection";
+import { ConsultationRoomsSettingsSection } from "./ConsultationRoomsSettingsSection";
 import { EmailSettingsSection } from "./EmailSettingsSection";
 import { ContactInfoSection } from "./ContactInfoSection";
 import { ModulesSettingsSection } from "./ModulesSettingsSection";
@@ -35,6 +37,16 @@ const sections: OrganizationSettingsSection[] = [{
   description: "Set daily appointment limits for each facility.",
   keywords: "appointments booking daily visit count capacity limit reception", icon: CalendarDays, component: AppointmentsSettingsSection,
 }, { id: "facilities", title: "Facilities", group: "Organization", description: "Add and maintain your organization's clinics, hospitals, stores and pharmacies.", keywords: "clinic hospital pharmacy store location address create edit", icon: Building2, component: FacilitiesSettingsSection }, {
+  id: "streams", title: "Streams", group: "Organization",
+  description: "The queue streams and sub-streams reception sends patients to, each with its own ticket letter, and the consultation forms each one opens.",
+  keywords: "streams sub-streams classification queue ticket letter acute chronic maternal visit token consultation forms soap", icon: Rows3,
+  component: StreamsSettingsSection,
+}, {
+  id: "consultation-rooms", title: "Consultation rooms", group: "Organization",
+  description: "Each clinic's consultation rooms. A patient sent straight to consultation on Add New Visit is given one.",
+  keywords: "consultation rooms consulting room doctor clinic vital location visit", icon: DoorOpen,
+  component: ConsultationRoomsSettingsSection,
+}, {
   id: "contact-info", title: "Contact info", group: "Organization",
   description: "Manage your organization's contact details, location and online presence.",
   keywords: "address phone hours social website facebook instagram location contact", icon: MapPin,

@@ -31,7 +31,17 @@ export function OrderLinesTable({ supplierName, lines, overrides, onQuantityChan
         </div>
       ),
     },
-    { key: "onHand", header: "On hand", align: "right", cell: (line) => <span className="tabular-nums">{line.onHand}</span> },
+    {
+      key: "onHand",
+      header: "On hand",
+      align: "right",
+      cell: (line) => (
+        <span className="tabular-nums">
+          {line.onHand}
+          {line.onOrder > 0 && <span className="block text-[12px] text-text-secondary">+{line.onOrder} on order</span>}
+        </span>
+      ),
+    },
     {
       key: "reorderAt",
       header: "Reorder at",

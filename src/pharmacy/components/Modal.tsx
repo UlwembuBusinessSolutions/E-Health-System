@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { DialogFrame, type DialogContentProps } from "./DialogFrame";
 
-type ModalSize = "sm" | "md" | "lg";
+type ModalSize = "sm" | "md" | "lg" | "xl";
 
 interface ModalProps extends DialogContentProps {
   open: boolean;
@@ -12,6 +12,7 @@ const SIZE_CLASSES: Record<ModalSize, string> = {
   sm: "sm:max-w-sm",
   md: "sm:max-w-lg",
   lg: "sm:max-w-2xl",
+  xl: "sm:max-w-5xl",
 };
 
 // Below `sm` the dialog becomes a full-screen sheet: a floating card leaves
