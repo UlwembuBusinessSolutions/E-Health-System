@@ -362,6 +362,7 @@ public class ConsultationFormService {
                     + " for this visit. Close it and open it again to see what they recorded.");
         }
         versionRepository.save(new ConsultationSectionVersion(record, reason));
+        careService.assignIfUnassigned(visit, staffUserId);
         auditLogService.append(staffUserId, visit.getFacilityId(), reason == null ? "CONSULTATION_FORM_SAVED"
                         : "CONSULTATION_FORM_AMENDED", "ConsultationSectionRecord", record.getId().toString(), null,
                 AuditDetails.of("form", formCode, "section", sectionCode, "version", record.getVersion(),
@@ -478,6 +479,7 @@ public class ConsultationFormService {
                 blank(user.getSancNumber()) ? null : user.getSancNumber(),
                 blank(user.getHpcsaNumber()) ? null : user.getHpcsaNumber(), covered, sha256(content.toString()),
                 clock.instant()));
+        careService.assignIfUnassigned(visit, staffUserId);
         auditLogService.append(staffUserId, visit.getFacilityId(), "CONSULTATION_NOTES_SIGNED", "Visit",
                 visit.getId().toString(), null, AuditDetails.of("visitNumber", visit.getVisitNumber(),
                         "sections", covered.size(), "hash", signature.getContentHash()));

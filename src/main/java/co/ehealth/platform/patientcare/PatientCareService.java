@@ -207,6 +207,23 @@ public class PatientCareService {
         permissionService.requireAnyRole(ClinicalRoles.NAMES, ClinicalRoles.DENIED_MESSAGE);
     }
 
+    // A visit with no clinician yet gets the clinician who records on it, if
+    // they work at the visit's clinic (as Tshwane fills in the logged-in
+    // clinician). Never replaces someone already chosen.
+    @Transactional
+    public void assignIfUnassigned(Visit visit, UUID staffUserId) {
+        if (visit.getClinicianUserId() != null || staffUserId == null
+                || clinicalStaff.findAvailable(visit.getFacilityId()).stream()
+                .noneMatch(option -> option.getId().equals(staffUserId))) {
+            return;
+        }
+        visit.assignClinician(staffUserId);
+        visitRepository.save(visit);
+        auditLogService.append(staffUserId, visit.getFacilityId(), "VISIT_CLINICIAN_ASSIGNED", "Visit",
+                visit.getId().toString(), AuditDetails.of("clinician", null),
+                AuditDetails.of("clinician", staffUserId, "how", "recorded on the visit"));
+    }
+
     private Visit findVisit(UUID visitId) {
         return visitRepository.findById(visitId).orElseThrow(VisitNotFoundException::new);
     }
