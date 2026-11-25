@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PrescriptionClinicalPanel } from "./PrescriptionClinicalPanel";
 import { CheckCircle2 } from "lucide-react";
 import type { PrescriberMessage, Prescription, PrescriptionItem, ProductRef } from "@/shared/api/pharmacy";
 import { Card } from "@/shared/components/Card";
@@ -65,6 +66,7 @@ export function PrescriptionCard({ prescription: p }: { prescription: Prescripti
   return (
     <Card className="flex flex-col gap-3 p-4 sm:p-5">
       <PrescriptionHeader prescription={p} />
+      <PrescriptionClinicalPanel prescription={p} />
       {p.items.some((item) => item.dispensedQuantity > 0) && <CollectionSummaryLine prescriptionId={p.id} />}
 
       <ul className="flex flex-col gap-2">

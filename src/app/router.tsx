@@ -19,6 +19,8 @@ import { ManualTokenPage } from "@/reception/ManualTokenPage";
 import { VitalsPage } from "@/clinical/VitalsPage";
 import { PatientCarePage } from "@/clinical/patient-care/PatientCarePage";
 import { MedicinesAllergiesPage } from "@/clinical/reference/MedicinesAllergiesPage";
+import { GeneratePrescriptionPage } from "@/clinical/prescribe/GeneratePrescriptionPage";
+import { PrescriptionLabelsPrintPage } from "@/clinical/prescribe/MedicineLabel";
 import { VitalsPrintPage } from "@/patient/VitalsPrintPage";
 import { ProgressNotesPrintPage } from "@/clinical/patient-care/ProgressNotes";
 import { OrganizationSettingsPage } from "@/settings/OrganizationSettingsPage";
@@ -132,6 +134,14 @@ export function AppRouter() {
         }
       />
       <Route
+        path="/print/prescription-labels/:prescriptionId"
+        element={
+          <RequireAuth>
+            <PrescriptionLabelsPrintPage />
+          </RequireAuth>
+        }
+      />
+      <Route
         path="/print/progress-notes/:visitId"
         element={
           <RequireAuth>
@@ -215,6 +225,8 @@ export function AppRouter() {
         <Route path="clinical/patient-care" element={<PatientCarePage />} />
         {/* ICD-10 conditions, Link medicine, Allergies: the page checks who may see and change them, and so does the server. */}
         <Route path="clinical/medicines-allergies" element={<MedicinesAllergiesPage />} />
+        {/* Generate prescription for a visit (?visitId=), from Patient Care -> Consultation. */}
+        <Route path="clinical/prescribe" element={<GeneratePrescriptionPage />} />
         <Route
           path="clinical/vitals"
           element={

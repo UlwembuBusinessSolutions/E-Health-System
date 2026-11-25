@@ -5,6 +5,7 @@ import { FileText, Printer } from "lucide-react";
 import { getPrescription, type PrescriptionStatus, type PurchaseReason } from "@/shared/api/pharmacy";
 import { getOrganizationSelf } from "@/shared/api/organization";
 import { getFacilities } from "@/shared/api/facilities";
+import { getPrescriptionDetails, prescriptionDetailsKey, rands } from "@/shared/api/generatePrescription";
 import "./PrescriptionPrintPage.css";
 
 const statusLabels: Record<PrescriptionStatus, string> = {
@@ -33,7 +34,9 @@ export function PrescriptionPrintPage() {
   });
   const organization = useQuery({ queryKey: ["organization-self"], queryFn: getOrganizationSelf, retry: false });
   const facilities = useQuery({ queryKey: ["facilities"], queryFn: getFacilities, retry: false });
-  const ready = !!query.data && !organization.isPending && !facilities.isPending;
+  // Diagnoses, allergies, repeats, notes and cost (Generate prescription).
+  const details = useQuery({ queryKey: prescriptionDetailsKey(prescriptionId ?? ""), queryFn: () => getPrescriptionDetails(prescriptionId as string), enabled: !!prescriptionId, retry: false });
+  const ready = !!query.data && !organization.isPending && !facilities.isPending && !details.isPending;
 
   // Wait for letterhead assets before printing; refetches must not reopen the dialog.
   useEffect(() => {
@@ -62,6 +65,8 @@ export function PrescriptionPrintPage() {
   const p = query.data;
   const org = organization.data;
   const facility = facilities.data?.find((entry) => entry.id === p.facilityId);
+  const d = details.data;
+  const extra = (itemId: string) => d?.items.find((e) => e.itemId === itemId);
 
   return (
     <main className="rx-preview">
@@ -87,13 +92,32 @@ export function PrescriptionPrintPage() {
           <div><h2 className="rx-label">Patient details</h2><p className="rx-person">{p.patientName}</p><p className="rx-detail-line"><span>Patient MPI</span><span className="rx-mono">{p.patientMpi}</span></p></div>
           <div><h2 className="rx-label">Prescribed by</h2><p className="rx-person">{p.prescriberName ?? "Not recorded"}</p><p className="rx-detail-line"><span>Registration no.</span><span className="rx-mono">{p.prescriberRegistrationNumber ?? "Not recorded"}</span></p></div>
         </section>
+        {d && (d.diagnoses.length > 0 || d.allergiesWhenPrescribed || d.prescribedOnVisitNumber) && (
+          <section className="rx-details" aria-label="Diagnosis and allergies">
+            <div>
+              <h2 className="rx-label">Diagnosis</h2>
+              <p>{d.diagnoses.length ? d.diagnoses.map((x) => [x.code, x.name].filter(Boolean).join(" ")).join("; ") : "Not recorded"}</p>
+              {d.prescribedOnVisitNumber && <p className="rx-detail-line"><span>Visit</span><span className="rx-mono">{d.prescribedOnVisitNumber}</span></p>}
+            </div>
+            <div>
+              <h2 className="rx-label">Allergies</h2>
+              <p>
+                {d.allergiesWhenPrescribed?.status === "KNOWN"
+                  ? d.allergiesWhenPrescribed.allergies.map((a) => a.name).join(", ")
+                  : d.allergiesWhenPrescribed?.status === "NONE_KNOWN" ? "No known allergies" : "Not recorded"}
+              </p>
+            </div>
+          </section>
+        )}
         <section className="rx-medications" aria-labelledby="rx-medications-heading">
           <div className="rx-section-heading"><span className="rx-symbol" aria-hidden>℞</span><div><h2 id="rx-medications-heading">Prescribed medication</h2><p>Medication and directions as prescribed</p></div></div>
           <table className="rx-table">
             <thead><tr><th scope="col" className="rx-number">No.</th><th scope="col">Medication / directions</th><th scope="col" className="rx-quantity">Quantity</th></tr></thead>
-            <tbody>{p.items.map((item, index) => <tr key={index}><td className="rx-number">{String(index + 1).padStart(2, "0")}</td><td><strong className="rx-drug">{item.drugName}</strong><p className="rx-directions">{item.dosage}</p></td><td className="rx-quantity"><strong>{item.quantity}</strong>{item.dispensedQuantity > 0 && <span className="rx-dispensed">Dispensed {item.dispensedQuantity}</span>}</td></tr>)}</tbody>
+            <tbody>{p.items.map((item, index) => <tr key={index}><td className="rx-number">{String(index + 1).padStart(2, "0")}</td><td><strong className="rx-drug">{item.drugName}</strong><p className="rx-directions">{item.dosage}</p>{item.directions?.instructions && <p className="rx-directions">{item.directions.instructions}</p>}{(extra(item.id)?.repeats ?? 0) > 0 && <p className="rx-directions">Repeats: {extra(item.id)?.repeats}</p>}{extra(item.id)?.note && <p className="rx-buy-reason">Note: {extra(item.id)?.note}</p>}</td><td className="rx-quantity"><strong>{item.quantity}{item.directions?.quantityUnit ? ` ${item.directions.quantityUnit}${item.quantity === 1 ? "" : "s"}` : ""}</strong>{item.dispensedQuantity > 0 && <span className="rx-dispensed">Dispensed {item.dispensedQuantity}</span>}</td></tr>)}</tbody>
           </table>
           {p.items.length === 0 && p.purchaseItems.length === 0 && <p className="rx-empty">No medication items recorded.</p>}
+          {d?.totalCost != null && p.items.length > 0 && <p className="rx-directions" style={{ textAlign: "right" }}>{p.items.length} item{p.items.length === 1 ? "" : "s"} · total {rands(d.totalCost)}</p>}
+          {d?.notes && <p className="rx-directions"><strong>Notes:</strong> {d.notes}</p>}
           {p.items.length === 0 && p.purchaseItems.length > 0 && <p className="rx-empty">Nothing on this prescription is dispensed by the clinic pharmacy.</p>}
         </section>
         {p.purchaseItems.length > 0 && (
