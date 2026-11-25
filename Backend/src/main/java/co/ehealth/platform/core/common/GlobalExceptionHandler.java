@@ -58,6 +58,7 @@ import co.ehealth.platform.visit.InvalidServiceStreamException;
 import co.ehealth.platform.visit.InvalidVisitException;
 import co.ehealth.platform.patientcare.ConsentFormNotFoundException;
 import co.ehealth.platform.patientcare.InvalidPatientCareException;
+import co.ehealth.platform.reference.ReferenceDataException;
 import co.ehealth.platform.patientcare.ConsultationSectionConflictException;
 import co.ehealth.platform.visit.ServiceStreamNotFoundException;
 import co.ehealth.platform.visit.InvalidQueueReasonException;
@@ -464,6 +465,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     // ticket; the message says what to fix.
     @ExceptionHandler({InvalidServiceStreamException.class, InvalidVisitException.class})
     public ResponseEntity<ApiErrorResponse> handleInvalidVisitOrStream(RuntimeException ex) {
+        return ResponseEntity.badRequest().body(new ApiErrorResponse(ex.getMessage(), null));
+    }
+
+    // Settings -> ICD-10 / Allergies: what was sent can't be saved; the message says what to fix.
+    @ExceptionHandler(ReferenceDataException.class)
+    public ResponseEntity<ApiErrorResponse> handleReferenceData(ReferenceDataException ex) {
         return ResponseEntity.badRequest().body(new ApiErrorResponse(ex.getMessage(), null));
     }
 
