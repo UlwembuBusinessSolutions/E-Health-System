@@ -12,6 +12,10 @@ import { AppointmentsSettingsSection } from "./AppointmentsSettingsSection";
 import { CalendarDays } from "lucide-react";
 import { BrandingSettingsSection } from "./BrandingSettingsSection";
 import { MfaPolicySettingsSection } from "./MfaPolicySettingsSection";
+import { Icd10ConditionsSection } from "./Icd10ConditionsSection";
+import { Icd10LinkMedicineSection } from "./Icd10LinkMedicineSection";
+import { AllergiesSettingsSection } from "./AllergiesSettingsSection";
+import { FolderTree, Pill, ShieldAlert } from "lucide-react";
 
 type OrganizationSettingsSection = {
   id: string;
@@ -66,6 +70,21 @@ const sections: OrganizationSettingsSection[] = [{
   description: "Configure the sign-in MFA requirement independently for each staff role.",
   keywords: "mfa multi factor authentication two step verification security role policy", icon: ShieldCheck,
   component: MfaPolicySettingsSection,
+}, {
+  id: "icd10-conditions", title: "Add conditions", group: "ICD-10",
+  description: "The conditions diagnoses are grouped under, such as Skin or Infections and related.",
+  keywords: "icd 10 icd-10 conditions condition diagnosis groups categories", icon: FolderTree,
+  component: Icd10ConditionsSection,
+}, {
+  id: "icd10-link-medicine", title: "Link medicine", group: "ICD-10",
+  description: "The Product Catalogue medicines each diagnosis is treated with, from the Standard Treatment Guideline.",
+  keywords: "icd 10 icd-10 diagnosis link medicine medication products standard treatment guideline stg prescription",
+  icon: Pill, component: Icd10LinkMedicineSection,
+}, {
+  id: "allergies", title: "Allergy", group: "Allergies",
+  description: "The allergy list, by code and name, and the catalogue medicines each allergy covers.",
+  keywords: "allergies allergy atc code import medicines prescription", icon: ShieldAlert,
+  component: AllergiesSettingsSection,
 }];
 
 export function OrganizationSettingsPage() {
