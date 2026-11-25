@@ -1,5 +1,7 @@
 package co.ehealth.platform.pharmacy.prescribing;
 
+import co.ehealth.platform.facility.Facility;
+import co.ehealth.platform.facility.FacilityService;
 import co.ehealth.platform.pharmacy.PharmacyTestData;
 import co.ehealth.platform.pharmacy.PurchaseReason;
 import co.ehealth.platform.pharmacy.dispensing.LotAvailability;
@@ -34,7 +36,10 @@ class PrescribingStockServiceTest {
     private final UUID facilityId = UUID.randomUUID();
     private final PharmacyProductRepository productRepository = mock(PharmacyProductRepository.class);
     private final StockLotReader lotReader = mock(StockLotReader.class);
-    private final PrescribingStockService service = new PrescribingStockService(null, null, productRepository, null,
+    // The shelf checked is the pharmacy that dispenses for the clinic; in
+    // these tests the clinic dispenses its own patients (it is the pharmacy).
+    private final FacilityService facilityService = mock(FacilityService.class);
+    private final PrescribingStockService service = new PrescribingStockService(facilityService, null, productRepository, null,
             lotReader);
 
     private PharmacyProduct amoxicillin;
@@ -44,6 +49,21 @@ class PrescribingStockServiceTest {
         amoxicillin = PharmacyTestData.lotTrackedProduct("AMOX-500-CAP", "Amoxicillin 500 mg");
         when(productRepository.findAllById(anyCollection())).thenReturn(List.of(amoxicillin));
         when(productRepository.findById(amoxicillin.getId())).thenReturn(Optional.of(amoxicillin));
+        Facility pharmacy = mock(Facility.class);
+        when(pharmacy.getId()).thenReturn(facilityId);
+        when(facilityService.dispensingFacilityFor(any())).thenReturn(pharmacy);
+    }
+
+    // A clinic that sends its patients to a pharmacy: the pharmacy's shelf is
+    // checked, not the clinic's (V88 dispensing point).
+    @Test
+    void aClinicsPrescriptionIsCheckedAgainstItsDispensingPharmacy() {
+        shelfHolds(20, TODAY.plusDays(300));
+        UUID clinicId = UUID.randomUUID();
+
+        service.requireCovered(clinicId, List.of(new StockLine(amoxicillin.getId(), 20)));
+        assertThatThrownBy(() -> service.requireCovered(clinicId, List.of(new StockLine(amoxicillin.getId(), 21))))
+                .isInstanceOf(PharmacyValidationException.class).hasMessageContaining("Only 20");
     }
 
     // A shelf holding the given units in one lot that expires well after TODAY.
