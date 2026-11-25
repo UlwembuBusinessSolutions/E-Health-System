@@ -11,7 +11,7 @@ import { Notice, SearchBox, errorText } from "./referenceUi";
 // System Settings -> ICD-10 -> Add Conditions: the groups diagnoses are filed
 // under ("INFECTIONS AND RELATED", "SKIN"). Switched off rather than deleted,
 // so diagnoses and old records keep their condition.
-export function Icd10ConditionsSection() {
+export function Icd10ConditionsSection({ canEdit = true }: { canEdit?: boolean }) {
   const queryClient = useQueryClient();
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
@@ -45,7 +45,7 @@ export function Icd10ConditionsSection() {
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
       <div className="flex flex-wrap items-center gap-2">
         <SearchBox label="Search conditions" placeholder="Search conditions" onSearch={(v) => { setQ(v); setPage(0); }} />
-        {!adding && (
+        {canEdit && !adding && (
           <Button onClick={() => setAdding(true)}>
             <Plus className="size-4" aria-hidden /> Add condition
           </Button>
@@ -83,7 +83,7 @@ export function Icd10ConditionsSection() {
                 <tr><td colSpan={4} className="px-4 py-6 text-center text-text-secondary">{q ? "No condition matches." : "No conditions yet. Add one, or import the treatment guideline under Link medicine."}</td></tr>
               )}
               {(list.data?.items ?? []).map((c) => (
-                <ConditionRow key={c.id} condition={c} onDone={(text, tone = "info") => { setNotice({ tone, text }); void refresh(); }} />
+                <ConditionRow key={c.id} condition={c} canEdit={canEdit} onDone={(text, tone = "info") => { setNotice({ tone, text }); void refresh(); }} />
               ))}
             </tbody>
           </table>
@@ -96,7 +96,7 @@ export function Icd10ConditionsSection() {
   );
 }
 
-function ConditionRow({ condition, onDone }: { condition: Condition; onDone: (text: string, tone?: "info" | "error") => void }) {
+function ConditionRow({ condition, canEdit, onDone }: { condition: Condition; canEdit: boolean; onDone: (text: string, tone?: "info" | "error") => void }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(condition.name);
   const save = useMutation({
@@ -133,10 +133,10 @@ function ConditionRow({ condition, onDone }: { condition: Condition; onDone: (te
       </td>
       <td className="px-4 py-2.5 text-text-secondary">{condition.diagnoses}</td>
       <td className="px-4 py-2.5">
-        <Switch label={`${condition.name} switched on`} checked={condition.active} disabled={save.isPending} onChange={(active) => save.mutate({ active })} />
+        <Switch label={`${condition.name} switched on`} checked={condition.active} disabled={!canEdit || save.isPending} onChange={(active) => save.mutate({ active })} />
       </td>
       <td className="px-4 py-2.5 text-right">
-        {!editing && (
+        {canEdit && !editing && (
           <button type="button" aria-label={`Rename ${condition.name}`} onClick={() => setEditing(true)} className="rounded-md p-1.5 text-text-secondary hover:bg-surface-sunken hover:text-text-primary">
             <Pencil className="size-3.5" aria-hidden />
           </button>

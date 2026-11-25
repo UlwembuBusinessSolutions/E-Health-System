@@ -23,7 +23,7 @@ import { ImportCard, Notice, SearchBox, errorText } from "./referenceUi";
 // against a patient. Codes are ATC codes ("J01C" penicillins), so an allergy
 // covers every Product Catalogue medicine whose ATC code starts with it; that
 // is what Generate Prescription warns about.
-export function AllergiesSettingsSection() {
+export function AllergiesSettingsSection({ canEdit = true }: { canEdit?: boolean }) {
   const queryClient = useQueryClient();
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
@@ -32,7 +32,7 @@ export function AllergiesSettingsSection() {
   const [result, setResult] = useState<AllergyImportSummary | null>(null);
   const [notice, setNotice] = useState<{ tone: "info" | "error"; text: string } | null>(null);
   const list = useQuery({ queryKey: [...allergiesKey, q, page], queryFn: () => listAllergies(q, page), placeholderData: keepPreviousData });
-  const history = useQuery({ queryKey: [...allergiesKey, "imports"], queryFn: allergyImports });
+  const history = useQuery({ queryKey: [...allergiesKey, "imports"], queryFn: allergyImports, enabled: canEdit });
   const refresh = () => queryClient.invalidateQueries({ queryKey: allergiesKey });
   const runImport = useMutation({
     mutationFn: importAllergies,
@@ -48,7 +48,7 @@ export function AllergiesSettingsSection() {
 
   return (
     <div className="space-y-4">
-      <ImportCard
+      {canEdit && <ImportCard
         title="Import allergies"
         accept=".csv,.xlsx"
         busy={runImport.isPending}
@@ -60,7 +60,7 @@ export function AllergiesSettingsSection() {
             {last && <span className="mt-1 block">Last imported: {last.fileName} by {last.importedBy ?? "an admin"}, {new Date(last.importedAt).toLocaleString("en-ZA")}.</span>}
           </>
         }
-      />
+      />}
       {result && (
         <Notice>
           Read {result.rows} rows: {result.added} added, {result.updated} renamed, {result.unchanged} already here
@@ -71,9 +71,11 @@ export function AllergiesSettingsSection() {
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
       <div className="flex flex-wrap items-center gap-2">
         <SearchBox label="Search allergies" placeholder="Search by allergy name or code" onSearch={(v) => { setQ(v); setPage(0); }} />
-        <Button onClick={() => setEditing("new")}>
-          <Plus className="size-4" aria-hidden /> Add allergy
-        </Button>
+        {canEdit && (
+          <Button onClick={() => setEditing("new")}>
+            <Plus className="size-4" aria-hidden /> Add allergy
+          </Button>
+        )}
       </div>
       <div className="overflow-hidden rounded-xl border border-border-subtle">
         <div className="relative overflow-x-auto">
@@ -106,12 +108,14 @@ export function AllergiesSettingsSection() {
                     )}
                   </td>
                   <td className="px-4 py-2.5">
-                    <Switch label={`${a.name} switched on`} checked={a.active} disabled={toggle.isPending} onChange={() => toggle.mutate(a)} />
+                    <Switch label={`${a.name} switched on`} checked={a.active} disabled={!canEdit || toggle.isPending} onChange={() => toggle.mutate(a)} />
                   </td>
                   <td className="px-4 py-2.5 text-right">
-                    <button type="button" aria-label={`Edit ${a.name}`} onClick={() => setEditing(a)} className="rounded-md p-1.5 text-text-secondary hover:bg-surface-sunken hover:text-text-primary">
-                      <Pencil className="size-3.5" aria-hidden />
-                    </button>
+                    {canEdit && (
+                      <button type="button" aria-label={`Edit ${a.name}`} onClick={() => setEditing(a)} className="rounded-md p-1.5 text-text-secondary hover:bg-surface-sunken hover:text-text-primary">
+                        <Pencil className="size-3.5" aria-hidden />
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
