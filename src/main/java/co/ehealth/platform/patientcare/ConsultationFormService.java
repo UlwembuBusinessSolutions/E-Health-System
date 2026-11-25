@@ -157,6 +157,19 @@ public class ConsultationFormService {
 
     // fromAllocation: the visit has no classifications yet, so the forms come
     // from the stream reception chose.
+    // What a sub-form said at the patient's most recent earlier visit that
+    // recorded it: shown beside the new visit's form, and the clinician can
+    // start from it ("Start from last visit"). Read-only here.
+    public record PreviousView(String sectionCode, UUID visitId, String visitNumber, Instant visitDateTime,
+                               Map<String, Object> answers, Map<String, Object> summary, String recordedByName,
+                               Instant recordedAt, boolean signed) {
+    }
+
+    // The patient's most recent earlier visit with consultation notes.
+    public record LastVisit(UUID visitId, String visitNumber, Instant visitDateTime, String clinicName,
+                            int sectionsRecorded) {
+    }
+
     // unsigned: sub-forms whose current version no one has signed.
     // canSign: this clinician may sign now (registration number, something to sign).
     // cannotSignReason: why not, when they are a clinician who can't yet.
@@ -164,7 +177,8 @@ public class ConsultationFormService {
                              List<ClassificationForms> classifications, List<FormView> forms,
                              Map<String, SectionView> sections, List<RecordView> records,
                              String vitals, String allergies, List<SignatureView> signatures, int unsigned,
-                             boolean canSign, String cannotSignReason) {
+                             boolean canSign, String cannotSignReason, Map<String, PreviousView> previous,
+                             LastVisit lastVisit) {
     }
 
     public record VersionView(int version, String formCode, Map<String, Object> answers, Map<String, Object> summary,
@@ -195,10 +209,55 @@ public class ConsultationFormService {
         int unsigned = (int) records.stream().filter(r -> signed.getOrDefault(r.getSectionCode(), 0) < r.getVersion()).count();
         String cannotSign = cannotSignReason(staffUserId, records, signatures);
         TriageAssessment vitals = latestVitals(visitId);
+        Earlier earlier = earlier(visit, sections.keySet());
         return new VisitForms(visit.getId(), patient.getId(), plan.fromAllocation(), plan.classifications(),
                 plan.forms(), sections, recordViews(records, signed), vitalsText(vitals), allergiesText(vitals),
                 signatures.stream().map(SignatureView::of).toList(), unsigned, cannotSign == null,
-                cannotSign);
+                cannotSign, earlier.previous(), earlier.lastVisit());
+    }
+
+    private record Earlier(Map<String, PreviousView> previous, LastVisit lastVisit) {
+    }
+
+    // The patient's earlier visits (before this one), newest first: the last
+    // one with notes, and for each of this visit's sub-forms what it said the
+    // last time it was recorded.
+    private Earlier earlier(Visit visit, Set<String> sectionCodes) {
+        List<ConsultationSectionRecord> all = recordRepository.findByPatientIdOrderByRecordedAtDesc(visit.getPatientId())
+                .stream().filter(r -> !r.getVisitId().equals(visit.getId())).toList();
+        if (all.isEmpty()) {
+            return new Earlier(Map.of(), null);
+        }
+        Map<UUID, Visit> visits = visitRepository.findAllById(all.stream().map(ConsultationSectionRecord::getVisitId)
+                        .collect(Collectors.toSet())).stream()
+                .filter(v -> v.getVisitDateTime().isBefore(visit.getVisitDateTime()))
+                .collect(Collectors.toMap(Visit::getId, v -> v));
+        List<ConsultationSectionRecord> before = all.stream().filter(r -> visits.containsKey(r.getVisitId()))
+                .sorted(Comparator.comparing((ConsultationSectionRecord r) -> visits.get(r.getVisitId()).getVisitDateTime())
+                        .thenComparing(ConsultationSectionRecord::getRecordedAt).reversed())
+                .toList();
+        if (before.isEmpty()) {
+            return new Earlier(Map.of(), null);
+        }
+        Map<UUID, Map<String, Integer>> signedByVisit = new HashMap<>();
+        Map<UUID, String> names = names(before.stream().map(ConsultationSectionRecord::getRecordedByUserId).toList());
+        Map<String, PreviousView> previous = new LinkedHashMap<>();
+        for (ConsultationSectionRecord r : before) {
+            if (!sectionCodes.contains(r.getSectionCode()) || previous.containsKey(r.getSectionCode())) {
+                continue;
+            }
+            Visit v = visits.get(r.getVisitId());
+            int signedVersion = signedByVisit.computeIfAbsent(v.getId(),
+                    id -> signedVersions(signatureRepository.findByVisitIdOrderBySignedAtAsc(id)))
+                    .getOrDefault(r.getSectionCode(), 0);
+            previous.put(r.getSectionCode(), new PreviousView(r.getSectionCode(), v.getId(), v.getVisitNumber(),
+                    v.getVisitDateTime(), r.getAnswers(), r.getSummary(), names.get(r.getRecordedByUserId()),
+                    r.getRecordedAt(), signedVersion >= r.getVersion()));
+        }
+        Visit last = visits.get(before.get(0).getVisitId());
+        String clinic = facilityRepository.findById(last.getFacilityId()).map(Facility::getName).orElse(null);
+        int count = (int) before.stream().filter(r -> r.getVisitId().equals(last.getId())).count();
+        return new Earlier(previous, new LastVisit(last.getId(), last.getVisitNumber(), last.getVisitDateTime(), clinic, count));
     }
 
     // The latest signed version of each sub-form.
