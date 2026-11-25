@@ -5,6 +5,7 @@ import co.ehealth.platform.facility.FacilityNotFoundException;
 import co.ehealth.platform.facility.FacilityRepository;
 import co.ehealth.platform.identity.PermissionLevel;
 import co.ehealth.platform.identity.PermissionService;
+import co.ehealth.platform.visit.QueueToken;
 import co.ehealth.platform.triage.TriageColour;
 import org.springframework.stereotype.Service;
 
@@ -61,8 +62,11 @@ public class ClinicianDashboardService {
     }
 
     // triageColour and targetMinutes are null for a patient not triaged yet.
-    // queuePosition 0 is who "Call next" would take.
-    public record WaitingPatient(UUID tokenId, int ticketNumber, boolean priority, Instant issuedAt,
+    // queuePosition 0 is the head of this patient's line. ticketCode is what
+    // their ticket says (A004). priority covers both PRIORITY and EMERGENCY
+    // tokens; emergency marks the reception desk's Emergency tokens.
+    public record WaitingPatient(UUID tokenId, String ticketCode, boolean priority, boolean emergency,
+                                 Instant issuedAt,
                                  long waitMinutes, int queuePosition, UUID visitId, UUID patientId,
                                  String patientName, Integer age, String gender, String serviceStream,
                                  TriageColour triageColour, Integer targetMinutes, boolean overTarget) {
@@ -145,12 +149,14 @@ public class ClinicianDashboardService {
         return counts;
     }
 
-    // Most urgent colour first. A patient not triaged yet sits after red and
-    // orange but before yellow: their urgency is unknown, so they are not
-    // left at the bottom where a sick patient could wait unseen. Within a
-    // colour the longest wait goes first, then queue order.
+    // Emergency tokens from the reception desk first, then most urgent colour.
+    // A patient not triaged yet sits after red and orange but before yellow:
+    // their urgency is unknown, so they are not left at the bottom where a
+    // sick patient could wait unseen. Within a colour the longest wait goes
+    // first, then queue order.
     static final Comparator<WaitingPatient> SEE_NEXT_ORDER = Comparator
-            .comparingInt((WaitingPatient patient) -> urgencyRank(patient.triageColour()))
+            .comparing((WaitingPatient patient) -> !patient.emergency())
+            .thenComparingInt((WaitingPatient patient) -> urgencyRank(patient.triageColour()))
             .thenComparing(Comparator.comparingLong(WaitingPatient::waitMinutes).reversed())
             .thenComparingInt(WaitingPatient::queuePosition);
 
@@ -172,8 +178,9 @@ public class ClinicianDashboardService {
         long waitMinutes = Math.max(0, Duration.between(issuedAt, now).toMinutes());
         TriageColour colour = parseColour(view.getTriageColour());
         Integer target = colour == null ? null : TARGET_MINUTES.get(colour);
-        return new WaitingPatient(view.getTokenId(), view.getTicketNumber(), "PRIORITY".equals(view.getPriority()),
-                issuedAt, waitMinutes, (int) view.getQueuePosition(), view.getVisitId(), view.getPatientId(),
+        boolean emergency = "EMERGENCY".equals(view.getPriority());
+        return new WaitingPatient(view.getTokenId(), QueueToken.code(view.getTicketPrefix(), view.getTicketNumber()),
+                emergency || "PRIORITY".equals(view.getPriority()), emergency, issuedAt, waitMinutes, (int) view.getQueuePosition(), view.getVisitId(), view.getPatientId(),
                 fullName(view.getFirstName(), view.getLastName()), age(view.getDateOfBirth(), today), view.getGender(),
                 view.getServiceStream(), colour, target, target != null && waitMinutes > target);
     }

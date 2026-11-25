@@ -68,6 +68,11 @@ public class EmailService {
         this.clock = clock;
     }
 
+    /** A link into the web app, for an email's call-to-action button. */
+    String appUrl(String path) {
+        return frontendBaseUrl + path;
+    }
+
     // Fired once per admin account OrganizationProvisioningService creates
     // — "an admin has been approved," in this system's terms, means exactly
     // that: the platform team has created the account. There's no separate
@@ -441,7 +446,9 @@ public class EmailService {
         send(toEmail, subject, body, html);
     }
 
-    private void send(String toEmail, String subject, String textBody, String htmlBody) {
+    // Package-private so the notification package's other senders (PharmacyEmailService)
+    // go through the same tenant mail settings, capture file and async delivery.
+    void send(String toEmail, String subject, String textBody, String htmlBody) {
         // Resolved here, on the request thread, not inside
         // EmailDeliveryWorker — TenantContext is a ThreadLocal, so it's only
         // readable before the @Async hop, and only some callers even have a

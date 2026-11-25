@@ -7,4 +7,6 @@ import java.util.UUID;
 
 public interface PharmacyStockLocationRepository extends JpaRepository<PharmacyStockLocation, UUID> {
     Optional<PharmacyStockLocation> findByFacilityIdAndCode(UUID facilityId, String code);
+
+    Optional<PharmacyStockLocation> findByDemanderId(UUID demanderId);
 }

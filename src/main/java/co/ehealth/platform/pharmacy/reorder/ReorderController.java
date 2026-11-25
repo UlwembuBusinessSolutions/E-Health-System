@@ -40,12 +40,12 @@ public class ReorderController {
     }
 
     public record ReorderLineResponse(UUID productId, String name, String sub, Integer packSize, long onHand,
-                                      Integer reorderThreshold, Integer targetQuantity, int suggestedQuantity,
+                                      long onOrder, Integer reorderThreshold, Integer targetQuantity, int suggestedQuantity,
                                       ReorderStatus status) {
         static ReorderLineResponse from(ReorderService.ReorderLine line) {
             PharmacyProduct product = line.product();
             return new ReorderLineResponse(product.getId(), product.getDisplayName(), subtitleOf(product),
-                    product.getPackSize(), line.onHand(), line.reorderThreshold(), line.targetQuantity(),
+                    line.unitsPerPack(), line.onHand(), line.onOrder(), line.reorderThreshold(), line.targetQuantity(),
                     line.suggestedQuantity(), line.status());
         }
 

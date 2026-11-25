@@ -1,5 +1,9 @@
 package co.ehealth.platform.patient;
 
+import co.ehealth.platform.core.audit.AuditDetails;
+import co.ehealth.platform.core.audit.AuditLogService;
+import co.ehealth.platform.core.security.CurrentStaff;
+
 import co.ehealth.platform.core.common.InvalidFileTypeException;
 import co.ehealth.platform.core.tenant.ModuleCode;
 import co.ehealth.platform.core.tenant.TenantContext;
@@ -47,10 +51,13 @@ public class PatientGuardianService {
     private final S3Presigner s3Presigner;
     private final String bucketName;
     private final Clock clock;
+    private final AuditLogService auditLogService;
 
     public PatientGuardianService(PatientRepository patientRepository, PatientGuardianRepository guardianRepository,
                                    PermissionService permissionService, S3Client s3Client, S3Presigner s3Presigner,
-                                   @Value("${app.storage.bucket-name}") String bucketName, Clock clock) {
+                                   @Value("${app.storage.bucket-name}") String bucketName, Clock clock,
+                                   AuditLogService auditLogService) {
+        this.auditLogService = auditLogService;
         this.patientRepository = patientRepository;
         this.guardianRepository = guardianRepository;
         this.permissionService = permissionService;
@@ -70,7 +77,11 @@ public class PatientGuardianService {
         PatientGuardian guardian = new PatientGuardian(patientId, cmd.firstName(), cmd.lastName(),
                 cmd.relationship(), cmd.contactNumber(), cmd.idNumber(), cmd.email(), createdByUserId,
                 clock.instant());
-        return guardianRepository.save(guardian);
+        PatientGuardian saved = guardianRepository.save(guardian);
+        auditLogService.append(createdByUserId, null, "PATIENT_GUARDIAN_ADDED", "PatientGuardian",
+                saved.getId().toString(), null, AuditDetails.of("patient", patientId.toString(),
+                        "name", cmd.firstName() + " " + cmd.lastName(), "relationship", String.valueOf(cmd.relationship())));
+        return saved;
     }
 
     public List<PatientGuardian> list(UUID patientId) {
@@ -91,6 +102,10 @@ public class PatientGuardianService {
         requireNotArchived(patientId);
         PatientGuardian guardian = getOwned(patientId, guardianId);
         guardianRepository.delete(guardian);
+        auditLogService.append(CurrentStaff.userId(), null, "PATIENT_GUARDIAN_REMOVED", "PatientGuardian",
+                guardianId.toString(), AuditDetails.of("patient", patientId.toString(),
+                        "name", guardian.getFirstName() + " " + guardian.getLastName(),
+                        "relationship", String.valueOf(guardian.getRelationship())), null);
     }
 
     // Consent-to-act capture — a drawn signature (canvas.toBlob("image/png")
@@ -121,7 +136,10 @@ public class PatientGuardianService {
         }
 
         guardian.recordSignature(key, clock.instant());
-        return guardianRepository.save(guardian);
+        PatientGuardian saved = guardianRepository.save(guardian);
+        auditLogService.append(CurrentStaff.userId(), null, "PATIENT_GUARDIAN_SIGNATURE_UPLOADED", "PatientGuardian",
+                guardianId.toString(), null, AuditDetails.of("patient", patientId.toString()));
+        return saved;
     }
 
     private static final Duration SIGNATURE_URL_TTL = Duration.ofMinutes(5);

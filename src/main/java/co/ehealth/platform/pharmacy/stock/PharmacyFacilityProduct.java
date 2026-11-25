@@ -63,6 +63,18 @@ public class PharmacyFacilityProduct {
         }
     }
 
+    // The catalogue sets both levels outright, so a level can be cleared.
+    public void replaceLevels(Integer reorderThreshold, Integer targetQuantity) {
+        this.reorderThreshold = reorderThreshold;
+        this.targetQuantity = targetQuantity;
+    }
+
+    // Whether this clinic keeps the product (the catalogue's per-clinic switch).
+    // Switched off, the product drops out of the clinic's stock and reorder lists.
+    public void setStocked(boolean stocked) {
+        this.active = stocked;
+    }
+
     public UUID getId() {
         return id;
     }

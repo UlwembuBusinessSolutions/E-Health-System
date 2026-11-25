@@ -1,11 +1,15 @@
 package co.ehealth.platform.facility;
 
+import co.ehealth.platform.core.security.AuthenticatedPrincipal;
+import co.ehealth.platform.identity.User;
+import co.ehealth.platform.identity.UserRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -24,16 +28,25 @@ public class FacilityController {
 
     private final FacilityRepository facilityRepository;
     private final FacilityService facilityService;
+    private final UserRepository userRepository;
 
-    public FacilityController(FacilityRepository facilityRepository, FacilityService facilityService) {
+    public FacilityController(FacilityRepository facilityRepository, FacilityService facilityService,
+            UserRepository userRepository) {
         this.facilityRepository = facilityRepository;
         this.facilityService = facilityService;
+        this.userRepository = userRepository;
     }
 
+    // "home" marks the caller's own facility, so clinic pickers open on the
+    // clinic the person works at instead of the first one alphabetically.
     @GetMapping("/api/v1/facilities")
-    public Map<String, Object> list() {
+    public Map<String, Object> list(@AuthenticationPrincipal AuthenticatedPrincipal principal) {
+        UUID home = principal == null ? null
+                : userRepository.findById(principal.userId()).map(User::getFacilityId).orElse(null);
         return Map.of("items", facilityRepository.findByActiveTrueOrderByNameAsc().stream()
-                .map(f -> Map.of("id", f.getId(), "name", f.getName())).toList());
+                .map(f -> Map.of("id", f.getId(), "name", f.getName(), "type", f.getType(),
+                        "home", f.getId().equals(home)))
+                .toList());
     }
 
     @PostMapping("/api/v1/facilities")

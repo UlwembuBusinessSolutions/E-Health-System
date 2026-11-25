@@ -116,13 +116,43 @@ public class PharmacyReceiptService {
                                        List<ReceiveLineCommand> lines) {
     }
 
+    /**
+     * Makes a receipt the GRN of a purchase order. lines holds one entry per
+     * command line, in the same order: which order line it receives, and the
+     * invoice's pack cost if one was recorded.
+     */
+    public record OrderLink(UUID purchaseOrderId, String checkedByName, List<OrderLineLink> lines) {
+    }
+
+    public record OrderLineLink(UUID purchaseOrderLineId, BigDecimal invoicePackCost) {
+    }
+
     @Transactional
     public PharmacyReceipt receive(ReceiveStockCommand command, String idempotencyKey, UUID actorUserId,
                                     String actorName) {
+        return post(command, null, idempotencyKey, actorUserId, actorName);
+    }
+
+    /**
+     * A GRN: the same posting as any receipt, numbered GRN-…, and linked to the
+     * order and its lines. The supplier may have been archived since the order
+     * went out; the delivery is still received from it.
+     */
+    @Transactional
+    public PharmacyReceipt receiveForOrder(ReceiveStockCommand command, OrderLink link, String idempotencyKey,
+                                           UUID actorUserId, String actorName) {
+        if (link == null || link.purchaseOrderId() == null || link.lines().size() != command.lines().size()) {
+            throw new IllegalArgumentException("Every GRN line needs its purchase order line");
+        }
+        return post(command, link, idempotencyKey, actorUserId, actorName);
+    }
+
+    private PharmacyReceipt post(ReceiveStockCommand command, OrderLink link, String idempotencyKey,
+                                 UUID actorUserId, String actorName) {
         Facility facility = facilityRepository.findById(command.facilityId())
                 .orElseThrow(FacilityNotFoundException::new);
         PharmacyStockLocation location = stockLocationService.getOrCreateMainLocation(facility.getId());
-        PharmacySupplier supplier = resolveSupplier(command.supplierId());
+        PharmacySupplier supplier = resolveSupplier(command.supplierId(), link != null);
 
         List<ResolvedLine> resolvedLines = resolveLines(command, facility, actorUserId, actorName);
         List<PharmacyStockLedgerService.EntryRequest> entryRequests = entryRequestsFor(resolvedLines, location);
@@ -144,16 +174,29 @@ public class PharmacyReceiptService {
             return existingReceipt.get();
         }
 
-        PharmacyReceipt receipt = receiptRepository.save(new PharmacyReceipt(facility.getId(), location.getId(),
-                nextReceiptNumber(), supplier == null ? null : supplier.getId(), command.invoiceNumber(),
-                command.sourceReference(), recordedSupplierName(command, supplier), actorUserId, actorName,
-                transaction.getCreatedAt(), transaction.getId()));
-        receiptLineRepository.saveAll(resolvedLines.stream().map(line -> toReceiptLine(receipt, line)).toList());
+        PharmacyReceipt newReceipt = new PharmacyReceipt(facility.getId(), location.getId(),
+                link == null ? nextReceiptNumber() : nextGrnNumber(), supplier == null ? null : supplier.getId(),
+                command.invoiceNumber(), command.sourceReference(), recordedSupplierName(command, supplier),
+                actorUserId, actorName, transaction.getCreatedAt(), transaction.getId());
+        if (link != null) {
+            newReceipt.linkToOrder(link.purchaseOrderId(), link.checkedByName());
+        }
+        PharmacyReceipt receipt = receiptRepository.save(newReceipt);
+        List<PharmacyReceiptLine> receiptLines = new ArrayList<>(resolvedLines.size());
+        for (int i = 0; i < resolvedLines.size(); i++) {
+            PharmacyReceiptLine receiptLine = toReceiptLine(receipt, resolvedLines.get(i));
+            if (link != null) {
+                OrderLineLink lineLink = link.lines().get(i);
+                receiptLine.linkToOrderLine(lineLink.purchaseOrderLineId(), lineLink.invoicePackCost());
+            }
+            receiptLines.add(receiptLine);
+        }
+        receiptLineRepository.saveAll(receiptLines);
         registerSerials(transaction, resolvedLines);
         publishIntake(facility.getId(), actorUserId, transaction.getId(), resolvedLines);
 
-        auditLogService.append(actorUserId, facility.getId(), "STOCK_RECEIVED", "PharmacyReceipt",
-                receipt.getId().toString(), null, serializeReceiptSummary(command));
+        auditLogService.append(actorUserId, facility.getId(), link == null ? "STOCK_RECEIVED" : "STOCK_RECEIVED_GRN",
+                "PharmacyReceipt", receipt.getId().toString(), null, serializeReceiptSummary(command));
 
         return receipt;
     }
@@ -193,7 +236,9 @@ public class PharmacyReceiptService {
         if (!product.isActive()) {
             throw new ProductArchivedException();
         }
-        if (facilityProductRepository.findByProductIdAndFacilityId(product.getId(), facility.getId()).isEmpty()) {
+        // A clinic that has dropped the product from its list cannot receive it either.
+        if (facilityProductRepository.findByProductIdAndFacilityId(product.getId(), facility.getId())
+                .filter(PharmacyFacilityProduct::isActive).isEmpty()) {
             throw new ProductNotStockedAtFacilityException();
         }
     }
@@ -234,15 +279,15 @@ public class PharmacyReceiptService {
         }
     }
 
-    private PharmacySupplier resolveSupplier(UUID supplierId) {
+    private PharmacySupplier resolveSupplier(UUID supplierId, boolean againstOrder) {
         if (supplierId == null) {
             return null;
         }
         PharmacySupplier supplier = supplierRepository.findById(supplierId)
                 .orElseThrow(SupplierNotFoundException::new);
-        if (!supplier.isActive()) {
+        if (!supplier.isActive() && !againstOrder) {
             throw new PharmacyValidationException("\"" + supplier.getName()
-                    + "\" is archived. Reactivate the supplier or choose another one.");
+                    + "\" is inactive. Make the supplier active or choose another one.");
         }
         return supplier;
     }
@@ -255,6 +300,10 @@ public class PharmacyReceiptService {
 
     private String nextReceiptNumber() {
         return String.format("RCV-%06d", receiptRepository.nextReceiptNumberValue());
+    }
+
+    private String nextGrnNumber() {
+        return String.format("GRN-%06d", receiptRepository.nextGrnNumberValue());
     }
 
     // Canonical, order-independent-by-field-but-order-preserving-by-line

@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -28,6 +29,12 @@ public interface PharmacyReceiptRepository extends JpaRepository<PharmacyReceipt
 
     @Query(value = "SELECT nextval('pharmacy_receipt_number_seq')", nativeQuery = true)
     long nextReceiptNumberValue();
+
+    /** GRNs (receipts against a purchase order) are numbered on their own. */
+    @Query(value = "SELECT nextval('pharmacy_grn_number_seq')", nativeQuery = true)
+    long nextGrnNumberValue();
+
+    List<PharmacyReceipt> findByPurchaseOrderIdOrderByCreatedAtAsc(UUID purchaseOrderId);
 
     // facilityId/supplierId use the IS NULL idiom proven by findLedger();
     // the text filter uses the '' sentinel and the date range uses real

@@ -15,6 +15,7 @@ import co.ehealth.platform.identity.RoleRepository;
 import co.ehealth.platform.identity.StaffService;
 import co.ehealth.platform.identity.User;
 import co.ehealth.platform.patient.PatientService;
+import co.ehealth.platform.visit.ConsultationRoomService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -56,6 +57,7 @@ public class DevSeedDataRunner implements ApplicationRunner {
     private final RoleRepository roleRepository;
     private final StaffService staffService;
     private final PatientService patientService;
+    private final ConsultationRoomService roomService;
     private final String bootstrapOperatorEmail;
 
     public DevSeedDataRunner(OrganizationRepository organizationRepository,
@@ -63,7 +65,9 @@ public class DevSeedDataRunner implements ApplicationRunner {
                               PlatformOperatorRepository platformOperatorRepository,
                               FacilityService facilityService, RoleRepository roleRepository,
                               StaffService staffService, PatientService patientService,
+                              ConsultationRoomService roomService,
                               @Value("${app.platform.bootstrap.email}") String bootstrapOperatorEmail) {
+        this.roomService = roomService;
         this.organizationRepository = organizationRepository;
         this.provisioningService = provisioningService;
         this.platformOperatorRepository = platformOperatorRepository;
@@ -119,6 +123,14 @@ public class DevSeedDataRunner implements ApplicationRunner {
         // actually targets.
         facilityService.create("Demo Pharmacy", "DEMO-PH", FacilityType.PHARMACY,
                 "12 Cradle Street, Johannesburg", "+27115550103", "Mon-Fri 08:00-17:00");
+        // Consultation rooms (Settings -> Consultation rooms), so Add New Visit
+        // can send a patient straight to consultation on a fresh setup.
+        for (String room : new String[] {"Consulting Room 1", "Consulting Room 2", "Consulting Room 3"}) {
+            roomService.create(mainClinic.getId(), new ConsultationRoomService.RoomInput(room, null, null, null),
+                    adminUserId);
+        }
+        roomService.create(satelliteClinic.getId(), new ConsultationRoomService.RoomInput("Consulting Room 1", null,
+                null, null), adminUserId);
 
         UUID doctorId = createStaffMember(mainClinic.getId(), "Doctor", "Sipho", "Mahlangu",
                 "EMP-1001", "8501015800083", "s.mahlangu@democlinic.example", "+27821234502",

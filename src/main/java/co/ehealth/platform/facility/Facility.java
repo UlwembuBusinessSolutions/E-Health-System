@@ -51,7 +51,14 @@ public class Facility {
     @Column(name = "daily_appointment_limit")
     private Integer dailyAppointmentLimit;
 
+    // Where this facility's patients are dispensed: null means here, at its
+    // own pharmacy or medicine room; otherwise the facility that dispenses for it.
+    @Column(name = "dispensing_facility_id")
+    private UUID dispensingFacilityId;
+
     public Integer getDailyAppointmentLimit() { return dailyAppointmentLimit; }
+    public UUID getDispensingFacilityId() { return dispensingFacilityId; }
+    void dispenseAt(UUID facilityId) { this.dispensingFacilityId = facilityId; }
     public void setDailyAppointmentLimit(Integer limit) { this.dailyAppointmentLimit = limit; }
 
     protected Facility() {

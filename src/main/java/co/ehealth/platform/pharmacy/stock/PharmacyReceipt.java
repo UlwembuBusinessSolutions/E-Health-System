@@ -73,6 +73,13 @@ public class PharmacyReceipt {
     @Column(name = "reversal_transaction_id")
     private UUID reversalTransactionId;
 
+    // Set when this receipt is a GRN: stock received against a purchase order.
+    @Column(name = "purchase_order_id", updatable = false)
+    private UUID purchaseOrderId;
+
+    @Column(name = "checked_by_name", length = 200, updatable = false)
+    private String checkedByName;
+
     protected PharmacyReceipt() {
     }
 
@@ -91,6 +98,12 @@ public class PharmacyReceipt {
         this.createdByName = createdByName;
         this.createdAt = createdAt;
         this.transactionId = transactionId;
+    }
+
+    /** Makes this receipt the GRN of a purchase order. Only before it is first saved. */
+    void linkToOrder(UUID purchaseOrderId, String checkedByName) {
+        this.purchaseOrderId = purchaseOrderId;
+        this.checkedByName = checkedByName;
     }
 
     public void markReversed(UUID reversalTransactionId, String reversedByName, Instant reversedAt) {
@@ -166,5 +179,13 @@ public class PharmacyReceipt {
 
     public UUID getReversalTransactionId() {
         return reversalTransactionId;
+    }
+
+    public UUID getPurchaseOrderId() {
+        return purchaseOrderId;
+    }
+
+    public String getCheckedByName() {
+        return checkedByName;
     }
 }

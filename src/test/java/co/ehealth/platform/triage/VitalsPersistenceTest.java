@@ -24,9 +24,10 @@ class VitalsPersistenceTest {
             sql.execute("CREATE SCHEMA " + schema);
             try {
                 sql.execute("SET search_path TO " + schema);
-                sql.execute("CREATE TABLE visits(id UUID PRIMARY KEY)");
+                sql.execute("CREATE TABLE visits(id UUID PRIMARY KEY, first_stop VARCHAR(20), consultation_room_id UUID, "
+                        + "CONSTRAINT chk_visits_consultation_room CHECK (TRUE))");
                 sql.execute("INSERT INTO visits VALUES ('" + visitId + "')");
-                for (String migration : new String[]{"V22__triage_assessments.sql", "V23__triage_validation_confirmation.sql", "V25__additional_vitals.sql"}) {
+                for (String migration : new String[]{"V22__triage_assessments.sql", "V23__triage_validation_confirmation.sql", "V25__additional_vitals.sql", "V74__phc_vitals.sql"}) {
                     sql.execute(Files.readString(Path.of("src/main/resources/db/migration/tenant", migration)));
                 }
                 var config = new Configuration().addAnnotatedClass(TriageAssessment.class)
@@ -36,7 +37,7 @@ class VitalsPersistenceTest {
                 try (var factory = config.buildSessionFactory()) {
                     var a = new TriageAssessment(visitId, false, null, ScoringProfile.ADULT, false, 18, 80, 120, 80,
                             37.0, 98, OxygenSupport.ROOM_AIR, null, null, Avpu.ALERT, Mobility.WALKING, 0, "NRS",
-                            "Test observation", false, null, Set.of(), 1, TewsCalculator.SCORING_VERSION,
+                            "Test observation", false, null, Set.of(), 1, "SATS-TEWS-2012",
                             TriageColour.GREEN, TriageColour.GREEN, UUID.randomUUID(), Instant.now(), Instant.now(), UUID.randomUUID().toString());
                     var additional = new AdditionalObservations();
                     additional.traumaPresent = true; additional.weightKg = 72.5; additional.heightCm = 170.0;

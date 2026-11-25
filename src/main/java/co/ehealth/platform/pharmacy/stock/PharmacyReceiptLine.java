@@ -76,6 +76,14 @@ public class PharmacyReceiptLine {
     @Column(name = "cold_box_intact")
     private Boolean coldBoxIntact;
 
+    // Set on a GRN line: the purchase order line it receives, and what the
+    // supplier's invoice charged per pack (the order's pack cost values the stock).
+    @Column(name = "purchase_order_line_id", updatable = false)
+    private UUID purchaseOrderLineId;
+
+    @Column(name = "invoice_pack_cost", precision = 12, scale = 2, updatable = false)
+    private BigDecimal invoicePackCost;
+
     protected PharmacyReceiptLine() {
     }
 
@@ -163,5 +171,19 @@ public class PharmacyReceiptLine {
 
     public Boolean getColdBoxIntact() {
         return coldBoxIntact;
+    }
+
+    /** Ties this line to the purchase order line it receives. Only before it is first saved. */
+    void linkToOrderLine(UUID purchaseOrderLineId, BigDecimal invoicePackCost) {
+        this.purchaseOrderLineId = purchaseOrderLineId;
+        this.invoicePackCost = invoicePackCost;
+    }
+
+    public UUID getPurchaseOrderLineId() {
+        return purchaseOrderLineId;
+    }
+
+    public BigDecimal getInvoicePackCost() {
+        return invoicePackCost;
     }
 }

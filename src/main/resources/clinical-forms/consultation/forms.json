@@ -1,0 +1,2665 @@
+[
+ {
+  "code": "ADULT_MINOR_AILMENTS",
+  "title": "Adult minor ailments",
+  "layout": "SOAP",
+  "audience": {
+   "minAge": 15
+  },
+  "steps": {
+   "subjective": [
+    {
+     "section": "PRESENTING_COMPLAINTS"
+    },
+    {
+     "section": "REFERRAL"
+    }
+   ],
+   "objective": [
+    {
+     "view": "ALLERGIES"
+    },
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_ENDOCRINE"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_UROGENITAL"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "EXAM_MENTAL_STATE"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    },
+    {
+     "section": "PREP_CLINICAL_FORM_INITIATION"
+    },
+    {
+     "section": "REQUIRED_TESTS"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "HEALTH_EDUCATION"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    }
+   ]
+  }
+ },
+ {
+  "code": "CHILD_YOUNG_INFANT",
+  "title": "Child minor ailments 0 to 2 months",
+  "layout": "SOAP",
+  "audience": {
+   "maxMonths": 1
+  },
+  "steps": {
+   "subjective": [
+    {
+     "section": "VISIT_CONFIRMATION"
+    },
+    {
+     "section": "PRE_ASSESSMENT_DETAILS"
+    }
+   ],
+   "objective": [
+    {
+     "section": "INFANT_RISK_FACTORS_DETAILS"
+    },
+    {
+     "section": "HIV_INFECTION_DETAILS"
+    },
+    {
+     "section": "FEEDING_PROBLEMS_AND_POOR_GROWTH_DETAILS"
+    },
+    {
+     "section": "WEIGHT_GAIN_LOSS_CLASSIFICATION"
+    },
+    {
+     "section": "INFANTS_IMMUNIZATION_STATUS"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "OTHER_RISK_FACTORS_AND_PROBLEMS"
+    },
+    {
+     "section": "CAREGIVER_S_HEALTH"
+    },
+    {
+     "section": "CONGENITAL_PROBLEMS"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "REFERRAL_DETAILS"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    }
+   ]
+  },
+  "notYetAvailable": [
+   "A Line Graph",
+   "Congenital Problems Auto-Classification",
+   "Feeding Problems and Poor Growth Auto-Classification",
+   "HIV Information Details Auto-Classification",
+   "Infant Risk Factors Details Auto-Classification"
+  ]
+ },
+ {
+  "code": "CHILD_2M_TO_5Y",
+  "title": "Child management record 2 months to 5 years",
+  "layout": "SOAP",
+  "audience": {
+   "minMonths": 2,
+   "maxAge": 5
+  },
+  "steps": {
+   "subjective": [
+    {
+     "section": "VISIT_CONFIRMATION_DETAILS"
+    },
+    {
+     "section": "CHILD_PROBLEMS_DETAIL"
+    },
+    {
+     "section": "CAREGIVER_S_HEALTH_2"
+    }
+   ],
+   "objective": [
+    {
+     "section": "DANGER_SIGNS_DETAILS"
+    },
+    {
+     "section": "DIARRHOEA_DETAILS"
+    },
+    {
+     "section": "FEVER_DETAILS"
+    },
+    {
+     "section": "MEASLES_DETAILS"
+    },
+    {
+     "section": "EAR_PROBLEM_DETAILS"
+    },
+    {
+     "section": "SORE_THROAT_DETAILS"
+    },
+    {
+     "section": "MALNUTRITION_ASSESSMENT_DETAILS"
+    },
+    {
+     "section": "ANAEMIA_ASSESSMENT_DETAILS"
+    },
+    {
+     "section": "HIV_INFECTION_DETAILS_2"
+    },
+    {
+     "section": "TB_RISK_DETAILS"
+    },
+    {
+     "section": "CHILDS_FEEDING_ASSESSMENT_STATUS"
+    },
+    {
+     "section": "IMMUNIZATIONS_STATUS_GIVE_ROUTINE_TREATMENTS"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "ASSESSMENT_DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "FEEDING_ADVICE_REQUIRED_DETAILS"
+    },
+    {
+     "section": "ADVICE_DETAILS"
+    },
+    {
+     "section": "REFERRAL_DETAILS"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    }
+   ]
+  },
+  "notYetAvailable": [
+   "Anaemia Assessment Auto-Classification Details",
+   "Danger Signs Auto-Classification",
+   "Diarrhoea Details Auto-Classification",
+   "Ear Problem Auto-Classification",
+   "HIV Infection Details",
+   "Malnutrition Assessment Auto-Classification",
+   "Measles Assessment Auto-Classification",
+   "Sore Throat Auto-Classification",
+   "TB Risk Auto-Classification Details",
+   "Weight for Age chart ( )",
+   "Weight for Height chart ( )"
+  ]
+ },
+ {
+  "code": "CHILD_6_TO_15Y",
+  "title": "Clinical management record 6 to 15 years",
+  "layout": "SOAP",
+  "audience": {
+   "minAge": 6,
+   "maxAge": 14
+  },
+  "steps": {
+   "subjective": [
+    {
+     "section": "PATIENT_HISTORY"
+    }
+   ],
+   "objective": [
+    {
+     "section": "VISIT_DETAILS"
+    },
+    {
+     "view": "VITALS"
+    },
+    {
+     "section": "BASIC_SCREENING_INFORMATION"
+    },
+    {
+     "section": "HIV_INFORMATION"
+    },
+    {
+     "section": "TB_INFORMATION"
+    },
+    {
+     "section": "ADHERENCE_TO_MEDICATION"
+    },
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_ENDOCRINE"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_UROGENITAL"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "REQUIRED_TESTS"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "ASSESSMENT_DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "HEALTH_EDUCATION"
+    },
+    {
+     "section": "FOLLOW_UP"
+    },
+    {
+     "section": "REFERRAL_CONFIRMATION"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    }
+   ]
+  },
+  "notYetAvailable": [
+   "School Confirmation"
+  ]
+ },
+ {
+  "code": "CONFIRMATION_OF_PREGNANCY",
+  "title": "Confirmation of pregnancy",
+  "layout": "SOAP",
+  "audience": {
+   "minAge": 10,
+   "sex": "FEMALE"
+  },
+  "steps": {
+   "subjective": [
+    {
+     "section": "PATIENT_MEDICAL_HISTORY_INFORMATION"
+    },
+    {
+     "section": "RISK_SCREENING_DETAILS"
+    }
+   ],
+   "objective": [
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_ENDOCRINE"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_UROGENITAL"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "EXAM_MENTAL_STATE"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "HEALTH_EDUCATIONAL_DETAILS"
+    },
+    {
+     "section": "REFERRAL_DETAILS"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    }
+   ]
+  }
+ },
+ {
+  "code": "FAMILY_PLANNING",
+  "title": "Family planning",
+  "layout": "SOAP",
+  "audience": {
+   "minAge": 15
+  },
+  "steps": {
+   "subjective": [
+    {
+     "section": "SURGICAL_HISTORY"
+    },
+    {
+     "section": "SEXUAL_REPRODUCTIVE_HEALTH_HISTORY"
+    }
+   ],
+   "objective": [
+    {
+     "view": "ALLERGIES"
+    },
+    {
+     "section": "MEDICAL_CONDITIONS"
+    },
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_ENDOCRINE"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_UROGENITAL"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "EXAM_MENTAL_STATE"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "CONTRACEPTIVE_DETAILS"
+    },
+    {
+     "section": "HEALTH_EDUCATIONAL_DETAILS_2"
+    },
+    {
+     "section": "REQUIRED_TESTS"
+    },
+    {
+     "section": "REFERRAL_DETAILS_2"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    }
+   ]
+  }
+ },
+ {
+  "code": "UNIVERSAL_TEST_AND_TREAT",
+  "title": "Universal test and treat",
+  "layout": "SOAP",
+  "steps": {
+   "subjective": [
+    {
+     "section": "HIV_POST_TEST_COUNSELLING_DETAILS"
+    }
+   ],
+   "objective": [
+    {
+     "section": "TB_SCREENING_DETAILS"
+    },
+    {
+     "section": "SOCIAL_ASSISTANCE"
+    },
+    {
+     "section": "PRE_ART_COUNSELLING"
+    },
+    {
+     "section": "PSYCHO_SOCIAL_READINESS"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "HIV_CONFIRMATION"
+    }
+   ],
+   "plan": [
+    {
+     "section": "HIV_POST_TEST_COUNSELLING_DETAILS_2"
+    },
+    {
+     "section": "REFERRAL_DETAILS"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    }
+   ]
+  }
+ },
+ {
+  "code": "ADULT_ART_INITIATION",
+  "title": "Adult ART initiation",
+  "layout": "SOAP",
+  "audience": {
+   "minAge": 15
+  },
+  "steps": {
+   "subjective": [
+    {
+     "section": "LAB_INVESTIGATIONS"
+    }
+   ],
+   "objective": [
+    {
+     "section": "ART_SUMMARY_DETAILS"
+    },
+    {
+     "section": "MEDICAL_HISTORY"
+    },
+    {
+     "section": "TB_SCREENING_DETAILS_2"
+    },
+    {
+     "section": "PRIOR_HAART_HISTORY"
+    },
+    {
+     "section": "LONGITUDINAL_RECORD"
+    },
+    {
+     "section": "WHO_CLINICAL_STAGING"
+    },
+    {
+     "section": "REPRODUCTIVE_HEALTH_DETAILS"
+    },
+    {
+     "section": "NUTRITIONAL_SCREEN"
+    },
+    {
+     "section": "THE_CLINICAL_FACTORS_INFLUENCING_THE_REGIMEN_CHOICE"
+    },
+    {
+     "section": "BASELINE_SAFETY_BLOOD_RESULTS"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    },
+    {
+     "section": "EXAM_MENTAL_STATE"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_ENT"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "DIAGNOSIS_DETAILS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "ADDITIONAL_CLINICAL_NOTES"
+    },
+    {
+     "section": "HEALTH_EDUCATIONAL_DETAILS_3"
+    },
+    {
+     "section": "REFERRAL"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    }
+   ]
+  },
+  "notYetAvailable": [
+   "Baseline Safety Blood Results"
+  ]
+ },
+ {
+  "code": "ADULT_ART_FOLLOW_UP",
+  "title": "Adult on ART follow-up visit",
+  "layout": "SOAP",
+  "audience": {
+   "minAge": 15
+  },
+  "steps": {
+   "subjective": [
+    {
+     "section": "LONGITUDINAL_RECORD_2"
+    }
+   ],
+   "objective": [
+    {
+     "section": "HISTORY_INFORMATION"
+    },
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "section": "EYE_EXAMINATION"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_ENDOCRINE"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_UROGENITAL"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "EXAM_MENTAL_STATE"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "ASSESSMENT_DETAILS"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "DIAGNOSIS_2"
+    }
+   ],
+   "plan": [
+    {
+     "section": "HEALTH_EDUCATIONAL_DETAILS_4"
+    },
+    {
+     "section": "ADHERENCE_COUNSELING_DETAILS"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    }
+   ]
+  }
+ },
+ {
+  "code": "CHILD_ART_INITIATION",
+  "title": "Child ART initiation (0 to 15 years)",
+  "layout": "SOAP",
+  "audience": {
+   "maxAge": 14
+  },
+  "steps": {
+   "subjective": [
+    {
+     "section": "REFERRAL_CONFIRMATION_2"
+    },
+    {
+     "section": "PATIENT_DETAILS"
+    },
+    {
+     "section": "HIV_INFENCTION_CONFIRMATION"
+    },
+    {
+     "section": "ART_INITIATION_DETAILS"
+    },
+    {
+     "section": "STATUS_DISCLOSURE"
+    },
+    {
+     "section": "IMMUNIZATION_STATUS"
+    },
+    {
+     "section": "MEDICAL_HISTORY_2"
+    },
+    {
+     "section": "ART_TRANSFER_IN_AND_TRANSFER_OUT"
+    },
+    {
+     "section": "TB_SCREENING"
+    },
+    {
+     "section": "TB_FEATURES"
+    },
+    {
+     "section": "TB_CLASSIFICATION"
+    },
+    {
+     "section": "PREVIOUS_TB_HISTORY"
+    },
+    {
+     "section": "TB_SCREENING_OUTCOME"
+    },
+    {
+     "section": "REPRODUCTIVE_HEALTH_DETAILS_2"
+    },
+    {
+     "section": "ALTERNATIVE_PRIMARY_CAREGIVER_INFORMATION"
+    },
+    {
+     "section": "SOCIAL_RECORD_INFORMATION"
+    },
+    {
+     "section": "FACTORS_INFLUENCING_ARV_CHOICE"
+    },
+    {
+     "section": "PROBLEM_LIST"
+    }
+   ],
+   "objective": [
+    {
+     "section": "LONGITUDINAL_RECORD_3"
+    },
+    {
+     "view": "ALLERGIES"
+    },
+    {
+     "section": "TB_TESTING"
+    },
+    {
+     "section": "WHO_STAGING"
+    },
+    {
+     "section": "MATERNAL_HEALTH_INFORMATION"
+    },
+    {
+     "section": "PRE_ART_COUNSELLING_INFORMATION"
+    },
+    {
+     "section": "PRE_ASSESSMENT_DETAILS_2"
+    },
+    {
+     "section": "BASELINE_LABORATORY_INVESTIGATIONS"
+    },
+    {
+     "section": "BASELINE_LABORATORY_INVESTIGATIONS_2"
+    },
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_ENDOCRINE"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_UROGENITAL"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "EXAM_MENTAL_STATE"
+    },
+    {
+     "section": "BASELINE_NUTRITIONAL_INFORMATION"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "ART_READINESS_CHECKLIST"
+    },
+    {
+     "section": "REFERRALS_CONFIRMATION"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    }
+   ]
+  },
+  "notYetAvailable": [
+   "A Growth Chart",
+   "Print Transfer Summary"
+  ]
+ },
+ {
+  "code": "CHILD_ART_FOLLOW_UP",
+  "title": "Child on ART follow-up visit",
+  "layout": "SOAP",
+  "audience": {
+   "maxAge": 14
+  },
+  "steps": {
+   "subjective": [
+    {
+     "section": "LONGITUDINAL_RECORD_4"
+    },
+    {
+     "section": "VISIT_CONFIRMATION"
+    },
+    {
+     "section": "GENERAL_HISTORY_INFORMATION"
+    }
+   ],
+   "objective": [
+    {
+     "section": "PSYCHOSOCIAL_STATUS"
+    },
+    {
+     "section": "NUTRITIONAL_ASSESSMENT_INFORMATION"
+    },
+    {
+     "section": "DANGER_SIGNS"
+    },
+    {
+     "section": "SYMPTOMS_PROBLEMS"
+    },
+    {
+     "section": "TB_SCREEN_DETAILS"
+    },
+    {
+     "section": "MONITOR_ARV_TREATMENT"
+    },
+    {
+     "section": "PROBLEM_LIST"
+    },
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_ENDOCRINE"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_UROGENITAL"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "EXAM_MENTAL_STATE"
+    },
+    {
+     "section": "LABORATORY_INVESTIGATIONS"
+    },
+    {
+     "section": "BASELINE_LABORATORY_INVESTIGATIONS_2"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "REQUIRED_INVESTIGATIONS"
+    },
+    {
+     "section": "COUNSELLING_INFORMATION"
+    },
+    {
+     "section": "REFERRALS_CONFIRMATION_2"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    }
+   ]
+  },
+  "notYetAvailable": [
+   "Intake Chart",
+   "Scan Test Barcode"
+  ]
+ },
+ {
+  "code": "TB_DS_INITIATION",
+  "title": "TB rifampicin susceptible treatment record (initiation)",
+  "layout": "SOAP",
+  "audience": {
+   "minAge": 15
+  },
+  "steps": {
+   "subjective": [
+    {
+     "section": "SOURCE_OF_PATIENT_INFORMATION"
+    },
+    {
+     "section": "PATIENT_CATEGORY"
+    },
+    {
+     "section": "TREATMENT_REGIMEN_TB"
+    },
+    {
+     "section": "MEDICAL_HISTORY_3"
+    },
+    {
+     "section": "LIFESTYLE_RISK_FACTORS"
+    }
+   ],
+   "objective": [
+    {
+     "section": "GW17_5_NOTIFICATION_INFORMATION"
+    },
+    {
+     "view": "VITALS"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "HIV_INFORMATION_2"
+    },
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_ENDOCRINE"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_UROGENITAL"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "EXAM_MENTAL_STATE"
+    },
+    {
+     "section": "REQUIRED_TESTS"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "CLASSIFICATION_OF_DISEASE"
+    },
+    {
+     "section": "DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "HEALTH_EDUCATIONAL_DETAILS_5"
+    },
+    {
+     "section": "REFERRAL_CONFIRMATION_3"
+    },
+    {
+     "section": "TREATMENT_SUPERVISOR_DETAILS"
+    },
+    {
+     "section": "HOUSEHOLD_CONTACTS"
+    },
+    {
+     "section": "TREATMENT_OUTCOMES_INFORMATION"
+    },
+    {
+     "section": "MOVED_TRANSFERRED_OUT"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    }
+   ]
+  },
+  "notYetAvailable": [
+   "Continuous Phase TB Chart",
+   "Intake Chart",
+   "Intensive Phase TB Chart"
+  ]
+ },
+ {
+  "code": "TB_DS_FOLLOW_UP",
+  "title": "TB rifampicin susceptible treatment record (follow-up)",
+  "layout": "SOAP",
+  "audience": {
+   "minAge": 15
+  },
+  "steps": {
+   "subjective": [
+    {
+     "section": "PATIENT_HISTORY_2"
+    },
+    {
+     "section": "HIV_INFORMATION_3"
+    },
+    {
+     "section": "TB_INFORMATION_2"
+    }
+   ],
+   "objective": [
+    {
+     "view": "VITALS"
+    },
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_ENDOCRINE"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_UROGENITAL"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "EXAM_MENTAL_STATE"
+    },
+    {
+     "section": "LABORATORY_INVESTIGATIONS_2"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "REQUIRED_TESTS"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "PROGRESS_NOTES"
+    },
+    {
+     "section": "HEALTH_EDUCATIONAL_DETAILS_6"
+    },
+    {
+     "section": "REFERRAL_CONFIRMATION_3"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    }
+   ]
+  },
+  "notYetAvailable": [
+   "Continuous Phase TB Chart",
+   "Intake Chart"
+  ]
+ },
+ {
+  "code": "TB_DR_INITIATION",
+  "title": "Drug resistant TB treatment record (initiation)",
+  "layout": "SOAP",
+  "audience": {
+   "minAge": 15
+  },
+  "steps": {
+   "subjective": [
+    {
+     "section": "SOURCE_OF_PATIENT_INFORMATION_2"
+    },
+    {
+     "section": "TYPE_OF_DR_TB"
+    },
+    {
+     "section": "PREVIOUS_DRUG_HISTORY"
+    },
+    {
+     "section": "PATIENT_CATEGORY_2"
+    },
+    {
+     "section": "PREVIOUS_TB_TREATMENT_EPISODES"
+    },
+    {
+     "section": "MEDICAL_HISTORY_4"
+    },
+    {
+     "section": "HIV_INFORMATION_4"
+    },
+    {
+     "section": "SOCIAL_PROFILE_DETAILS"
+    }
+   ],
+   "objective": [
+    {
+     "view": "VITALS"
+    },
+    {
+     "section": "NOTIFICATION_INFORMATION"
+    },
+    {
+     "section": "BASELINE_OBSERVATION"
+    },
+    {
+     "section": "FURTHER_TESTING"
+    },
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_ENDOCRINE"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_UROGENITAL"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "EXAM_MENTAL_STATE"
+    },
+    {
+     "section": "REQUIRED_TESTS"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "CHEST_X_RAY_DETAILS"
+    },
+    {
+     "section": "DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "CLOSE_CONTACTS"
+    },
+    {
+     "section": "COUNSELLING_SESSIONS"
+    },
+    {
+     "section": "COUNSELLOR_SIGNATURE"
+    },
+    {
+     "section": "HEALTH_EDUCATIONAL_DETAILS_7"
+    },
+    {
+     "section": "REFERRAL_CONFIRMATION_4"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    },
+    {
+     "section": "MOVED_TRANSFERRED_OUT_2"
+    },
+    {
+     "section": "TREATMENT_OUTCOME_INFORMATION"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    }
+   ]
+  },
+  "notYetAvailable": [
+   "Bedaquiline Regimen Phase Chart",
+   "Chest Chart",
+   "Intake Chart",
+   "Print Counselling Sessions",
+   "Scan Counselling Sessions"
+  ]
+ },
+ {
+  "code": "TB_DR_FOLLOW_UP",
+  "title": "Drug resistant TB treatment record (follow-up)",
+  "layout": "SOAP",
+  "audience": {
+   "minAge": 15
+  },
+  "steps": {
+   "subjective": [
+    {
+     "section": "PATIENT_HISTORY_2"
+    },
+    {
+     "section": "TB_INFORMATION_3"
+    }
+   ],
+   "objective": [
+    {
+     "view": "VITALS"
+    },
+    {
+     "section": "HIV_INFORMATION_3"
+    },
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_ENDOCRINE"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_UROGENITAL"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "EXAM_MENTAL_STATE"
+    },
+    {
+     "section": "REQUIRED_TESTS"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "PROGRESS_NOTES"
+    },
+    {
+     "section": "HEALTH_EDUCATIONAL_DETAILS_8"
+    },
+    {
+     "section": "REFERRAL_CONFIRMATION_5"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    }
+   ]
+  }
+ },
+ {
+  "code": "TB_DS_RESULTS",
+  "title": "TB rifampicin susceptible treatment results",
+  "layout": "LIST",
+  "audience": {
+   "minAge": 15
+  },
+  "items": [
+   {
+    "section": "GENEXPERT_RESULTS"
+   },
+   {
+    "section": "LINE_PROBE_ASSAY_LPA_RESULTS"
+   },
+   {
+    "section": "TB_CULTURE_RESULTS"
+   },
+   {
+    "section": "SMEAR_MICROSCOPY_RESULTS"
+   },
+   {
+    "section": "OTHER_DIAGNOSTIC_RESULTS"
+   },
+   {
+    "section": "PROGRESS_NOTES"
+   }
+  ]
+ },
+ {
+  "code": "TB_DR_RESULTS",
+  "title": "Drug resistant TB treatment results",
+  "layout": "LIST",
+  "audience": {
+   "minAge": 15
+  },
+  "items": [
+   {
+    "section": "GENEXPERT_RESULTS"
+   },
+   {
+    "section": "LPA_DRUG_SUSCEPTIBILITY_RESULTS"
+   },
+   {
+    "section": "LABORATORY_RESULT_MONITORING_SHEET"
+   },
+   {
+    "section": "PROGRESS_NOTES"
+   }
+  ],
+  "notYetAvailable": [
+   "Drug Susceptibility Test Results",
+   "Laboratory Result Monitoring Sheet",
+   "Pre-treatment Smear Microscopy Results",
+   "Pre-treatment TB Culture Results",
+   "Scan Test Barcode"
+  ]
+ },
+ {
+  "code": "NCD_MANAGEMENT",
+  "title": "NCDs management record",
+  "layout": "SOAP",
+  "steps": {
+   "subjective": [
+    {
+     "section": "SURGICAL_HISTORY_2"
+    },
+    {
+     "section": "SEXUAL_REPRODUCTIVE_MALES"
+    }
+   ],
+   "objective": [
+    {
+     "view": "ALLERGIES"
+    },
+    {
+     "section": "PATIENT_HISTORY_3"
+    },
+    {
+     "section": "BASIC_SCREENING_INFORMATION_2"
+    },
+    {
+     "section": "HIV_INFORMATION_5"
+    },
+    {
+     "section": "TB_INFORMATION_4"
+    },
+    {
+     "section": "LABORATORY_INVESTIGATIONS_3"
+    },
+    {
+     "section": "GENERATE_CALCULATE_SEVERITY_SCORE"
+    },
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_ENDOCRINE"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_UROGENITAL"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "EXAM_MENTAL_STATE"
+    },
+    {
+     "section": "REQUIRED_TESTS"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "ASSESSMENT_DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "HEALTH_EDUCATIONAL_DETAILS_9"
+    },
+    {
+     "section": "REFERRAL_CONFIRMATION_5"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    }
+   ]
+  }
+ },
+ {
+  "code": "MENTAL_HEALTH",
+  "title": "Secondary mental health management",
+  "layout": "SOAP",
+  "steps": {
+   "subjective": [
+    {
+     "section": "SURGICAL_HISTORY_3"
+    },
+    {
+     "section": "SEXUAL_REPRODUCTIVE_MALES_2"
+    },
+    {
+     "section": "PATIENT_HISTORY_3"
+    }
+   ],
+   "objective": [
+    {
+     "view": "VITALS"
+    },
+    {
+     "view": "ALLERGIES"
+    },
+    {
+     "section": "BASIC_SCREENING_INFORMATION_3"
+    },
+    {
+     "section": "HIV_INFORMATION_5"
+    },
+    {
+     "section": "TB_INFORMATION_4"
+    },
+    {
+     "section": "LABORATORY_INVESTIGATIONS_3"
+    },
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_ENDOCRINE"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_UROGENITAL"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "EXAM_MENTAL_STATE"
+    },
+    {
+     "section": "REQUIRED_TESTS"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "HEALTH_EDUCATIONAL_DETAILS_10"
+    },
+    {
+     "section": "REFERRAL_CONFIRMATION_6"
+    },
+    {
+     "section": "ASSESSMENT_NOTES"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    }
+   ]
+  },
+  "notYetAvailable": [
+   "Attach Referral Transfer Form",
+   "Referral Tranfer Form"
+  ]
+ },
+ {
+  "code": "ANTENATAL_CARE",
+  "title": "Antenatal care record",
+  "layout": "SOAP",
+  "audience": {
+   "minAge": 10,
+   "sex": "FEMALE"
+  },
+  "steps": {
+   "subjective": [
+    {
+     "section": "PREVIOUS_ADMISSIONS_IN_CURRENT_PREGNANCY"
+    },
+    {
+     "section": "OBSTETRIC_AND_GYNAECOLOGICAL_HISTORY"
+    },
+    {
+     "section": "MEDICAL_GENERAL_HISTORY"
+    },
+    {
+     "section": "ANTENATAL_DELIVERY_PLAN"
+    },
+    {
+     "section": "LNMP_ULTRASOUND_DETAILS"
+    },
+    {
+     "section": "LIFESTYLE_COUNSELLING"
+    },
+    {
+     "section": "INFANT_FEEDING_PLAN"
+    },
+    {
+     "section": "BANC_PLUS_CHECK_LIST_FIRST_VISIT"
+    },
+    {
+     "section": "GESTATIONAL_AGE"
+    },
+    {
+     "view": "ALLERGIES"
+    },
+    {
+     "view": "VITALS"
+    },
+    {
+     "section": "PATIENT_HISTORY_4"
+    },
+    {
+     "section": "HIV_INFORMATION_6"
+    },
+    {
+     "section": "TB_INFORMATION_5"
+    },
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "section": "REQUIRED_TESTS"
+    }
+   ],
+   "objective": [
+    {
+     "section": "EXAMINATION_DETAILS"
+    },
+    {
+     "section": "VIGINAL_EXAMINATION"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_ENDOCRINE"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_UROGENITAL"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "EXAM_MENTAL_STATE"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "INVESTIGATIONS"
+    },
+    {
+     "section": "OTHER_INVESTIGATIONS_PROTOCOLS"
+    },
+    {
+     "section": "BANC_PLUS_CHECK_LIST_FOLLOW_UP_VISIT"
+    },
+    {
+     "section": "BANK_PLUS_CLINIC_CHECKLIST_CLASSIFYING_FIRST_VISIT"
+    },
+    {
+     "section": "DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "HEALTH_EDUCATIONAL_DETAILS_11"
+    },
+    {
+     "section": "FOLLOW_UP"
+    },
+    {
+     "section": "REFERRAL_FROM_SISTER_TO_DOCTOR"
+    },
+    {
+     "section": "ANTENATAL_CARD_FORM"
+    },
+    {
+     "section": "ANTENATAL_CARD_FORM_2"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    }
+   ]
+  },
+  "notYetAvailable": [
+   "Future Contraception",
+   "Print Antenatal Card"
+  ]
+ },
+ {
+  "code": "POSTNATAL_CARE",
+  "title": "Postnatal care record",
+  "layout": "SOAP",
+  "steps": {
+   "subjective": [
+    {
+     "section": "DELIVERY_SUMMARY"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "PATIENT_HISTORY_5"
+    },
+    {
+     "section": "IMMUNISATION_DETAILS"
+    },
+    {
+     "section": "ADDITIONAL_IMMUNISATIONS"
+    },
+    {
+     "section": "VITAMIN_A_SUPPLEMENTATION"
+    },
+    {
+     "section": "ADDITIONAL_VITAMIN_A_DOSES"
+    },
+    {
+     "section": "VITAL_INFANT"
+    }
+   ],
+   "objective": [
+    {
+     "section": "VISIT_DETAILS_2"
+    },
+    {
+     "view": "VITALS"
+    },
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "IMMUNISATIONS_CHILD"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "CURRENT_MEDICATION"
+    },
+    {
+     "section": "DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "INVESTIGATIONS_2"
+    },
+    {
+     "section": "REFERRAL_CONFIRMATION_7"
+    },
+    {
+     "section": "FOLLOW_UP"
+    },
+    {
+     "section": "HEALTH_EDUCATIONAL_DETAILS_12"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    }
+   ]
+  },
+  "notYetAvailable": [
+   "Basic Screening Classifications Summary"
+  ]
+ },
+ {
+  "code": "REPRODUCTIVE_HEALTH",
+  "title": "Reproductive health record",
+  "layout": "SOAP",
+  "steps": {
+   "subjective": [
+    {
+     "section": "PATIENT_HISTORY_6"
+    },
+    {
+     "section": "HIV_INFORMATION_6"
+    },
+    {
+     "section": "TB_INFORMATION_5"
+    }
+   ],
+   "objective": [
+    {
+     "view": "ALLERGIES"
+    },
+    {
+     "view": "VITALS"
+    },
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_ENDOCRINE"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_UROGENITAL"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "EXAM_MENTAL_STATE"
+    },
+    {
+     "section": "REQUIRED_TESTS"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "HEALTH_EDUCATIONAL_DETAILS_5"
+    },
+    {
+     "section": "FOLLOW_UP"
+    },
+    {
+     "section": "REFERRAL_CONFIRMATION_8"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    }
+   ]
+  }
+ },
+ {
+  "code": "WELL_BABY",
+  "title": "Well-baby visit",
+  "layout": "SOAP",
+  "audience": {
+   "maxAge": 14
+  },
+  "steps": {
+   "subjective": [
+    {
+     "section": "SOCIAL_PROFILE"
+    },
+    {
+     "section": "BIRTH_HISTORY_0_1_YEAR"
+    },
+    {
+     "section": "CHRONIC_HEALTH_CONDITIONS"
+    },
+    {
+     "section": "SURGICAL_HISTORY_4"
+    },
+    {
+     "section": "PATIENT_PROFILE_ANNUAL_REVIEW_CHILD"
+    },
+    {
+     "section": "IMMUNISATION_DETAILS_2"
+    },
+    {
+     "section": "ADDITIONAL_IMMUNISATIONS_2"
+    },
+    {
+     "section": "VITAMIN_A_SUPPLEMENTATION"
+    },
+    {
+     "section": "ADDITIONAL_VITAMIN_A_DOSES_2"
+    },
+    {
+     "section": "IMMUNISATIONS_CHILD_2"
+    }
+   ],
+   "objective": [
+    {
+     "view": "ALLERGIES"
+    },
+    {
+     "section": "LIFESTYLE_RISK_FACTORS_AGE_10_15_YEARS"
+    },
+    {
+     "section": "DEVELOPMENTAL_SCREENING"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "WELL_CHILD_VISIT_NOTES"
+    },
+    {
+     "section": "DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "HEALTH_EDUCATIONAL_DETAILS_13"
+    },
+    {
+     "section": "FOLLOW_UP"
+    },
+    {
+     "section": "REFERRAL_INFORMATION"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    }
+   ]
+  },
+  "notYetAvailable": [
+   "Height Over Age Growth Chart",
+   "Patient Profile Annual Review Summary Details",
+   "Weight Over Age Growth Chart"
+  ]
+ },
+ {
+  "code": "PMTCT",
+  "title": "Prevention of mother to child transmission",
+  "layout": "LIST",
+  "items": [
+   {
+    "section": "REFERRAL"
+   },
+   {
+    "section": "ART_SUMMARY_DETAILS"
+   },
+   {
+    "section": "MEDICAL_HISTORY"
+   },
+   {
+    "section": "LONGITUDINAL_RECORD_2"
+   },
+   {
+    "section": "PROGRESS_NOTES"
+   }
+  ]
+ },
+ {
+  "code": "ASTHMA",
+  "title": "Asthma",
+  "layout": "SOAP",
+  "steps": {
+   "subjective": [
+    {
+     "section": "PRESENTING_COMPLAINTS"
+    }
+   ],
+   "objective": [
+    {
+     "view": "ALLERGIES"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_ENDOCRINE"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_UROGENITAL"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "EXAM_MENTAL_STATE"
+    },
+    {
+     "section": "REQUIRED_TESTS"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "HEALTH_EDUCATION"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    },
+    {
+     "section": "FOLLOW_UP"
+    },
+    {
+     "section": "REFERRAL"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    }
+   ]
+  }
+ },
+ {
+  "code": "HYPERTENSION",
+  "title": "Hypertension",
+  "layout": "SOAP",
+  "steps": {
+   "subjective": [
+    {
+     "section": "PRESENTING_COMPLAINTS"
+    }
+   ],
+   "objective": [
+    {
+     "view": "ALLERGIES"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_ENDOCRINE"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_UROGENITAL"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "EXAM_MENTAL_STATE"
+    },
+    {
+     "section": "REQUIRED_TESTS"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "HEALTH_EDUCATION"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    },
+    {
+     "section": "FOLLOW_UP"
+    },
+    {
+     "section": "REFERRAL"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    }
+   ]
+  }
+ },
+ {
+  "code": "DIABETES_MELLITUS",
+  "title": "Diabetes mellitus",
+  "layout": "SOAP",
+  "steps": {
+   "subjective": [
+    {
+     "section": "PRESENTING_COMPLAINTS"
+    }
+   ],
+   "objective": [
+    {
+     "view": "ALLERGIES"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_ENDOCRINE"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_UROGENITAL"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "EXAM_MENTAL_STATE"
+    },
+    {
+     "section": "REQUIRED_TESTS"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "HEALTH_EDUCATION"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    },
+    {
+     "section": "FOLLOW_UP"
+    },
+    {
+     "section": "REFERRAL"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    }
+   ]
+  }
+ },
+ {
+  "code": "EPILEPSY",
+  "title": "Epilepsy",
+  "layout": "SOAP",
+  "steps": {
+   "subjective": [
+    {
+     "section": "PRESENTING_COMPLAINTS"
+    }
+   ],
+   "objective": [
+    {
+     "view": "ALLERGIES"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_ENDOCRINE"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_UROGENITAL"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "EXAM_MENTAL_STATE"
+    },
+    {
+     "section": "REQUIRED_TESTS"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "HEALTH_EDUCATION"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    },
+    {
+     "section": "FOLLOW_UP"
+    },
+    {
+     "section": "REFERRAL"
+    },
+    {
+     "section": "LAB_INVESTIGATIONS"
+    }
+   ]
+  }
+ },
+ {
+  "code": "GENERAL_CONSULTATION",
+  "title": "General consultation",
+  "layout": "SOAP",
+  "steps": {
+   "subjective": [
+    {
+     "section": "PRESENTING_COMPLAINTS"
+    }
+   ],
+   "objective": [
+    {
+     "section": "GENERAL_INFORMATION"
+    },
+    {
+     "view": "VITALS"
+    },
+    {
+     "view": "ALLERGIES"
+    },
+    {
+     "section": "JACCOL"
+    },
+    {
+     "section": "EXAM_EYES"
+    },
+    {
+     "section": "EXAM_ENT"
+    },
+    {
+     "section": "EXAM_ENDOCRINE"
+    },
+    {
+     "section": "EXAM_RESPIRATORY"
+    },
+    {
+     "section": "EXAM_CARDIOVASCULAR"
+    },
+    {
+     "section": "EXAM_BREAST"
+    },
+    {
+     "section": "EXAM_GASTROINTESTINAL"
+    },
+    {
+     "section": "EXAM_SKIN"
+    },
+    {
+     "section": "EXAM_CNS"
+    },
+    {
+     "section": "EXAM_UROGENITAL"
+    },
+    {
+     "section": "EXAM_MENTAL_STATE"
+    },
+    {
+     "section": "EXAM_MUSCULOSKELETAL"
+    }
+   ],
+   "assessment": [
+    {
+     "section": "DIAGNOSIS"
+    }
+   ],
+   "plan": [
+    {
+     "section": "LAB_INVESTIGATIONS"
+    },
+    {
+     "section": "HEALTH_EDUCATION"
+    },
+    {
+     "section": "REFERRAL"
+    },
+    {
+     "section": "FOLLOW_UP"
+    },
+    {
+     "section": "PROGRESS_NOTES"
+    }
+   ]
+  }
+ }
+]

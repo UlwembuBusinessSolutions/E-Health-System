@@ -1,13 +1,16 @@
 package co.ehealth.platform.pharmacy.register;
 
+import co.ehealth.platform.core.audit.AuditLogService;
 import co.ehealth.platform.pharmacy.stock.DrugSchedule;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static co.ehealth.platform.pharmacy.register.RegisterTestFixtures.ACTOR;
 import static co.ehealth.platform.pharmacy.register.RegisterTestFixtures.CLOCK;
@@ -17,8 +20,10 @@ import static co.ehealth.platform.pharmacy.register.RegisterTestFixtures.entry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -32,15 +37,20 @@ class ScheduleRegisterDayCloseTest {
     private final ScheduleDayCloseRepository dayCloseRepository = mock(ScheduleDayCloseRepository.class);
     private final ScheduledProductLookup scheduledProducts = mock(ScheduledProductLookup.class);
     private final FacilityBusinessDay businessDay = mock(FacilityBusinessDay.class);
+    private final AuditLogService auditLogService = mock(AuditLogService.class);
     private final ScheduleDayCloseService service = new ScheduleDayCloseService(entryRepository, dayCloseRepository,
-            mock(RegisterProductLockRepository.class), scheduledProducts, businessDay, CLOCK);
+            mock(RegisterProductLockRepository.class), scheduledProducts, businessDay, auditLogService, CLOCK);
 
     ScheduleRegisterDayCloseTest() {
         when(businessDay.today(FACILITY_ID)).thenReturn(TODAY);
         when(businessDay.windowOf(FACILITY_ID, TODAY)).thenReturn(new FacilityBusinessDay.Window(
                 Instant.parse("2026-10-03T22:00:00Z"), Instant.parse("2026-10-04T22:00:00Z")));
         when(scheduledProducts.scheduleOf(PRODUCT_ID)).thenReturn(Optional.of(DrugSchedule.S5));
-        when(dayCloseRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(dayCloseRepository.save(any())).thenAnswer(invocation -> {
+            ScheduleDayClose close = invocation.getArgument(0);
+            ReflectionTestUtils.setField(close, "id", UUID.randomUUID());
+            return close;
+        });
     }
 
     // Opening 10 (from yesterday), then +5 received, -7 dispensed, -1
@@ -126,6 +136,12 @@ class ScheduleRegisterDayCloseTest {
         assertEquals(-2L, saved.getValue().getVariance());
         assertEquals("Two tablets spilled", saved.getValue().getVarianceReason());
         assertEquals("Thandi Nkosi", saved.getValue().getClosedByName());
+
+        ArgumentCaptor<String> details = ArgumentCaptor.forClass(String.class);
+        verify(auditLogService).append(eq(ACTOR.id()), eq(FACILITY_ID), eq("SCHEDULE_REGISTER_DAY_SIGNED_OFF"),
+                eq("ScheduleDayClose"), eq(saved.getValue().getId().toString()), isNull(), details.capture());
+        assertTrue(details.getValue().contains("\"variance\":-2"));
+        assertTrue(details.getValue().contains("\"varianceReason\":\"Two tablets spilled\""));
     }
 
     @Test
@@ -136,6 +152,7 @@ class ScheduleRegisterDayCloseTest {
 
         assertThrows(RegisterDayClosedException.class, () -> service.close(closeWith(8, null), ACTOR.id(), ACTOR.name()));
         verify(dayCloseRepository, never()).save(any());
+        verify(auditLogService, never()).append(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test

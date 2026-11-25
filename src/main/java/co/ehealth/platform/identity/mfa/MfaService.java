@@ -209,6 +209,7 @@ public class MfaService {
             plain.add(sb.substring(0, 4) + "-" + sb.substring(4, 8) + "-" + sb.substring(8));
             recoveryRepository.save(new MfaRecoveryCode(userId, hash(sb.toString()), now));
         }
+        audit(userId, "MFA_RECOVERY_CODES_REGENERATED");
         return plain;
     }
 

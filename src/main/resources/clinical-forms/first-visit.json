@@ -1,0 +1,1494 @@
+[
+  {
+    "code": "SOCIAL_PROFILE_ADULT",
+    "group": "FIRST_VISIT",
+    "title": "Social profile (adult)",
+    "audience": {
+      "minAge": 16
+    },
+    "sections": [
+      {
+        "title": "Employment",
+        "fields": [
+          {
+            "key": "employmentType",
+            "label": "Type of employment",
+            "type": "CHOICE",
+            "options": [
+              {
+                "value": "UNEMPLOYED",
+                "label": "Unemployed"
+              },
+              {
+                "value": "SELF_EMPLOYED",
+                "label": "Self-employed"
+              },
+              {
+                "value": "FORMALLY_EMPLOYED",
+                "label": "Formally employed"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Living conditions",
+        "fields": [
+          {
+            "key": "dwelling",
+            "label": "Dwelling",
+            "type": "CHOICE",
+            "options": [
+              {
+                "value": "INFORMAL_DWELLING",
+                "label": "Informal dwelling"
+              },
+              {
+                "value": "FORMAL_HOUSE",
+                "label": "Formal house"
+              },
+              {
+                "value": "HOSTEL",
+                "label": "Hostel"
+              }
+            ]
+          },
+          {
+            "key": "tenure",
+            "label": "Owner or tenant",
+            "type": "CHOICE",
+            "options": [
+              {
+                "value": "OWNER",
+                "label": "Owner"
+              },
+              {
+                "value": "TENANT",
+                "label": "Tenant"
+              }
+            ]
+          },
+          {
+            "key": "householdSize",
+            "label": "Number in household",
+            "type": "NUMBER",
+            "min": 1,
+            "max": 50
+          },
+          {
+            "key": "waterSources",
+            "label": "Water",
+            "type": "MULTI",
+            "options": [
+              {
+                "value": "PIPED_INSIDE",
+                "label": "Piped water inside dwelling"
+              },
+              {
+                "value": "PIPED_OUTSIDE",
+                "label": "Piped water outside dwelling"
+              },
+              {
+                "value": "COMMUNAL_TAP",
+                "label": "Communal tap"
+              },
+              {
+                "value": "BOREHOLE",
+                "label": "Borehole"
+              },
+              {
+                "value": "RAIN_WATER",
+                "label": "Rain water"
+              },
+              {
+                "value": "STREAM",
+                "label": "Stream"
+              }
+            ]
+          },
+          {
+            "key": "sanitation",
+            "label": "Toilet",
+            "type": "CHOICE",
+            "options": [
+              {
+                "value": "FLUSH_INSIDE",
+                "label": "Flushing toilet in house"
+              },
+              {
+                "value": "FLUSH_OUTSIDE",
+                "label": "Flushing toilet outside house"
+              },
+              {
+                "value": "PIT",
+                "label": "Pit toilet"
+              },
+              {
+                "value": "VIP",
+                "label": "VIP toilet"
+              },
+              {
+                "value": "BUCKET",
+                "label": "Bucket system"
+              },
+              {
+                "value": "NONE",
+                "label": "None"
+              }
+            ]
+          },
+          {
+            "key": "cooking",
+            "label": "Cooking",
+            "type": "MULTI",
+            "options": [
+              {
+                "value": "ELECTRICITY",
+                "label": "Electricity"
+              },
+              {
+                "value": "GAS",
+                "label": "Gas"
+              },
+              {
+                "value": "PARAFFIN",
+                "label": "Paraffin"
+              },
+              {
+                "value": "COAL",
+                "label": "Coal"
+              },
+              {
+                "value": "FIREWOOD",
+                "label": "Firewood"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Social assistance",
+        "fields": [
+          {
+            "key": "socialAssistance",
+            "label": "Grants received",
+            "type": "MULTI",
+            "options": [
+              {
+                "value": "DISABILITY_GRANT",
+                "label": "Disability grant"
+              },
+              {
+                "value": "CHILD_SUPPORT_GRANT",
+                "label": "Child support grant"
+              },
+              {
+                "value": "FOSTER_CARE_GRANT",
+                "label": "Foster care grant"
+              },
+              {
+                "value": "PENSION",
+                "label": "Pension"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "SOCIAL_PROFILE_CHILD",
+    "group": "FIRST_VISIT",
+    "title": "Social profile (child)",
+    "audience": {
+      "maxAge": 15
+    },
+    "sections": [
+      {
+        "title": "Home",
+        "fields": [
+          {
+            "key": "livesWith",
+            "label": "Child lives with",
+            "type": "CHOICE",
+            "display": "SELECT",
+            "options": [
+              {
+                "value": "MOTHER",
+                "label": "Mother"
+              },
+              {
+                "value": "FATHER",
+                "label": "Father"
+              },
+              {
+                "value": "BOTH_PARENTS",
+                "label": "Both parents"
+              },
+              {
+                "value": "FAMILY_FRIEND",
+                "label": "Family friend"
+              },
+              {
+                "value": "FOSTER_PARENTS",
+                "label": "Foster parents"
+              },
+              {
+                "value": "PLACE_OF_SAFETY",
+                "label": "Home or place of safety"
+              }
+            ]
+          },
+          {
+            "key": "dwelling",
+            "label": "Living conditions",
+            "type": "CHOICE",
+            "options": [
+              {
+                "value": "INFORMAL_DWELLING",
+                "label": "Informal dwelling"
+              },
+              {
+                "value": "FORMAL_HOUSE",
+                "label": "Formal house"
+              },
+              {
+                "value": "HOSTEL",
+                "label": "Hostel"
+              },
+              {
+                "value": "OTHER",
+                "label": "Other"
+              }
+            ]
+          },
+          {
+            "key": "dwellingOther",
+            "label": "Specify",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "dwelling",
+              "equals": "OTHER"
+            }
+          },
+          {
+            "key": "householdSize",
+            "label": "Number in household",
+            "type": "NUMBER",
+            "min": 1,
+            "max": 50
+          },
+          {
+            "key": "water",
+            "label": "Water",
+            "type": "CHOICE",
+            "display": "SELECT",
+            "options": [
+              {
+                "value": "PIPED_INSIDE",
+                "label": "Piped water inside dwelling"
+              },
+              {
+                "value": "PIPED_OUTSIDE",
+                "label": "Piped water outside dwelling"
+              },
+              {
+                "value": "COMMUNAL_TAP",
+                "label": "Communal tap"
+              },
+              {
+                "value": "BOREHOLE",
+                "label": "Borehole"
+              },
+              {
+                "value": "RAIN_WATER",
+                "label": "Rain water"
+              },
+              {
+                "value": "STREAM",
+                "label": "Stream water"
+              }
+            ]
+          },
+          {
+            "key": "sanitation",
+            "label": "Toilet",
+            "type": "CHOICE",
+            "display": "SELECT",
+            "options": [
+              {
+                "value": "FLUSH_INSIDE",
+                "label": "Flushing toilet in house"
+              },
+              {
+                "value": "FLUSH_OUTSIDE",
+                "label": "Flushing toilet outside"
+              },
+              {
+                "value": "PIT",
+                "label": "Pit toilet"
+              },
+              {
+                "value": "VIP",
+                "label": "VIP toilet"
+              },
+              {
+                "value": "BUCKET",
+                "label": "Bucket system"
+              },
+              {
+                "value": "NONE",
+                "label": "None"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "School",
+        "fields": [
+          {
+            "key": "attendingSchool",
+            "label": "Attending school",
+            "type": "CHOICE",
+            "options": [
+              {
+                "value": "YES",
+                "label": "Yes"
+              },
+              {
+                "value": "NO",
+                "label": "No"
+              },
+              {
+                "value": "NOT_APPLICABLE",
+                "label": "N/A"
+              }
+            ]
+          },
+          {
+            "key": "expectedGrade",
+            "label": "In the grade expected for their age?",
+            "type": "YES_NO",
+            "showWhen": {
+              "field": "attendingSchool",
+              "equals": "YES"
+            }
+          }
+        ]
+      },
+      {
+        "title": "Social assistance and nutrition",
+        "fields": [
+          {
+            "key": "socialAssistance",
+            "label": "Social assistance",
+            "type": "CHOICE",
+            "options": [
+              {
+                "value": "DISABILITY_GRANT",
+                "label": "Disability grant"
+              },
+              {
+                "value": "CHILD_SUPPORT_GRANT",
+                "label": "Child support grant"
+              },
+              {
+                "value": "FOSTER_CARE_GRANT",
+                "label": "Foster care grant"
+              },
+              {
+                "value": "OTHER",
+                "label": "Other"
+              }
+            ]
+          },
+          {
+            "key": "socialAssistanceOther",
+            "label": "Specify",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "socialAssistance",
+              "equals": "OTHER"
+            }
+          },
+          {
+            "key": "missedMeal",
+            "label": "Missed a meal because there was no food in the last 2 days?",
+            "type": "YES_NO"
+          },
+          {
+            "key": "nutritionComment",
+            "label": "Comment",
+            "type": "LONG_TEXT"
+          }
+        ]
+      },
+      {
+        "title": "Known chronic conditions",
+        "fields": [
+          {
+            "key": "congenital",
+            "label": "Congenital conditions",
+            "type": "YES_NO"
+          },
+          {
+            "key": "congenitalYear",
+            "label": "Year diagnosed",
+            "type": "YEAR",
+            "showWhen": {
+              "field": "congenital",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "congenitalTreatment",
+            "label": "Treatment",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "congenital",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "developmentalDelay",
+            "label": "Developmental delay",
+            "type": "YES_NO"
+          },
+          {
+            "key": "developmentalDelayYear",
+            "label": "Year diagnosed",
+            "type": "YEAR",
+            "showWhen": {
+              "field": "developmentalDelay",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "developmentalDelayTreatment",
+            "label": "Treatment",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "developmentalDelay",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "rheumaticHeartDisease",
+            "label": "Rheumatic heart disease",
+            "type": "YES_NO"
+          },
+          {
+            "key": "rheumaticHeartDiseaseYear",
+            "label": "Year diagnosed",
+            "type": "YEAR",
+            "showWhen": {
+              "field": "rheumaticHeartDisease",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "rheumaticHeartDiseaseTreatment",
+            "label": "Treatment",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "rheumaticHeartDisease",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "asthmaAtopy",
+            "label": "Asthma / atopy",
+            "type": "YES_NO"
+          },
+          {
+            "key": "asthmaAtopyYear",
+            "label": "Year diagnosed",
+            "type": "YEAR",
+            "showWhen": {
+              "field": "asthmaAtopy",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "asthmaAtopyTreatment",
+            "label": "Treatment",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "asthmaAtopy",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "epilepsy",
+            "label": "Epilepsy",
+            "type": "YES_NO"
+          },
+          {
+            "key": "epilepsyYear",
+            "label": "Year diagnosed",
+            "type": "YEAR",
+            "showWhen": {
+              "field": "epilepsy",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "epilepsyTreatment",
+            "label": "Treatment",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "epilepsy",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "hiv",
+            "label": "HIV",
+            "type": "YES_NO"
+          },
+          {
+            "key": "hivYear",
+            "label": "Year diagnosed",
+            "type": "YEAR",
+            "showWhen": {
+              "field": "hiv",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "hivTreatment",
+            "label": "Treatment",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "hiv",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "tb",
+            "label": "TB",
+            "type": "YES_NO"
+          },
+          {
+            "key": "tbYear",
+            "label": "Year diagnosed",
+            "type": "YEAR",
+            "showWhen": {
+              "field": "tb",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "tbTreatment",
+            "label": "Treatment",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "tb",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "otherChronic",
+            "label": "Other",
+            "type": "YES_NO"
+          },
+          {
+            "key": "otherChronicYear",
+            "label": "Year diagnosed",
+            "type": "YEAR",
+            "showWhen": {
+              "field": "otherChronic",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "otherChronicTreatment",
+            "label": "Treatment",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "otherChronic",
+              "equals": "YES"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "BIRTH_HISTORY",
+    "group": "FIRST_VISIT",
+    "title": "Birth history (0–1 year)",
+    "audience": {
+      "maxAge": 1
+    },
+    "sections": [
+      {
+        "title": "Birth",
+        "fields": [
+          {
+            "key": "placeOfBirth",
+            "label": "Place of birth",
+            "type": "TEXT"
+          },
+          {
+            "key": "birthType",
+            "label": "Type of birth",
+            "type": "CHOICE",
+            "options": [
+              {
+                "value": "NORMAL_VAGINAL",
+                "label": "Normal vaginal"
+              },
+              {
+                "value": "CAESAREAN",
+                "label": "Caesarean"
+              },
+              {
+                "value": "BREECH",
+                "label": "Breech"
+              },
+              {
+                "value": "ASSISTED",
+                "label": "Assisted delivery"
+              }
+            ]
+          },
+          {
+            "key": "birthWeightKg",
+            "label": "Birth weight (kg)",
+            "type": "NUMBER",
+            "min": 0,
+            "max": 7,
+            "decimals": 2
+          },
+          {
+            "key": "lengthCm",
+            "label": "Length (cm)",
+            "type": "NUMBER",
+            "min": 20,
+            "max": 70,
+            "decimals": 1
+          },
+          {
+            "key": "headCircumferenceCm",
+            "label": "Head circumference (cm)",
+            "type": "NUMBER",
+            "min": 20,
+            "max": 50,
+            "decimals": 1
+          },
+          {
+            "key": "apgar1",
+            "label": "Apgar score at 1 minute",
+            "type": "NUMBER",
+            "min": 0,
+            "max": 10
+          },
+          {
+            "key": "apgar1Comment",
+            "label": "Comment (1 minute)",
+            "type": "TEXT"
+          },
+          {
+            "key": "apgar5",
+            "label": "Apgar score at 5 minutes",
+            "type": "NUMBER",
+            "min": 0,
+            "max": 10
+          },
+          {
+            "key": "apgar5Comment",
+            "label": "Comment (5 minutes)",
+            "type": "TEXT"
+          }
+        ]
+      },
+      {
+        "title": "HIV exposure",
+        "fields": [
+          {
+            "key": "hivExposedAtBirth",
+            "label": "Child exposed to HIV at birth?",
+            "type": "YES_NO"
+          },
+          {
+            "key": "prophylaxisGiven",
+            "label": "Prophylaxis given?",
+            "type": "YES_NO",
+            "showWhen": {
+              "field": "hivExposedAtBirth",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "prophylaxis",
+            "label": "Prophylaxis",
+            "type": "MULTI",
+            "options": [
+              {
+                "value": "COTRIMOXAZOLE",
+                "label": "Cotrimoxazole"
+              },
+              {
+                "value": "AZT",
+                "label": "AZT"
+              },
+              {
+                "value": "3TC",
+                "label": "3TC"
+              }
+            ],
+            "showWhen": {
+              "field": "prophylaxisGiven",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "pcrDone",
+            "label": "PCR done?",
+            "type": "YES_NO",
+            "showWhen": {
+              "field": "hivExposedAtBirth",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "pcrResult",
+            "label": "PCR result",
+            "type": "CHOICE",
+            "options": [
+              {
+                "value": "POSITIVE",
+                "label": "Positive"
+              },
+              {
+                "value": "NEGATIVE",
+                "label": "Negative"
+              }
+            ],
+            "showWhen": {
+              "field": "pcrDone",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "artType",
+            "label": "Type of ART",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "hivExposedAtBirth",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "artDate",
+            "label": "Date ART started",
+            "type": "DATE",
+            "showWhen": {
+              "field": "hivExposedAtBirth",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "cotrimoxazole",
+            "label": "On cotrimoxazole?",
+            "type": "YES_NO",
+            "showWhen": {
+              "field": "hivExposedAtBirth",
+              "equals": "YES"
+            }
+          }
+        ]
+      },
+      {
+        "title": "Problems",
+        "fields": [
+          {
+            "key": "pregnancyProblems",
+            "label": "Problems during pregnancy",
+            "type": "LONG_TEXT"
+          },
+          {
+            "key": "birthProblems",
+            "label": "Problems at birth",
+            "type": "LONG_TEXT"
+          },
+          {
+            "key": "firstSixWeeksProblems",
+            "label": "Problems in the first 6 weeks",
+            "type": "LONG_TEXT"
+          }
+        ]
+      },
+      {
+        "title": "Mother",
+        "fields": [
+          {
+            "key": "motherAvailable",
+            "label": "Is the child's mother available?",
+            "type": "YES_NO"
+          },
+          {
+            "key": "motherNote",
+            "label": "Note",
+            "type": "TEXT"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "LIFESTYLE_RISK",
+    "group": "FIRST_VISIT",
+    "title": "Lifestyle risk assessment",
+    "sections": [
+      {
+        "title": "Child health",
+        "audience": {
+          "maxAge": 11
+        },
+        "fields": [
+          {
+            "key": "nutritionalStatus",
+            "label": "Nutritional status",
+            "type": "CHOICE",
+            "options": [
+              {
+                "value": "GOOD",
+                "label": "Good"
+              },
+              {
+                "value": "BAD",
+                "label": "Bad"
+              },
+              {
+                "value": "NOT_APPLICABLE",
+                "label": "N/A"
+              }
+            ]
+          },
+          {
+            "key": "immunisationHistory",
+            "label": "Immunisation history",
+            "type": "CHOICE",
+            "options": [
+              {
+                "value": "UP_TO_DATE",
+                "label": "Up to date"
+              },
+              {
+                "value": "MISSED",
+                "label": "Missed immunisation"
+              },
+              {
+                "value": "NOT_APPLICABLE",
+                "label": "N/A"
+              }
+            ]
+          },
+          {
+            "key": "hivExposure",
+            "label": "HIV status",
+            "type": "CHOICE",
+            "options": [
+              {
+                "value": "EXPOSED",
+                "label": "Exposed"
+              },
+              {
+                "value": "NOT_EXPOSED",
+                "label": "Not exposed"
+              },
+              {
+                "value": "MOTHER_STATUS_UNKNOWN",
+                "label": "Mother's status unknown"
+              },
+              {
+                "value": "NOT_APPLICABLE",
+                "label": "N/A"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Alcohol",
+        "fields": [
+          {
+            "key": "drinksAlcohol",
+            "label": "Does the patient drink alcohol?",
+            "type": "YES_NO"
+          },
+          {
+            "key": "alcoholType",
+            "label": "Type",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "drinksAlcohol",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "alcoholQuantity",
+            "label": "Quantity",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "drinksAlcohol",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "alcoholFrequency",
+            "label": "Frequency",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "drinksAlcohol",
+              "equals": "YES"
+            }
+          }
+        ],
+        "audience": {
+          "minAge": 12
+        }
+      },
+      {
+        "title": "Smoking and other substances",
+        "fields": [
+          {
+            "key": "smokes",
+            "label": "Does the patient smoke?",
+            "type": "YES_NO"
+          },
+          {
+            "key": "smokingStartYear",
+            "label": "Year started",
+            "type": "YEAR",
+            "showWhen": {
+              "field": "smokes",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "smokingFrequency",
+            "label": "Frequency",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "smokes",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "otherSubstances",
+            "label": "Other substances",
+            "type": "LONG_TEXT"
+          }
+        ],
+        "audience": {
+          "minAge": 12
+        }
+      },
+      {
+        "title": "Activity and eating",
+        "fields": [
+          {
+            "key": "physicalActivity",
+            "label": "Does the patient do physical activity?",
+            "type": "YES_NO"
+          },
+          {
+            "key": "physicalActivityDetails",
+            "label": "Physical activities",
+            "type": "LONG_TEXT",
+            "showWhen": {
+              "field": "physicalActivity",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "healthyEating",
+            "label": "Does the patient eat healthily?",
+            "type": "YES_NO"
+          },
+          {
+            "key": "healthyEatingComment",
+            "label": "Comment",
+            "type": "LONG_TEXT"
+          }
+        ],
+        "audience": {
+          "minAge": 12
+        }
+      },
+      {
+        "title": "Family history",
+        "fields": [
+          {
+            "key": "familyHistory",
+            "label": "Family history",
+            "type": "LONG_TEXT"
+          }
+        ],
+        "audience": {
+          "minAge": 12
+        }
+      },
+      {
+        "title": "Sexual health",
+        "fields": [
+          {
+            "key": "currentPartners",
+            "label": "Number of current partners",
+            "type": "NUMBER",
+            "min": 0,
+            "max": 99
+          },
+          {
+            "key": "multiplePartners",
+            "label": "Multiple partners in the past 6 months?",
+            "type": "YES_NO"
+          },
+          {
+            "key": "protectedSex",
+            "label": "Protects self and partner every time they have sex?",
+            "type": "YES_NO"
+          }
+        ],
+        "audience": {
+          "minAge": 12
+        }
+      },
+      {
+        "title": "Mental health",
+        "fields": [
+          {
+            "key": "mentalHealth",
+            "label": "Patient's mental health",
+            "type": "CHOICE",
+            "display": "SELECT",
+            "options": [
+              {
+                "value": "WELL_ORIENTATED",
+                "label": "Well orientated"
+              },
+              {
+                "value": "ANGER",
+                "label": "Anger"
+              },
+              {
+                "value": "BIPOLAR_DISORDER",
+                "label": "Bipolar disorder"
+              },
+              {
+                "value": "ANXIETY_PANIC",
+                "label": "Anxiety and panic attacks"
+              },
+              {
+                "value": "BODY_DYSMORPHIC",
+                "label": "Body dysmorphic disorder"
+              },
+              {
+                "value": "BORDERLINE_PERSONALITY",
+                "label": "Borderline personality disorder"
+              },
+              {
+                "value": "DEPRESSION",
+                "label": "Depression"
+              },
+              {
+                "value": "EATING_PROBLEMS",
+                "label": "Eating problems"
+              },
+              {
+                "value": "OCD",
+                "label": "Obsessive compulsive disorder"
+              }
+            ]
+          }
+        ],
+        "audience": {
+          "minAge": 12
+        }
+      },
+      {
+        "title": "Basic screening",
+        "fields": [
+          {
+            "key": "screeningTb",
+            "label": "TB",
+            "type": "YES_NO"
+          },
+          {
+            "key": "screeningSti",
+            "label": "STI",
+            "type": "YES_NO"
+          },
+          {
+            "key": "screeningDiabetes",
+            "label": "Diabetes",
+            "type": "YES_NO"
+          },
+          {
+            "key": "screeningHypertension",
+            "label": "Hypertension",
+            "type": "YES_NO"
+          },
+          {
+            "key": "screeningNotes",
+            "label": "Notes",
+            "type": "TEXT"
+          }
+        ]
+      },
+      {
+        "title": "HIV testing",
+        "fields": [
+          {
+            "key": "testedForHiv",
+            "label": "Has the patient tested for HIV?",
+            "type": "YES_NO"
+          },
+          {
+            "key": "hivLastTested",
+            "label": "Last time tested",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "testedForHiv",
+              "equals": "YES"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "RISK_FACTORS_10_15",
+    "group": "FIRST_VISIT",
+    "title": "Risk factors (10–15 years)",
+    "audience": {
+      "minAge": 10,
+      "maxAge": 15
+    },
+    "sections": [
+      {
+        "title": "Alcohol",
+        "fields": [
+          {
+            "key": "alcohol",
+            "label": "Any alcohol intake?",
+            "type": "YES_NO"
+          },
+          {
+            "key": "alcoholType",
+            "label": "Type of alcohol",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "alcohol",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "alcoholQuantity",
+            "label": "Quantity",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "alcohol",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "alcoholFrequency",
+            "label": "Frequency of intake",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "alcohol",
+              "equals": "YES"
+            }
+          }
+        ]
+      },
+      {
+        "title": "Tobacco and other substances",
+        "fields": [
+          {
+            "key": "smoking",
+            "label": "Smoking or taking tobacco?",
+            "type": "YES_NO"
+          },
+          {
+            "key": "smokingStartYear",
+            "label": "Year started",
+            "type": "YEAR",
+            "showWhen": {
+              "field": "smoking",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "smokingFrequency",
+            "label": "Frequency of smoking",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "smoking",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "otherSubstances",
+            "label": "Any other substances",
+            "type": "TEXT"
+          }
+        ]
+      },
+      {
+        "title": "Sexual health",
+        "fields": [
+          {
+            "key": "sexuallyActive",
+            "label": "Is the patient sexually active?",
+            "type": "YES_NO"
+          },
+          {
+            "key": "multiplePartnersLastMonth",
+            "label": "More than one partner in the last month?",
+            "type": "YES_NO",
+            "showWhen": {
+              "field": "sexuallyActive",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "condomsEveryTime",
+            "label": "Uses condoms every time they have sex?",
+            "type": "YES_NO",
+            "showWhen": {
+              "field": "sexuallyActive",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "htsDone",
+            "label": "HIV testing services (HTS) done?",
+            "type": "YES_NO"
+          },
+          {
+            "key": "lastTestDate",
+            "label": "Date of last test",
+            "type": "DATE",
+            "showWhen": {
+              "field": "htsDone",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "lastTestResult",
+            "label": "Result",
+            "type": "CHOICE",
+            "options": [
+              {
+                "value": "POSITIVE",
+                "label": "Positive"
+              },
+              {
+                "value": "NEGATIVE",
+                "label": "Negative"
+              }
+            ],
+            "showWhen": {
+              "field": "htsDone",
+              "equals": "YES"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "EXISTING_CONDITIONS",
+    "group": "FIRST_VISIT",
+    "title": "Existing surgical conditions and chronic history",
+    "sections": [
+      {
+        "title": "Chronic conditions",
+        "fields": [
+          {
+            "key": "heartDisease",
+            "label": "Heart disease",
+            "type": "YES_NO"
+          },
+          {
+            "key": "heartDiseaseComment",
+            "label": "Comment",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "heartDisease",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "hypertension",
+            "label": "Hypertension",
+            "type": "YES_NO"
+          },
+          {
+            "key": "hypertensionComment",
+            "label": "Comment",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "hypertension",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "diabetesMellitus",
+            "label": "Diabetes mellitus",
+            "type": "YES_NO"
+          },
+          {
+            "key": "diabetesMellitusComment",
+            "label": "Comment",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "diabetesMellitus",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "asthmaCopd",
+            "label": "Asthma / COPD",
+            "type": "YES_NO"
+          },
+          {
+            "key": "asthmaCopdComment",
+            "label": "Comment",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "asthmaCopd",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "epilepsy",
+            "label": "Epilepsy",
+            "type": "YES_NO"
+          },
+          {
+            "key": "epilepsyComment",
+            "label": "Comment",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "epilepsy",
+              "equals": "YES"
+            }
+          }
+        ]
+      },
+      {
+        "title": "Surgery and other",
+        "fields": [
+          {
+            "key": "surgicalHistory",
+            "label": "Surgical history",
+            "type": "YES_NO"
+          },
+          {
+            "key": "surgicalHistoryComment",
+            "label": "Operations and complications",
+            "type": "LONG_TEXT",
+            "showWhen": {
+              "field": "surgicalHistory",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "otherCondition",
+            "label": "Other condition",
+            "type": "YES_NO"
+          },
+          {
+            "key": "otherConditionDetails",
+            "label": "Specify",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "otherCondition",
+              "equals": "YES"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "REPRODUCTIVE_HEALTH",
+    "group": "FIRST_VISIT",
+    "title": "Reproductive health",
+    "audience": {
+      "minAge": 16
+    },
+    "sections": [
+      {
+        "title": "Contraception",
+        "fields": [
+          {
+            "key": "onContraceptives",
+            "label": "Is the patient on contraceptives?",
+            "type": "YES_NO"
+          },
+          {
+            "key": "contraceptiveStartDate",
+            "label": "Start date",
+            "type": "DATE",
+            "showWhen": {
+              "field": "onContraceptives",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "contraceptiveMethod",
+            "label": "Contraceptive method",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "onContraceptives",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "description",
+            "label": "Description",
+            "type": "TEXT"
+          }
+        ]
+      },
+      {
+        "title": "Male reproductive health",
+        "audience": {
+          "sex": "MALE"
+        },
+        "fields": [
+          {
+            "key": "vasectomy",
+            "label": "Vasectomy",
+            "type": "YES_NO"
+          },
+          {
+            "key": "vasectomyNotes",
+            "label": "Vasectomy details",
+            "type": "TEXT",
+            "showWhen": {
+              "field": "vasectomy",
+              "equals": "YES"
+            }
+          },
+          {
+            "key": "psaResult",
+            "label": "PSA (40 and older)",
+            "type": "TEXT",
+            "audience": {
+              "minAge": 40
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

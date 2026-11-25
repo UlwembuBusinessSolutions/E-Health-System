@@ -44,14 +44,17 @@ public class PatientController {
     private final PatientDocumentService patientDocumentService;
     private final PatientGuardianService patientGuardianService;
     private final PatientMigrationService patientMigrationService;
+    private final PatientRegistrationService patientRegistrationService;
 
     public PatientController(PatientService patientService, PatientDocumentService patientDocumentService,
                               PatientGuardianService patientGuardianService,
-                              PatientMigrationService patientMigrationService) {
+                              PatientMigrationService patientMigrationService,
+                              PatientRegistrationService patientRegistrationService) {
         this.patientService = patientService;
         this.patientDocumentService = patientDocumentService;
         this.patientGuardianService = patientGuardianService;
         this.patientMigrationService = patientMigrationService;
+        this.patientRegistrationService = patientRegistrationService;
     }
 
     @PostMapping("/api/v1/patients")
@@ -61,7 +64,19 @@ public class PatientController {
                 request.idNumber(), request.address(), request.contactNumber(), request.email(),
                 request.medicalAidProvider(), request.medicalAidNumber(), request.passportNumber(),
                 request.passportExpiry());
-        Patient patient = patientService.register(command, staff.userId());
+        var details = new PatientRegistrationService.RegistrationDetails(request.facilityId(), request.fileNumber(),
+                request.profile() == null ? null : request.profile().toDetails(),
+                request.nextOfKin() == null ? List.of()
+                        : request.nextOfKin().stream().map(PatientProfileController.NextOfKinRequest::toInput).toList(),
+                request.dependants() == null ? List.of()
+                        : request.dependants().stream().map(PatientDependantController.DependantRequest::toInput).toList());
+        Nationality nationality = request.nationality() == null ? Nationality.SOUTH_AFRICAN : request.nationality();
+        if (nationality == Nationality.SOUTH_AFRICAN && (request.idNumber() == null || request.idNumber().isBlank())) {
+            throw new InvalidPatientDetailsException("A South African patient needs their SA ID number.");
+        }
+        var identity = new PatientService.PatientIdentity(nationality, request.dateOfBirth(), request.gender(),
+                request.asylumNumber());
+        Patient patient = patientRegistrationService.register(command, identity, details, staff.userId());
         return ResponseEntity.status(HttpStatus.CREATED).body(PatientSummary.from(patient, false));
     }
 
@@ -214,6 +229,25 @@ public class PatientController {
         return ResponseEntity.ok(PatientSummary.from(patient, false));
     }
 
+    // Reception's edit of how to reach the patient and their medical aid:
+    // any staff member who may register patients (PREG:MANAGE, checked in
+    // PatientService), not only an administrator. A reason is required and
+    // kept in the change history, as for the administrator's edit above.
+    @PatchMapping("/api/v1/patients/{id}/contact-details")
+    public ResponseEntity<PatientSummary> updateContactDetails(@PathVariable UUID id,
+                                                               @Valid @RequestBody ContactDetailsRequest request,
+                                                               @AuthenticationPrincipal AuthenticatedPrincipal staff) {
+        var command = new PatientService.ContactDetailsCommand(request.address(), request.contactNumber(),
+                blankToNull(request.email()), blankToNull(request.medicalAidProvider()),
+                blankToNull(request.medicalAidNumber()), request.reason().trim());
+        return ResponseEntity.ok(PatientSummary.from(patientService.updateContactDetails(id, command, staff.userId()),
+                false));
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
     // The read half of PREG-US-016 AC1 — without this, an append-only
     // history table nobody can see is functionally invisible; admin-only
     // for the same reason update() above is (this is where the "who
@@ -287,9 +321,14 @@ public class PatientController {
         return ResponseEntity.ok(Map.of("url", url));
     }
 
+    // nationality (V66) defaults to SOUTH_AFRICAN, which needs idNumber (and
+    // takes the date of birth and sex from it). NON_SOUTH_AFRICAN and
+    // NON_DOCUMENTED leave idNumber out and give dateOfBirth and gender;
+    // NON_SOUTH_AFRICAN also a passportNumber and/or asylumNumber.
     public record RegisterPatientRequest(
             @NotBlank String firstName, @NotBlank String lastName,
-            @NotBlank @Pattern(regexp = "^\\d{13}$", message = "ID number must be 13 digits") String idNumber,
+            @Pattern(regexp = "^(\\d{13})?$", message = "ID number must be 13 digits") String idNumber,
+            Nationality nationality, LocalDate dateOfBirth, Gender gender, @Size(max = 30) String asylumNumber,
             @NotBlank String address,
             @NotBlank @Pattern(regexp = "^\\+?[0-9]{9,15}$") String contactNumber,
             // Optional — cross-tenant patient migration's own notification
@@ -301,7 +340,14 @@ public class PatientController {
             // Loosely validated (length only): passport number formats vary
             // too widely across issuing countries for a single regex the
             // way idNumber's own SA-specific pattern above works.
-            @Size(max = 20) String passportNumber, LocalDate passportExpiry) {
+            @Size(max = 20) String passportNumber, LocalDate passportExpiry,
+            // Patient Registration -> Add New Patient extras (V62), all optional:
+            // the registering clinic and its paper file number, the wider
+            // demographic profile, and next of kin.
+            UUID facilityId, @Size(max = 20) String fileNumber,
+            @Valid PatientProfileController.ProfileRequest profile,
+            @Size(max = 3) @Valid List<PatientProfileController.NextOfKinRequest> nextOfKin,
+            @Size(max = 10) @Valid List<PatientDependantController.DependantRequest> dependants) {
     }
 
     // idNumber is included, not masked — reception/admin staff handle ID
@@ -314,15 +360,15 @@ public class PatientController {
                                   LocalDate dateOfBirth, Gender gender, CitizenshipStatus citizenshipStatus,
                                   String idNumber, String address, String contactNumber, String email,
                                   String medicalAidProvider, String medicalAidNumber, String passportNumber,
-                                  LocalDate passportExpiry, Instant createdAt, boolean archived,
-                                  String archivedReason, Instant archivedAt, LocalDate deceasedDate,
-                                  boolean migrated) {
+                                  LocalDate passportExpiry, String asylumNumber, Instant createdAt,
+                                  boolean archived, String archivedReason, Instant archivedAt,
+                                  LocalDate deceasedDate, boolean migrated) {
         static PatientSummary from(Patient p, boolean migrated) {
             return new PatientSummary(p.getId(), p.getMpiNumber(), p.getFirstName(), p.getLastName(),
                     p.getDateOfBirth(), p.getGender(), p.getCitizenshipStatus(), p.getIdNumber(), p.getAddress(),
                     p.getContactNumber(), p.getEmail(), p.getMedicalAidProvider(), p.getMedicalAidNumber(),
-                    p.getPassportNumber(), p.getPassportExpiry(), p.getCreatedAt(), p.isArchived(),
-                    p.getArchivedReason(), p.getArchivedAt(), p.getDeceasedDate(), migrated);
+                    p.getPassportNumber(), p.getPassportExpiry(), p.getAsylumNumber(), p.getCreatedAt(),
+                    p.isArchived(), p.getArchivedReason(), p.getArchivedAt(), p.getDeceasedDate(), migrated);
         }
     }
 
@@ -363,6 +409,13 @@ public class PatientController {
     // Patient's own why-note) plus reason, required unconditionally
     // (PatientFieldHistory's own why-note on why this doesn't try to
     // classify "clinically significant" fields per PREG-US-016 AC3).
+    public record ContactDetailsRequest(
+            @NotBlank @Size(max = 500) String address,
+            @NotBlank @Pattern(regexp = "^\\+?[0-9]{9,15}$", message = "Enter a valid contact number") String contactNumber,
+            @Email @Size(max = 255) String email, @Size(max = 100) String medicalAidProvider,
+            @Size(max = 50) String medicalAidNumber, @NotBlank @Size(max = 500) String reason) {
+    }
+
     public record UpdatePatientRequest(
             @NotBlank String firstName, @NotBlank String lastName, @NotBlank String address,
             @NotBlank @Pattern(regexp = "^\\+?[0-9]{9,15}$") String contactNumber, @Email String email,

@@ -26,6 +26,7 @@ public interface PharmacyStockEntryRepository extends JpaRepository<PharmacyStoc
     String LEDGER_FILTERED_BY_EVERYTHING_BUT_TYPE = "FROM PharmacyStockEntry e, PharmacyStockAccount a, PharmacyStockLocation l, "
             + "PharmacyStockTransaction t, PharmacyProduct p, PharmacyBatch b "
             + "WHERE e.stockAccountId = a.id AND a.locationId = l.id AND l.facilityId = :facilityId "
+            + "AND l.kind = co.ehealth.platform.pharmacy.stock.StockLocationKind.STORE "
             + "AND e.transactionId = t.id AND a.productId = p.id AND a.batchId = b.id "
             + "AND (:productId IS NULL OR a.productId = :productId) "
             + "AND (:supplierId IS NULL OR t.supplierId = :supplierId) "
@@ -75,7 +76,8 @@ public interface PharmacyStockEntryRepository extends JpaRepository<PharmacyStoc
     // from this one number instead of storing a per-product balance column.
     @Query("SELECT COALESCE(SUM(e.quantityDelta), 0) FROM PharmacyStockEntry e, PharmacyStockAccount a, "
             + "PharmacyStockLocation l WHERE e.stockAccountId = a.id AND a.locationId = l.id "
-            + "AND l.facilityId = :facilityId AND a.productId = :productId AND e.seq <= :seq")
+            + "AND l.facilityId = :facilityId AND a.productId = :productId AND e.seq <= :seq "
+            + "AND l.kind = co.ehealth.platform.pharmacy.stock.StockLocationKind.STORE")
     long sumQuantityDeltaUpTo(@Param("facilityId") UUID facilityId, @Param("productId") UUID productId,
                                @Param("seq") long seq);
 

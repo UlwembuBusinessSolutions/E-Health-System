@@ -1,5 +1,6 @@
 package co.ehealth.platform.pharmacy.register;
 
+import co.ehealth.platform.core.audit.AuditLogService;
 import co.ehealth.platform.pharmacy.stock.DrugSchedule;
 import co.ehealth.platform.identity.User;
 import co.ehealth.platform.identity.UserRepository;
@@ -7,6 +8,7 @@ import co.ehealth.platform.identity.UserStatus;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -17,7 +19,11 @@ import static co.ehealth.platform.pharmacy.register.RegisterTestFixtures.PRODUCT
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -29,10 +35,20 @@ class ScheduleRegisterWitnessTest {
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final ScheduledProductLookup scheduledProducts = mock(ScheduledProductLookup.class);
     private final ScheduleRegisterAppender appender = mock(ScheduleRegisterAppender.class);
+    private final AuditLogService auditLogService = mock(AuditLogService.class);
     private final ScheduleRegisterService service = new ScheduleRegisterService(scheduledProducts,
-            new WitnessVerifier(userRepository, passwordEncoder), appender);
+            new WitnessVerifier(userRepository, passwordEncoder), appender, auditLogService);
 
     private final UUID witnessId = UUID.randomUUID();
+
+    // The appender stands in for the database, which gives the entry its id.
+    ScheduleRegisterWitnessTest() {
+        when(appender.append(any())).thenAnswer(invocation -> {
+            ScheduleRegisterEntry entry = new ScheduleRegisterEntry(invocation.getArgument(0), 0, RegisterTestFixtures.NOW);
+            ReflectionTestUtils.setField(entry, "id", UUID.randomUUID());
+            return entry;
+        });
+    }
 
     private ScheduleRegisterService.NewEntryCommand command(UUID witnessStaffId, String witnessPin) {
         return new ScheduleRegisterService.NewEntryCommand(FACILITY_ID, PRODUCT_ID, RegisterEntryKind.DESTROYED, 2,
@@ -101,6 +117,13 @@ class ScheduleRegisterWitnessTest {
         verify(appender).append(appended.capture());
         assertEquals(new RegisterStaff(witnessId, "Lerato Molefe"), appended.getValue().witness());
         assertEquals(ACTOR, appended.getValue().actor());
+
+        // The witness's password must never reach the audit trail.
+        ArgumentCaptor<String> details = ArgumentCaptor.forClass(String.class);
+        verify(auditLogService).append(eq(ACTOR.id()), eq(FACILITY_ID), eq("SCHEDULE_REGISTER_ENTRY_RECORDED"),
+                eq("ScheduleRegisterEntry"), anyString(), isNull(), details.capture());
+        assertTrue(details.getValue().contains("\"witness\":\"Lerato Molefe\""));
+        assertTrue(!details.getValue().contains("correct-password"));
     }
 
     @Test

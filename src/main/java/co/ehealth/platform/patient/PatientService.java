@@ -15,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -24,6 +25,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -72,8 +74,85 @@ public class PatientService {
     // reverse order needs reconciling — see registerSelf()'s own why-note.
     @Transactional
     public Patient register(RegisterPatientCommand cmd, UUID registeredByUserId) {
+        return register(cmd, PatientIdentity.southAfrican(), registeredByUserId);
+    }
+
+    // Add New Patient's "Nationality" (V66). A South African is identified by
+    // the SA ID number, exactly as above. A Non-South African or Non-Documented
+    // patient has none: their date of birth and sex are given at the desk, and
+    // a Non-South African's passport or asylum/refugee permit number stands in
+    // for the ID number's "already registered" check.
+    public record PatientIdentity(Nationality nationality, LocalDate dateOfBirth, Gender gender,
+                                  String asylumNumber) {
+        public static PatientIdentity southAfrican() {
+            return new PatientIdentity(Nationality.SOUTH_AFRICAN, null, null, null);
+        }
+    }
+
+    @Transactional
+    public Patient register(RegisterPatientCommand cmd, PatientIdentity identity, UUID registeredByUserId) {
         permissionService.requireAccess(ModuleCode.PREG, PermissionLevel.MANAGE);
-        return createPatient(cmd, registeredByUserId);
+        if (identity == null || identity.nationality() == null || identity.nationality() == Nationality.SOUTH_AFRICAN) {
+            return createPatient(cmd, registeredByUserId);
+        }
+        return createPatientWithoutSaId(cmd, identity, registeredByUserId);
+    }
+
+    private Patient createPatientWithoutSaId(RegisterPatientCommand cmd, PatientIdentity identity,
+                                             UUID registeredByUserId) {
+        if (StringUtils.hasText(cmd.idNumber())) {
+            throw new InvalidPatientDetailsException(
+                    "A patient with a South African ID number is South African: choose South African.");
+        }
+        LocalDate today = LocalDate.ofInstant(clock.instant(), java.time.ZoneId.of("Africa/Johannesburg"));
+        if (identity.dateOfBirth() == null || identity.gender() == null) {
+            throw new InvalidPatientDetailsException(
+                    "A patient without an SA ID number needs their date of birth and sex.");
+        }
+        if (identity.dateOfBirth().isAfter(today) || identity.dateOfBirth().isBefore(today.minusYears(130))) {
+            throw new InvalidPatientDetailsException("That date of birth isn't possible.");
+        }
+
+        boolean foreign = identity.nationality() == Nationality.NON_SOUTH_AFRICAN;
+        String passport = foreign && StringUtils.hasText(cmd.passportNumber()) ? cmd.passportNumber().trim() : null;
+        String asylum = foreign && StringUtils.hasText(identity.asylumNumber()) ? identity.asylumNumber().trim() : null;
+        if (foreign) {
+            if (passport == null && asylum == null) {
+                throw new InvalidPatientDetailsException("A Non-South African patient needs a passport number or an "
+                        + "asylum or refugee permit number. Without either, choose Non-Documented.");
+            }
+            if (asylum != null && asylum.length() > 30) {
+                throw new InvalidPatientDetailsException("An asylum or refugee permit number is at most 30 characters.");
+            }
+            if (passport != null) {
+                patientRepository.findFirstByPassportNumberIgnoreCase(passport).ifPresent(p -> {
+                    throw new DuplicateFieldException("passportNumber", "Passport number " + passport
+                            + " is already registered to " + p.getFirstName() + " " + p.getLastName()
+                            + " (" + p.getMpiNumber() + ").");
+                });
+            }
+            if (asylum != null) {
+                patientRepository.findFirstByAsylumNumberIgnoreCase(asylum).ifPresent(p -> {
+                    throw new DuplicateFieldException("asylumNumber", "Asylum or refugee permit number " + asylum
+                            + " is already registered to " + p.getFirstName() + " " + p.getLastName()
+                            + " (" + p.getMpiNumber() + ").");
+                });
+            }
+        }
+
+        Organization organization = organizationRepository.findBySchemaName(TenantContext.getCurrentTenant())
+                .orElseThrow(() -> new IllegalStateException("Unknown organization for current tenant"));
+        String mpiNumber = MpiNumberFormat.generate(organization.getTenantCode(),
+                patientRepository.nextMpiSequenceValue());
+        Patient patient = new Patient(mpiNumber, cmd.firstName(), cmd.lastName(), identity.dateOfBirth(),
+                identity.gender(), foreign ? CitizenshipStatus.FOREIGN_NATIONAL : CitizenshipStatus.UNDOCUMENTED, null,
+                cmd.address(), cmd.contactNumber(), cmd.email(), cmd.medicalAidProvider(), cmd.medicalAidNumber(),
+                passport, foreign ? cmd.passportExpiry() : null, registeredByUserId, clock.instant());
+        patient.recordAsylumNumber(asylum);
+        patientRepository.save(patient);
+        auditLogService.append(registeredByUserId, null, "PATIENT_REGISTERED", "Patient",
+                patient.getId().toString(), null, null);
+        return patient;
     }
 
     // The self-service counterpart to register() above — reached only from
@@ -137,6 +216,14 @@ public class PatientService {
     public Patient get(UUID id) {
         permissionService.requireAccess(ModuleCode.PREG, PermissionLevel.VIEW);
         return patientRepository.findById(id).orElseThrow(PatientNotFoundException::new);
+    }
+
+    // The manual token desk's "is this walk-in actually registered already?"
+    // check — an exact SA ID match, archived patients included (an archived
+    // patient still owns their ID number).
+    public Optional<Patient> findByIdNumber(String idNumber) {
+        permissionService.requireAccess(ModuleCode.PREG, PermissionLevel.VIEW);
+        return patientRepository.findByIdNumber(idNumber);
     }
 
     // PREG-US-016 — edit access is gated twice: SecurityConfig's own
@@ -262,7 +349,21 @@ public class PatientService {
         if (trimmed.isEmpty()) {
             return List.of();
         }
-        return patientRepository.search(trimmed);
+        return patientRepository.search(trimmed, parseSearchDate(trimmed));
+    }
+
+    // A search typed as a date of birth: 1980-01-01, 01/01/1980 or 01-01-1980.
+    static LocalDate parseSearchDate(String text) {
+        for (java.time.format.DateTimeFormatter format : List.of(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE,
+                java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu"),
+                java.time.format.DateTimeFormatter.ofPattern("dd-MM-uuuu"))) {
+            try {
+                return LocalDate.parse(text, format);
+            } catch (DateTimeParseException ignored) {
+                // not this format
+            }
+        }
+        return null;
     }
 
     // The default landing view for PatientSearchPage — the full roster,
@@ -387,6 +488,23 @@ public class PatientService {
     // call. reason is required unconditionally (PatientFieldHistory's own
     // why-note on why this doesn't try to classify "clinically
     // significant" fields).
+    // Reception's own edit (PREG:MANAGE, any staff member allowed to register
+    // patients): how to reach the patient and their medical aid change often,
+    // e.g. when a patient arrives from another clinic. Names, passport and
+    // everything read from the ID number stay with update() above, an
+    // administrator's edit. Same reason-required change history either way.
+    public record ContactDetailsCommand(String address, String contactNumber, String email,
+                                        String medicalAidProvider, String medicalAidNumber, String reason) {
+    }
+
+    @Transactional
+    public Patient updateContactDetails(UUID patientId, ContactDetailsCommand cmd, UUID updatedByUserId) {
+        Patient patient = patientRepository.findById(patientId).orElseThrow(PatientNotFoundException::new);
+        return update(patientId, new UpdatePatientCommand(patient.getFirstName(), patient.getLastName(), cmd.address(),
+                cmd.contactNumber(), cmd.email(), cmd.medicalAidProvider(), cmd.medicalAidNumber(),
+                patient.getPassportNumber(), patient.getPassportExpiry(), cmd.reason()), updatedByUserId);
+    }
+
     public record UpdatePatientCommand(String firstName, String lastName, String address, String contactNumber,
             String email, String medicalAidProvider, String medicalAidNumber,
             String passportNumber, LocalDate passportExpiry, String reason) {

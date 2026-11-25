@@ -1,5 +1,7 @@
 package co.ehealth.platform.pharmacy.register;
 
+import co.ehealth.platform.core.audit.AuditDetails;
+import co.ehealth.platform.core.audit.AuditLogService;
 import co.ehealth.platform.pharmacy.stock.DrugSchedule;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,12 +25,14 @@ public class ScheduleRegisterService {
     private final ScheduledProductLookup scheduledProducts;
     private final WitnessVerifier witnessVerifier;
     private final ScheduleRegisterAppender appender;
+    private final AuditLogService auditLogService;
 
     public ScheduleRegisterService(ScheduledProductLookup scheduledProducts, WitnessVerifier witnessVerifier,
-                                   ScheduleRegisterAppender appender) {
+                                   ScheduleRegisterAppender appender, AuditLogService auditLogService) {
         this.scheduledProducts = scheduledProducts;
         this.witnessVerifier = witnessVerifier;
         this.appender = appender;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional
@@ -42,10 +46,19 @@ public class ScheduleRegisterService {
                 ? witnessVerifier.verify(actorUserId, command.witnessStaffId(), command.witnessPin())
                 : null;
 
-        return appender.append(new RegisterEntryDetails(command.facilityId(), command.productId(), command.kind(),
-                command.quantity(), command.rxSerial(), command.patientName(), command.patientIdRef(),
-                command.prescriberName(), command.prescriberRegNo(), command.lotNumber().trim(),
-                new RegisterStaff(actorUserId, actorName), witness, null, reason));
+        ScheduleRegisterEntry entry = appender.append(new RegisterEntryDetails(command.facilityId(),
+                command.productId(), command.kind(), command.quantity(), command.rxSerial(), command.patientName(),
+                command.patientIdRef(), command.prescriberName(), command.prescriberRegNo(),
+                command.lotNumber().trim(), new RegisterStaff(actorUserId, actorName), witness, null, reason));
+        // Patient and prescriber details stay in the register itself; the
+        // audit entry only says what moved, who witnessed it and why.
+        auditLogService.append(actorUserId, command.facilityId(), "SCHEDULE_REGISTER_ENTRY_RECORDED",
+                "ScheduleRegisterEntry", entry.getId().toString(), null,
+                AuditDetails.of("kind", command.kind(), "schedule", schedule, "productId", command.productId(),
+                        "lotNumber", entry.getLotNumber(), "quantity", command.quantity(),
+                        "balanceAfter", entry.getBalanceAfter(), "witness", witness == null ? null : witness.name(),
+                        "reason", reason));
+        return entry;
     }
 
     // Destroying or losing scheduled stock must be explained; for the other

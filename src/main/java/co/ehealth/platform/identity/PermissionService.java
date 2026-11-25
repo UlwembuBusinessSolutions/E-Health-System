@@ -75,6 +75,11 @@ public class PermissionService {
         }
     }
 
+    // The same check without throwing: for a screen that says what this user can do.
+    public boolean hasAnyRole(Set<String> roleNames) {
+        return currentRoleNames().stream().anyMatch(roleNames::contains);
+    }
+
     private List<String> currentRoleNames() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         // Not AuthenticatedPrincipal specifically — a platform operator's

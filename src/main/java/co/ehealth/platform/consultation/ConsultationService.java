@@ -281,6 +281,7 @@ public class ConsultationService {
         requireDraftAccess();
         Consultation consultation = findConsultation(id);
         requireDraft(consultation);
+        java.util.Map<String, Object> before = draftSections(consultation);
         consultation.updateFields(cmd.relevantHistory(), cmd.currentMedications(), cmd.allergyStatus(),
                 cmd.allergyDetail(), cmd.examinationNotes(), cmd.investigationsNotes(), cmd.treatmentPlan(),
                 clock.instant());
@@ -289,7 +290,30 @@ public class ConsultationService {
             consultation.savePrescriptionDraft(cmd.prescriptionDraft().isBlank() ? null : cmd.prescriptionDraft());
         }
         consultationRepository.save(consultation);
+        // Autosave sends the whole draft: only a real change is worth an entry.
+        java.util.Map<String, Object> after = draftSections(consultation);
+        java.util.List<String> changed = after.keySet().stream()
+                .filter(k -> !java.util.Objects.equals(before.get(k), after.get(k))).toList();
+        if (!changed.isEmpty()) {
+            auditLogService.append(staffUserId, null, "CONSULTATION_DRAFT_UPDATED", "Consultation",
+                    consultation.getId().toString(), null, AuditDetails.of("visit", consultation.getVisitId().toString(),
+                            "sectionsChanged", changed));
+        }
         return consultation;
+    }
+
+    // The draft's sections, to tell which an autosave changed.
+    private static java.util.Map<String, Object> draftSections(Consultation c) {
+        java.util.Map<String, Object> sections = new java.util.LinkedHashMap<>();
+        sections.put("relevantHistory", c.getRelevantHistory());
+        sections.put("currentMedications", c.getCurrentMedications());
+        sections.put("allergyStatus", c.getAllergyStatus());
+        sections.put("allergyDetail", c.getAllergyDetail());
+        sections.put("examinationNotes", c.getExaminationNotes());
+        sections.put("investigationsNotes", c.getInvestigationsNotes());
+        sections.put("treatmentPlan", c.getTreatmentPlan());
+        sections.put("prescriptionDraft", c.getPrescriptionDraft());
+        return sections;
     }
 
     // Marking a new diagnosis primary auto-clears any existing primary on
@@ -576,8 +600,8 @@ public class ConsultationService {
 
     // REFER_OR_TRANSFER needs a real destination — same "check before any
     // side effects run" reasoning as requirePharmacyItemsIfNeeded() above.
-    // Unlike SEND_TO_PHARMACY (always the one org-wide pharmacy,
-    // FacilityService.findPharmacyFacility()), a referral can go to any
+    // Unlike SEND_TO_PHARMACY (the pharmacy that dispenses for the patient's
+    // clinic, FacilityService.dispensingFacilityFor()), a referral can go to any
     // facility this org has, chosen by the signing clinician — there's no
     // single sensible default to fall back to.
     private void requireDestinationFacilityIfNeeded(ConsultationOutcome outcome, UUID destinationFacilityId) {
@@ -607,9 +631,8 @@ public class ConsultationService {
         if (consultation.getOutcome() != ConsultationOutcome.SEND_TO_PHARMACY) {
             return;
         }
-        Facility pharmacy = facilityService.findPharmacyFacility();
-        QueueService.QueueEntryView transferred = queueService.transferVisitToFacility(consultation.getVisitId(),
-                pharmacy.getId(), "Sent to pharmacy from signed consultation", staffUserId);
+        QueueService.QueueEntryView transferred = queueService.sendVisitToPharmacy(consultation.getVisitId(),
+                "Sent to pharmacy from signed consultation", staffUserId);
         var prescriptionCommand = new PrescriptionService.CreatePrescriptionCommand(
                 transferred.token().getVisitId(), pharmacyItems, consultation.getId(), purchaseItems);
         prescriptionService.create(prescriptionCommand, staffUserId);

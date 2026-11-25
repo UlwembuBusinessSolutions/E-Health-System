@@ -561,13 +561,17 @@ public class AuthService {
             long idleTimeoutSeconds, long warningSeconds) {
     }
 
-    @Transactional
+    // noRollbackFor keeps the audit entry of a wrong password.
+    @Transactional(noRollbackFor = InvalidCredentialsException.class)
     public void unlock(UUID userId, String jti, String rawPassword) {
         User user = userRepository.findById(userId).orElseThrow(InvalidCredentialsException::new);
         if (!passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
+            auditLogService.append(user.getId(), null, "SESSION_UNLOCK_FAILED", "User", user.getId().toString(),
+                    null, null);
             throw new InvalidCredentialsException();
         }
         activityStore.recordActivity(jti, clock.instant());
+        auditLogService.append(user.getId(), null, "SESSION_UNLOCKED", "User", user.getId().toString(), null, null);
     }
 
     private void autoUnlockIfExpired(User user, Instant now) {
@@ -595,8 +599,12 @@ public class AuthService {
         }
         user.incrementFailedAttempts();
         user.setLastFailedLoginAt(now);
+        auditLogService.append(user.getId(), null, "LOGIN_FAILED", "User", user.getId().toString(), null,
+                co.ehealth.platform.core.audit.AuditDetails.of("failedAttempts", user.getFailedLoginCount()));
         if (user.getFailedLoginCount() >= MAX_FAILED_ATTEMPTS) {
             user.lock(now);
+            auditLogService.append(user.getId(), null, "ACCOUNT_LOCKED", "User", user.getId().toString(), null,
+                    co.ehealth.platform.core.audit.AuditDetails.of("reason", "Too many failed sign-ins"));
         }
     }
 }

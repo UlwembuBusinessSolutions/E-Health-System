@@ -1,5 +1,9 @@
 package co.ehealth.platform.patient;
 
+import co.ehealth.platform.core.audit.AuditDetails;
+import co.ehealth.platform.core.audit.AuditLogService;
+import co.ehealth.platform.core.security.CurrentStaff;
+
 import co.ehealth.platform.core.common.InvalidFileTypeException;
 import co.ehealth.platform.core.tenant.ModuleCode;
 import co.ehealth.platform.core.tenant.TenantContext;
@@ -58,11 +62,14 @@ public class PatientDocumentService {
     private final S3Presigner s3Presigner;
     private final String bucketName;
     private final Clock clock;
+    private final AuditLogService auditLogService;
 
     public PatientDocumentService(PatientRepository patientRepository,
                                    PatientDocumentRepository patientDocumentRepository,
                                    PermissionService permissionService, S3Client s3Client, S3Presigner s3Presigner,
-                                   @Value("${app.storage.bucket-name}") String bucketName, Clock clock) {
+                                   @Value("${app.storage.bucket-name}") String bucketName, Clock clock,
+                                   AuditLogService auditLogService) {
+        this.auditLogService = auditLogService;
         this.patientRepository = patientRepository;
         this.patientDocumentRepository = patientDocumentRepository;
         this.permissionService = permissionService;
@@ -78,7 +85,16 @@ public class PatientDocumentService {
     @Transactional
     public PatientDocument upload(UUID patientId, PatientDocumentType documentType, MultipartFile file,
                                    UUID uploadedByUserId) {
-        permissionService.requireAccess(ModuleCode.PREG, PermissionLevel.MANAGE);
+        if (documentType == PatientDocumentType.PATIENT_PHOTO
+                && !permissionService.hasAccess(ModuleCode.PREG, PermissionLevel.MANAGE)) {
+            // Patient Care: the clinician seeing the patient may update their
+            // photo; every other document stays with registration.
+            permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
+            permissionService.requireAnyRole(co.ehealth.platform.identity.ClinicalRoles.NAMES,
+                    co.ehealth.platform.identity.ClinicalRoles.DENIED_MESSAGE);
+        } else {
+            permissionService.requireAccess(ModuleCode.PREG, PermissionLevel.MANAGE);
+        }
         Patient patient = patientRepository.findById(patientId).orElseThrow(PatientNotFoundException::new);
         // PREG-US-018 AC2 ("every edit control is disabled") — attaching a
         // new document is a mutation to the record, same as
@@ -111,7 +127,12 @@ public class PatientDocumentService {
         String originalFilename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document";
         PatientDocument document = new PatientDocument(patientId, documentType, originalFilename,
                 file.getContentType(), file.getSize(), key, uploadedByUserId, clock.instant());
-        return patientDocumentRepository.save(document);
+        PatientDocument saved = patientDocumentRepository.save(document);
+        auditLogService.append(uploadedByUserId, null, "PATIENT_DOCUMENT_UPLOADED", "PatientDocument",
+                saved.getId().toString(), null, AuditDetails.of("patient", patient.getMpiNumber(),
+                        "documentType", documentType.name(), "fileName", originalFilename,
+                        "contentType", file.getContentType(), "sizeBytes", file.getSize()));
+        return saved;
     }
 
     public List<PatientDocument> list(UUID patientId) {
@@ -137,6 +158,10 @@ public class PatientDocumentService {
         if (!document.getPatientId().equals(patientId)) {
             throw new PatientDocumentNotFoundException();
         }
+        // Opening a patient's document is access to their record.
+        auditLogService.append(CurrentStaff.userId(), null, "PATIENT_DOCUMENT_VIEWED", "PatientDocument",
+                document.getId().toString(), null, AuditDetails.of("patient", patientId.toString(),
+                        "documentType", document.getDocumentType().name()));
         return presign(document.getS3Key());
     }
 

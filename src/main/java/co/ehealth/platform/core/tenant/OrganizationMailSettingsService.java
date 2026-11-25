@@ -1,5 +1,9 @@
 package co.ehealth.platform.core.tenant;
 
+import co.ehealth.platform.core.audit.AuditDetails;
+import co.ehealth.platform.core.audit.AuditLogService;
+import co.ehealth.platform.core.security.CurrentStaff;
+
 import co.ehealth.platform.core.common.SecretEncryptor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,8 +22,11 @@ public class OrganizationMailSettingsService {
     private final OrganizationRepository organizationRepository;
     private final SecretEncryptor secretEncryptor;
 
+    private final AuditLogService auditLogService;
+
     public OrganizationMailSettingsService(OrganizationRepository organizationRepository,
-                                            SecretEncryptor secretEncryptor) {
+                                            SecretEncryptor secretEncryptor, AuditLogService auditLogService) {
+        this.auditLogService = auditLogService;
         this.organizationRepository = organizationRepository;
         this.secretEncryptor = secretEncryptor;
     }
@@ -31,7 +38,12 @@ public class OrganizationMailSettingsService {
     @Transactional
     public OrganizationMailSettings updateOwnMailSettings(String host, Integer port, String username,
                                                             String rawPassword, String fromAddress) {
-        return applyUpdate(getOwnOrganization(), host, port, username, rawPassword, fromAddress);
+        Organization organization = getOwnOrganization();
+        OrganizationMailSettings updated = applyUpdate(organization, host, port, username, rawPassword, fromAddress);
+        auditLogService.append(CurrentStaff.userId(), null, "ORGANIZATION_MAIL_SETTINGS_UPDATED", "Organization",
+                organization.getId().toString(), null, AuditDetails.of("host", host, "port", port, "username", username,
+                        "fromAddress", fromAddress, "passwordChanged", rawPassword != null && !rawPassword.isBlank()));
+        return updated;
     }
 
     // The platform-operator counterpart to getOwnMailSettings()/

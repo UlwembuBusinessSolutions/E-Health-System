@@ -17,14 +17,20 @@ import java.util.UUID;
 public interface ClinicianDashboardRepository extends Repository<QueueToken, UUID> {
 
     // Today's callable tokens, exactly the set and order
-    // QueueTokenRepository.findCallableQueue() uses (PRIORITY first, then
-    // earliest issued), so queuePosition 0 is the patient "Call next" would
-    // take and calling anyone else is a bypass that needs a reason. The
-    // triage colour is the visit's latest active assessment; final_colour
-    // already carries any override.
-    @Query(value = "SELECT qt.id AS \"tokenId\", qt.token_number AS \"ticketNumber\", qt.priority AS \"priority\", "
+    // QueueTokenRepository.findCallableQueue() uses (EMERGENCY, then PRIORITY,
+    // then earliest issued), numbered within each line the way
+    // QueueService.callToken() judges "out of order" (QueueLane: each stream,
+    // and all pharmacy tokens together), so queuePosition 0 is the head of
+    // that patient's line and calling anyone else is a bypass that needs a
+    // reason. Walk-ins awaiting registration have no visit and are left out
+    // by the join. The triage colour is the visit's latest active
+    // assessment; final_colour already carries any override.
+    @Query(value = "SELECT qt.id AS \"tokenId\", qt.token_number AS \"ticketNumber\", qt.token_prefix AS \"ticketPrefix\", "
+            + "qt.priority AS \"priority\", "
             + "CAST(FLOOR(EXTRACT(EPOCH FROM qt.issued_at)) AS BIGINT) AS \"issuedEpoch\", "
-            + "CAST(ROW_NUMBER() OVER (ORDER BY CASE WHEN qt.priority = 'PRIORITY' THEN 0 ELSE 1 END, qt.issued_at) - 1 "
+            + "CAST(ROW_NUMBER() OVER (PARTITION BY CASE WHEN qt.token_type = 'PHARMACY' THEN 'PHARMACY' "
+            + "ELSE qt.service_stream END "
+            + "ORDER BY CASE qt.priority WHEN 'EMERGENCY' THEN 0 WHEN 'PRIORITY' THEN 1 ELSE 2 END, qt.issued_at) - 1 "
             + "AS BIGINT) AS \"queuePosition\", "
             + "v.id AS \"visitId\", v.service_stream AS \"serviceStream\", p.id AS \"patientId\", "
             + "p.first_name AS \"firstName\", p.last_name AS \"lastName\", "
@@ -41,6 +47,8 @@ public interface ClinicianDashboardRepository extends Repository<QueueToken, UUI
         UUID getTokenId();
 
         int getTicketNumber();
+
+        String getTicketPrefix();
 
         String getPriority();
 

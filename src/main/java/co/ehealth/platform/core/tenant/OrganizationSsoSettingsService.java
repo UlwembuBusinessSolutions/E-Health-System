@@ -1,5 +1,9 @@
 package co.ehealth.platform.core.tenant;
 
+import co.ehealth.platform.core.audit.AuditDetails;
+import co.ehealth.platform.core.audit.AuditLogService;
+import co.ehealth.platform.core.security.CurrentStaff;
+
 import co.ehealth.platform.core.common.SecretEncryptor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,8 +19,11 @@ public class OrganizationSsoSettingsService {
     private final OrganizationRepository organizationRepository;
     private final SecretEncryptor secretEncryptor;
 
+    private final AuditLogService auditLogService;
+
     public OrganizationSsoSettingsService(OrganizationRepository organizationRepository,
-                                           SecretEncryptor secretEncryptor) {
+                                           SecretEncryptor secretEncryptor, AuditLogService auditLogService) {
+        this.auditLogService = auditLogService;
         this.organizationRepository = organizationRepository;
         this.secretEncryptor = secretEncryptor;
     }
@@ -39,8 +46,13 @@ public class OrganizationSsoSettingsService {
                 : secretEncryptor.encrypt(rawClientSecret);
         OrganizationSsoSettings updated = new OrganizationSsoSettings(
                 enabled, blankToNull(microsoftTenantId), blankToNull(clientId), encryptedClientSecret);
+        boolean wasEnabled = organization.getSsoSettings().enabled();
         organization.setSsoSettings(updated);
         organizationRepository.save(organization);
+        auditLogService.append(CurrentStaff.userId(), null, "ORGANIZATION_SSO_SETTINGS_UPDATED", "Organization",
+                organization.getId().toString(), AuditDetails.of("enabled", wasEnabled),
+                AuditDetails.of("enabled", enabled, "microsoftTenantId", blankToNull(microsoftTenantId),
+                        "clientId", blankToNull(clientId), "secretChanged", rawClientSecret != null && !rawClientSecret.isBlank()));
         return updated;
     }
 

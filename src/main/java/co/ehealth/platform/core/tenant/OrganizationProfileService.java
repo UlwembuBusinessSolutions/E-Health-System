@@ -1,5 +1,9 @@
 package co.ehealth.platform.core.tenant;
 
+import co.ehealth.platform.core.audit.AuditDetails;
+import co.ehealth.platform.core.audit.AuditLogService;
+import co.ehealth.platform.core.security.CurrentStaff;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,8 +17,11 @@ public class OrganizationProfileService {
 
     private final OrganizationRepository organizationRepository;
 
-    public OrganizationProfileService(OrganizationRepository organizationRepository) {
+    private final AuditLogService auditLogService;
+
+    public OrganizationProfileService(OrganizationRepository organizationRepository, AuditLogService auditLogService) {
         this.organizationRepository = organizationRepository;
+        this.auditLogService = auditLogService;
     }
 
     public OrganizationProfile getOwnProfile() {
@@ -30,8 +37,11 @@ public class OrganizationProfileService {
                 blankToNull(description), blankToNull(contactEmail), blankToNull(contactPhone),
                 blankToNull(address), blankToNull(businessHours), blankToNull(websiteUrl),
                 blankToNull(facebookUrl), blankToNull(instagramUrl));
+        OrganizationProfile before = organization.getProfile();
         organization.setProfile(updated);
         organizationRepository.save(organization);
+        auditLogService.append(CurrentStaff.userId(), null, "ORGANIZATION_PROFILE_UPDATED", "Organization",
+                organization.getId().toString(), AuditDetails.of("profile", before), AuditDetails.of("profile", updated));
         return updated;
     }
 

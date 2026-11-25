@@ -16,7 +16,10 @@ public interface QueueTokenRepository extends JpaRepository<QueueToken, UUID> {
     // QueueService.nextTokenNumber()'s daily-reset-per-facility — counts
     // today's tokens for this facility so far, not a real sequence (this
     // entity's own why-note on that trade-off).
-    long countByFacilityIdAndIssuedAtBetween(UUID facilityId, Instant startOfDay, Instant endOfDay);
+    // Counted per ticket letter as well (A001, A002, C001 ...): each stream and
+    // the pharmacy number their own tokens.
+    long countByFacilityIdAndTokenPrefixAndIssuedAtBetween(UUID facilityId, String tokenPrefix, Instant startOfDay,
+            Instant endOfDay);
 
     // RECQ-US-004's "highest-priority/longest-waiting token ... called" —
     // callable tokens only (ISSUED), bounded to today so a token nobody
@@ -24,12 +27,12 @@ public interface QueueTokenRepository extends JpaRepository<QueueToken, UUID> {
     // what makes the queue genuinely "daily," queue-system-improvements.md
     // §1 — a stray ISSUED token simply stops being callable once its day
     // has passed, rather than needing a separate close-out step yet).
-    // PRIORITY sorts ahead of NORMAL via an explicit CASE (not relying on
-    // TokenPriority's string ordering to coincidentally sort correctly),
+    // EMERGENCY, then PRIORITY, then NORMAL via an explicit CASE (not relying
+    // on TokenPriority's string ordering to coincidentally sort correctly),
     // ties broken by earliest issue time.
     @Query("SELECT qt FROM QueueToken qt WHERE qt.facilityId = :facilityId AND qt.status = 'ISSUED' "
             + "AND qt.issuedAt >= :startOfDay AND qt.issuedAt < :endOfDay "
-            + "ORDER BY CASE WHEN qt.priority = 'PRIORITY' THEN 0 ELSE 1 END, qt.issuedAt ASC")
+            + "ORDER BY CASE qt.priority WHEN 'EMERGENCY' THEN 0 WHEN 'PRIORITY' THEN 1 ELSE 2 END, qt.issuedAt ASC")
     List<QueueToken> findCallableQueue(@Param("facilityId") UUID facilityId, @Param("startOfDay") Instant startOfDay,
             @Param("endOfDay") Instant endOfDay);
 
@@ -54,12 +57,25 @@ public interface QueueTokenRepository extends JpaRepository<QueueToken, UUID> {
     // way to add SKIP LOCKED, so this is hand-written SQL against the
     // actual queue_tokens columns; `SELECT *` hydrates the entity because
     // the projection is exactly the columns QueueToken already maps.
+    //
+    // lane narrows the claim to one line (QueueLane's names): REGISTRATION =
+    // walk-ins without a visit yet, PHARMACY = pharmacy tokens, anything else
+    // = that stream's REGISTERED standard tokens: unlike the list filter
+    // (QueueLane.shows()), calling the next person in a stream skips walk-ins,
+    // who must register before they can be seen. NULL calls the next person
+    // in any line, walk-ins included.
+    // The CASTs let Postgres type the parameter when it is NULL.
     @Query(value = "SELECT * FROM queue_tokens WHERE facility_id = :facilityId AND status = 'ISSUED' "
             + "AND issued_at >= :startOfDay AND issued_at < :endOfDay "
-            + "ORDER BY CASE WHEN priority = 'PRIORITY' THEN 0 ELSE 1 END, issued_at ASC "
+            + "AND (CAST(:lane AS VARCHAR) IS NULL "
+            + "OR (CAST(:lane AS VARCHAR) = 'REGISTRATION' AND visit_id IS NULL) "
+            + "OR (CAST(:lane AS VARCHAR) = 'PHARMACY' AND token_type = 'PHARMACY') "
+            + "OR (token_type = 'STANDARD' AND visit_id IS NOT NULL AND service_stream = CAST(:lane AS VARCHAR))) "
+            + "ORDER BY CASE priority WHEN 'EMERGENCY' THEN 0 WHEN 'PRIORITY' THEN 1 ELSE 2 END, issued_at ASC "
             + "LIMIT 1 FOR UPDATE SKIP LOCKED", nativeQuery = true)
     Optional<QueueToken> claimNextCallable(@Param("facilityId") UUID facilityId,
-            @Param("startOfDay") Instant startOfDay, @Param("endOfDay") Instant endOfDay);
+            @Param("startOfDay") Instant startOfDay, @Param("endOfDay") Instant endOfDay,
+            @Param("lane") String lane);
 
     // The full staff-facing "who's around today" list (RECQ-US-007,
     // queue-system-improvements.md §4) — every status for the day,
@@ -74,7 +90,7 @@ public interface QueueTokenRepository extends JpaRepository<QueueToken, UUID> {
     @Query("SELECT qt FROM QueueToken qt WHERE qt.facilityId = :facilityId "
             + "AND qt.issuedAt >= :startOfDay AND qt.issuedAt < :endOfDay "
             + "ORDER BY CASE qt.status WHEN 'CALLED' THEN 0 WHEN 'ISSUED' THEN 1 ELSE 2 END, "
-            + "CASE WHEN qt.priority = 'PRIORITY' THEN 0 ELSE 1 END, qt.issuedAt ASC")
+            + "CASE qt.priority WHEN 'EMERGENCY' THEN 0 WHEN 'PRIORITY' THEN 1 ELSE 2 END, qt.issuedAt ASC")
     List<QueueToken> findFacilityDayQueue(@Param("facilityId") UUID facilityId, @Param("startOfDay") Instant startOfDay,
             @Param("endOfDay") Instant endOfDay);
 
@@ -85,4 +101,14 @@ public interface QueueTokenRepository extends JpaRepository<QueueToken, UUID> {
     // same row rather than issuing a new one); ordering by issuedAt desc is
     // just a safety margin for the rare case of more than one.
     Optional<QueueToken> findFirstByVisitIdOrderByIssuedAtDesc(UUID visitId);
+
+    // Add New Visit: a ticket this patient is still holding at this facility
+    // today (waiting, called or missed), so a second visit isn't opened.
+    @Query("SELECT qt FROM QueueToken qt WHERE qt.facilityId = :facilityId "
+            + "AND qt.issuedAt >= :startOfDay AND qt.issuedAt < :endOfDay AND qt.status IN :statuses "
+            + "AND qt.visitId IN (SELECT v.id FROM Visit v WHERE v.patientId = :patientId) "
+            + "ORDER BY qt.issuedAt DESC")
+    List<QueueToken> findPatientTokensToday(@Param("patientId") UUID patientId, @Param("facilityId") UUID facilityId,
+            @Param("startOfDay") Instant startOfDay, @Param("endOfDay") Instant endOfDay,
+            @Param("statuses") List<TokenStatus> statuses);
 }

@@ -4,9 +4,17 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import java.util.Set;
 
-/** Optional observations, stored with the assessment. Null means not recorded. */
+/**
+ * The measurements taken with a vitals reading beyond temperature, respiration,
+ * blood pressure and pulse. Null means not recorded.
+ *
+ * <p>Urinalysis: Clinical Services -> Vitals ticks each dipstick item that
+ * needs intervention (Tshwane's form), stored as ABNORMAL; readings taken with
+ * the earlier triage form graded some items (NEGATIVE, TRACE, ONE_PLUS ...).
+ */
 @Embeddable
 public class AdditionalObservations {
+    // Earlier triage form only.
     @Column(name = "trauma_present")
     public Boolean traumaPresent;
     @Column(name = "weight_kg")
@@ -29,8 +37,28 @@ public class AdditionalObservations {
     public String urineLeukocytes;
     @Column(name = "urine_nitrites", length = 20)
     public String urineNitrites;
+    @Column(name = "urine_urobilinogen", length = 20)
+    public String urineUrobilinogen;
+    @Column(name = "urine_bilirubin", length = 20)
+    public String urineBilirubin;
+    @Column(name = "urine_ph", length = 20)
+    public String urinePh;
+    @Column(name = "urinalysis_note")
+    public String urinalysisNote;
     @Column(name = "pregnancy_test", length = 20)
     public String pregnancyTest;
+    // Only with a positive pregnancy test.
+    @Column(name = "pregnancy_weeks")
+    public Integer pregnancyWeeks;
+    @Column(name = "rhesus_factor", length = 20)
+    public String rhesusFactor;
+    @Column(name = "head_circumference_cm")
+    public Double headCircumferenceCm;
+    // Mid-upper arm circumference.
+    @Column(name = "muac_cm")
+    public Double muacCm;
+    @Column(name = "peak_flow_lpm")
+    public Double peakFlowLpm;
 
     @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
     public Double getBmi() {
@@ -38,19 +66,52 @@ public class AdditionalObservations {
                 : Math.round(weightKg / Math.pow(heightCm / 100, 2) * 10) / 10.0;
     }
 
+    private static final Set<String> GRADED = Set.of("NEGATIVE", "TRACE", "ONE_PLUS", "TWO_PLUS", "THREE_PLUS",
+            "FOUR_PLUS", "ABNORMAL");
+    private static final Set<String> TICKED = Set.of("ABNORMAL");
+
     public void validate() {
         positive(weightKg, "Weight (kg)");
         positive(heightCm, "Height (cm)");
         positive(glucoseMmolL, "Blood glucose (mmol/L)");
         positive(haemoglobinGdl, "Haemoglobin (g/dL)");
-        result(urineProtein, Set.of("NEGATIVE", "TRACE", "ONE_PLUS", "TWO_PLUS", "THREE_PLUS", "FOUR_PLUS"), "urine protein");
-        result(urineGlucose, Set.of("NEGATIVE", "TRACE", "ONE_PLUS", "TWO_PLUS", "THREE_PLUS", "FOUR_PLUS"), "urine glucose");
-        result(urineKetones, Set.of("NEGATIVE", "TRACE", "ONE_PLUS", "TWO_PLUS", "THREE_PLUS", "FOUR_PLUS"), "urine ketones");
-        result(urineBlood, Set.of("NEGATIVE", "TRACE", "ONE_PLUS", "TWO_PLUS", "THREE_PLUS", "FOUR_PLUS"), "urine blood");
-        result(urineLeukocytes, Set.of("NEGATIVE", "TRACE", "ONE_PLUS", "TWO_PLUS", "THREE_PLUS", "FOUR_PLUS"), "urine leukocytes");
-        result(urineNitrites, Set.of("NEGATIVE", "POSITIVE"), "urine nitrites");
-        result(pregnancyTest, Set.of("NEGATIVE", "POSITIVE", "INDETERMINATE"), "pregnancy test");
+        positive(headCircumferenceCm, "Head circumference (cm)");
+        positive(muacCm, "MUAC (cm)");
+        positive(peakFlowLpm, "Peak flow (L/min)");
+        result(urineProtein, GRADED, "urine protein");
+        result(urineGlucose, GRADED, "urine glucose");
+        result(urineKetones, GRADED, "urine ketones");
+        result(urineBlood, GRADED, "urine blood");
+        result(urineLeukocytes, GRADED, "urine leukocytes");
+        result(urineNitrites, Set.of("NEGATIVE", "POSITIVE", "ABNORMAL"), "urine nitrites");
+        result(urineUrobilinogen, TICKED, "urine urobilinogen");
+        result(urineBilirubin, TICKED, "urine bilirubin");
+        result(urinePh, TICKED, "urine pH");
+        // NOT_TESTED: asked about and deliberately not done (Clinical Services -> Vitals).
+        result(pregnancyTest, Set.of("NEGATIVE", "POSITIVE", "INDETERMINATE", "NOT_TESTED"), "pregnancy test");
+        result(rhesusFactor, Set.of("POSITIVE", "NEGATIVE", "NOT_DONE"), "rhesus factor");
+        if (pregnancyWeeks != null) {
+            if (!"POSITIVE".equals(pregnancyTest)) {
+                throw new InvalidTriageCaptureException("Weeks of pregnancy go with a positive pregnancy test.");
+            }
+            if (pregnancyWeeks < 1 || pregnancyWeeks > 42) {
+                throw new InvalidTriageCaptureException("Weeks of pregnancy must be between 1 and 42.");
+            }
+        }
+        if (urinalysisNote != null && urinalysisNote.length() > 500) {
+            throw new InvalidTriageCaptureException("The urinalysis note can be at most 500 characters.");
+        }
     }
+
+    public boolean isEmpty() {
+        return weightKg == null && heightCm == null && glucoseMmolL == null && haemoglobinGdl == null
+                && urineProtein == null && urineGlucose == null && urineKetones == null && urineBlood == null
+                && urineLeukocytes == null && urineNitrites == null && urineUrobilinogen == null
+                && urineBilirubin == null && urinePh == null && pregnancyTest == null && rhesusFactor == null
+                && headCircumferenceCm == null && muacCm == null && peakFlowLpm == null
+                && (urinalysisNote == null || urinalysisNote.isBlank());
+    }
+
     private static void positive(Double value, String label) {
         if (value != null && (!Double.isFinite(value) || value <= 0))
             throw new InvalidTriageCaptureException(label + " must be a finite number greater than zero.");

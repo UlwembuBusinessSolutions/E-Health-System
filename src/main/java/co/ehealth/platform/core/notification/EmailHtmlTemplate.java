@@ -53,7 +53,7 @@ final class EmailHtmlTemplate {
     }
 
     enum FooterAudience {
-        STAFF, PLATFORM, PATIENT
+        STAFF, PLATFORM, PATIENT, SUPPLIER
     }
 
     record InfoRow(String label, String value) {
@@ -180,6 +180,48 @@ final class EmailHtmlTemplate {
                 """.formatted(BRAND_50, BRAND_300, BRAND_600, FONT_MONO, BRAND_700, code, AMBER_600, expiryText);
     }
 
+    record ItemsColumn(String label, boolean numeric) {
+    }
+
+    // Line items (requisition, issue or order lines) as a bordered table.
+    // Cells are HTML the caller has already escaped. A table, not flex: the
+    // only layout every mail client renders the same.
+    static String itemsTable(List<ItemsColumn> columns, List<List<String>> rows) {
+        StringBuilder head = new StringBuilder();
+        for (ItemsColumn column : columns) {
+            head.append("""
+                    <td style="padding:10px 12px;background:%s;font-size:12px;font-weight:700;color:%s;text-align:%s;">%s</td>
+                    """.formatted(SURFACE_SUNKEN, TEXT_SECONDARY, column.numeric() ? "right" : "left", column.label()));
+        }
+        StringBuilder body = new StringBuilder();
+        for (List<String> row : rows) {
+            body.append("<tr>");
+            for (int i = 0; i < columns.size(); i++) {
+                body.append("""
+                        <td style="padding:10px 12px;border-top:1px solid %s;font-size:14px;line-height:1.5;color:%s;text-align:%s;%s">%s</td>
+                        """.formatted(BORDER, INK_900, columns.get(i).numeric() ? "right" : "left",
+                        columns.get(i).numeric() ? "font-weight:600;white-space:nowrap;" : "", row.get(i)));
+            }
+            body.append("</tr>");
+        }
+        return """
+                <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="margin:4px 0 24px;border:1px solid %s;border-radius:8px;border-collapse:separate;">
+                <tr>%s</tr>
+                %s
+                </table>
+                """.formatted(BORDER, head, body);
+    }
+
+    // A tinted note for something the reader must not miss (an off-schedule
+    // reason, lines still owed).
+    static String notice(String html) {
+        return """
+                <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;">
+                <tr><td style="background:#fbf3e8;border-radius:8px;padding:14px 16px;font-size:14px;line-height:1.6;color:%s;">%s</td></tr>
+                </table>
+                """.formatted(AMBER_600, html);
+    }
+
     static String ctaButton(Accent accent, String href, String label) {
         String bg = accent == Accent.SUCCESS ? SUCCESS_500 : BRAND_500;
         return """
@@ -202,6 +244,7 @@ final class EmailHtmlTemplate {
             case STAFF -> "If you weren't expecting this, contact your clinic administrator.";
             case PLATFORM -> "If you weren't expecting this, contact your platform team right away.";
             case PATIENT -> "If you weren't expecting this, please contact your previous clinic.";
+            case SUPPLIER -> "If you weren't expecting this order, contact the clinic that sent it.";
         };
         return """
                 <p style="margin:0 0 6px;font-size:12px;line-height:1.6;color:%1$s;">This is an automated message from %2$s &mdash; please don&rsquo;t reply to this email.</p>

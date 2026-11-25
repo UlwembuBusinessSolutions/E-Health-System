@@ -95,6 +95,10 @@ public class ScheduleDayClose {
         return new DayFigures(opening, received, dispensed, destroyed, lost, returned);
     }
 
+    public UUID getId() {
+        return id;
+    }
+
     public UUID getFacilityId() {
         return facilityId;
     }

@@ -143,7 +143,7 @@ public class PatientMigrationService {
                     patient.getCitizenshipStatus(), patient.getIdNumber(), patient.getAddress(),
                     patient.getContactNumber(), patient.getEmail(), patient.getMedicalAidProvider(),
                     patient.getMedicalAidNumber(), patient.getPassportNumber(), patient.getPassportExpiry(),
-                    actingUserId, documents, now));
+                    patient.getAsylumNumber(), actingUserId, documents, now));
         } finally {
             // Restore, not clear() — this request is still origin-tenant-
             // authenticated and has more origin-schema work below (see class

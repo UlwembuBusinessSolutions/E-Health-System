@@ -85,7 +85,7 @@ public class ReceiptReversalService {
                         line.getBaseQuantity()))
                 .toList();
         eventPublisher.publishEvent(new ReceiptReversedEvent(receipt.getFacilityId(), actorUserId,
-                reversal.getId(), reason, lots));
+                reversal.getId(), reason, lots, receipt.getId()));
     }
 
     private record ReversalAudit(String reason) {

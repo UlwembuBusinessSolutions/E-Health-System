@@ -1,5 +1,7 @@
 package co.ehealth.platform.pharmacy.supplier;
 
+import co.ehealth.platform.core.audit.AuditDetails;
+import co.ehealth.platform.core.audit.AuditLogService;
 import co.ehealth.platform.pharmacy.stock.PharmacyProductRepository;
 import co.ehealth.platform.pharmacy.stock.PharmacyReceiptRepository;
 import co.ehealth.platform.pharmacy.purchasing.PurchaseOrderRepository;
@@ -22,24 +24,33 @@ public class SupplierMergeService {
     private final PharmacyReceiptRepository receiptRepository;
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final PharmacyProductRepository productRepository;
+    private final SupplierContactRepository contactRepository;
+    private final DefaultSupplierRepository defaultSupplierRepository;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     public SupplierMergeService(SupplierService supplierService, PharmacySupplierRepository supplierRepository,
                                 PharmacySupplierProductRepository supplierProductRepository,
                                 PharmacyReceiptRepository receiptRepository,
                                 PurchaseOrderRepository purchaseOrderRepository,
-                                PharmacyProductRepository productRepository, Clock clock) {
+                                PharmacyProductRepository productRepository,
+                                SupplierContactRepository contactRepository,
+                                DefaultSupplierRepository defaultSupplierRepository, AuditLogService auditLogService,
+                                Clock clock) {
         this.supplierService = supplierService;
         this.supplierRepository = supplierRepository;
         this.supplierProductRepository = supplierProductRepository;
         this.receiptRepository = receiptRepository;
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.productRepository = productRepository;
+        this.contactRepository = contactRepository;
+        this.defaultSupplierRepository = defaultSupplierRepository;
+        this.auditLogService = auditLogService;
         this.clock = clock;
     }
 
     @Transactional
-    public PharmacySupplier merge(UUID sourceSupplierId, UUID targetSupplierId) {
+    public PharmacySupplier merge(UUID sourceSupplierId, UUID targetSupplierId, UUID actorUserId) {
         if (sourceSupplierId.equals(targetSupplierId)) {
             throw new InvalidSupplierStateException("A supplier can't be merged into itself. Pick a different supplier to keep.");
         }
@@ -50,7 +61,7 @@ public class SupplierMergeService {
         }
         if (!target.isActive()) {
             throw new InvalidSupplierStateException("\"" + target.getName()
-                    + "\" is archived. Reactivate it first, or merge into an active supplier.");
+                    + "\" is inactive. Make it active first, or merge into an active supplier.");
         }
 
         receiptRepository.repointSupplier(sourceSupplierId, targetSupplierId);
@@ -58,9 +69,17 @@ public class SupplierMergeService {
         supplierProductRepository.copyLinks(sourceSupplierId, targetSupplierId);
         supplierProductRepository.deleteAllForSupplier(sourceSupplierId);
         productRepository.repointPreferredSupplier(sourceSupplierId, targetSupplierId);
+        contactRepository.repointSupplier(sourceSupplierId, targetSupplierId);
+        defaultSupplierRepository.repointSupplier(sourceSupplierId, targetSupplierId);
 
         source.archiveAsMergedInto(targetSupplierId, clock.instant());
         supplierRepository.save(source);
+        // Logged against the supplier that disappeared, since its record is
+        // the one that changed; the survivor is named so the trail reads both
+        // ways. The supplier directory is shared, so there is no facility.
+        auditLogService.append(actorUserId, null, "SUPPLIER_MERGED", "PharmacySupplier",
+                sourceSupplierId.toString(), null, AuditDetails.of("mergedSupplier", source.getName(),
+                        "mergedInto", target.getName(), "mergedIntoId", targetSupplierId));
         return target;
     }
 }

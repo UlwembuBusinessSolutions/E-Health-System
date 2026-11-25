@@ -14,11 +14,15 @@ import java.util.UUID;
 // RECQ-US-001/002's QueueToken — facilityId is denormalized from the
 // parent Visit (not just visitId) so QueueService's own per-facility
 // queries (list the active queue, call next) don't need a join for the one
-// filter they always apply. tokenNumber resets daily per facility, not a
-// real Postgres sequence — QueueService.nextTokenNumber()'s own why-note on
-// why a plain count-and-increment is an accepted trade-off here, unlike
-// PatientService's MPI generation which genuinely needs sequence-level
-// concurrency safety.
+// filter they always apply. tokenNumber resets daily per facility and ticket
+// letter, not a real Postgres sequence — QueueService.nextTokenNumber()'s
+// own why-note on why a plain count-and-increment is an accepted trade-off
+// here, unlike PatientService's MPI generation which genuinely needs
+// sequence-level concurrency safety.
+//
+// visitId is null only for a walk-in issued at the manual token desk before
+// they are registered (the REGISTRATION lane); linkVisit() sets it once
+// reception registers them.
 @Entity
 @Table(name = "queue_tokens")
 public class QueueToken {
@@ -27,7 +31,7 @@ public class QueueToken {
     @GeneratedValue
     private UUID id;
 
-    @Column(name = "visit_id", nullable = false)
+    @Column(name = "visit_id")
     private UUID visitId;
 
     @Column(name = "facility_id", nullable = false)
@@ -35,6 +39,21 @@ public class QueueToken {
 
     @Column(name = "token_number", nullable = false)
     private int tokenNumber;
+
+    // The ticket letter (A, C, M, H, O, P). Stored rather than derived so a
+    // printed ticket's code never changes; see V61.
+    @Column(name = "token_prefix", nullable = false, length = 2)
+    private String tokenPrefix;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "token_type", nullable = false, length = 20)
+    private TokenType tokenType;
+
+    // The stream line this token waits in (its code, Settings -> Streams).
+    // Same as its visit's stream when it has one; for a walk-in, the stream
+    // they will join once registered.
+    @Column(name = "service_stream", nullable = false, length = 30)
+    private String serviceStream;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -77,16 +96,51 @@ public class QueueToken {
     protected QueueToken() {
     }
 
-    public QueueToken(UUID visitId, UUID facilityId, int tokenNumber, TokenPriority priority, boolean manual,
-                       Instant issuedAt, UUID issuedByUserId) {
+    public QueueToken(UUID visitId, UUID facilityId, ServiceStream serviceStream, TokenType tokenType,
+                       int tokenNumber, TokenPriority priority, boolean manual, Instant issuedAt,
+                       UUID issuedByUserId) {
+        if (visitId == null && tokenType != TokenType.STANDARD) {
+            throw new IllegalArgumentException("Only a standard token can wait for registration");
+        }
         this.visitId = visitId;
         this.facilityId = facilityId;
+        this.serviceStream = serviceStream.getCode();
+        this.tokenType = tokenType;
+        this.tokenPrefix = tokenType.prefixFor(serviceStream);
         this.tokenNumber = tokenNumber;
         this.priority = priority;
         this.status = TokenStatus.ISSUED;
         this.manual = manual;
         this.issuedAt = issuedAt;
         this.issuedByUserId = issuedByUserId;
+    }
+
+    // What the patient sees on the ticket and hears called: letter plus a
+    // three-digit daily number, A004. Numbers past 999 just grow (A1000).
+    public static String code(String prefix, int number) {
+        return prefix + String.format("%03d", number);
+    }
+
+    public String getTokenCode() {
+        return code(tokenPrefix, tokenNumber);
+    }
+
+    public boolean isAwaitingRegistration() {
+        return visitId == null;
+    }
+
+    // A walk-in has been registered: attach the visit created for them. The
+    // token keeps its number, priority and issuedAt, so they keep their place.
+    // Only while the token is still live: a cancelled or completed walk-in
+    // isn't waiting for anything any more.
+    public void linkVisit(UUID visitId) {
+        if (this.visitId != null) {
+            throw new InvalidTokenTransitionException(status);
+        }
+        if (status == TokenStatus.COMPLETED || status == TokenStatus.CANCELLED) {
+            throw new InvalidTokenTransitionException(status);
+        }
+        this.visitId = visitId;
     }
 
     // Boosting (or demoting) priority in place — deliberately does NOT touch
@@ -180,6 +234,18 @@ public class QueueToken {
 
     public int getTokenNumber() {
         return tokenNumber;
+    }
+
+    public String getTokenPrefix() {
+        return tokenPrefix;
+    }
+
+    public TokenType getTokenType() {
+        return tokenType;
+    }
+
+    public String getServiceStream() {
+        return serviceStream;
     }
 
     public TokenPriority getPriority() {
