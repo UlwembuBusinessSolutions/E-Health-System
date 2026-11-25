@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, DoorOpen, ListChecks, Pencil } from "lucide-react";
+import { useAuth } from "@/auth/AuthContext";
 import { ApiError } from "@/shared/api/client";
 import { uploadPatientDocument } from "@/shared/api/patients";
 import { assignClinician, listClinicians, visitCareKey, type VisitCare } from "@/shared/api/patientCare";
@@ -141,6 +142,23 @@ function ClinicianPicker({ visit, care, canEdit }: { visit: VisitLookup; care: V
     mutationFn: (id: string | null) => assignClinician(visit.visitId, id),
     onSuccess: (updated) => queryClient.setQueryData(visitCareKey(visit.visitId), updated),
   });
+
+  // As in Tshwane: a visit with no clinician yet is filled in with the
+  // clinician who is logged in, if they work at this clinic. Never replaces
+  // someone already chosen, and only tried once per visit, so clearing the
+  // field ("No clinician yet") sticks.
+  const { user } = useAuth();
+  const autoTried = useRef<string | null>(null);
+  const isMe = !!user && care.clinicianUserId === user.id;
+  const [autoFilled, setAutoFilled] = useState(false);
+  useEffect(() => {
+    if (!canEdit || !user || care.clinicianUserId || !clinicians.data || autoTried.current === visit.visitId) return;
+    autoTried.current = visit.visitId;
+    if (clinicians.data.some((c) => c.id === user.id)) {
+      save.mutate(user.id, { onSuccess: () => setAutoFilled(true) });
+    }
+  }, [canEdit, user, care.clinicianUserId, clinicians.data, visit.visitId, save]);
+
   return (
     <SearchSelect
       label="Clinician"
@@ -151,7 +169,15 @@ function ClinicianPicker({ visit, care, canEdit }: { visit: VisitLookup; care: V
       onChange={(id) => save.mutate(id || null)}
       clearLabel="No clinician yet"
       emptyText={options.length ? "No clinician matches." : "No clinical staff work at this clinic yet."}
-      hint={save.isPending ? "Saving…" : save.isSuccess ? "Saved" : "Who is seeing the patient on this visit."}
+      hint={
+        save.isPending
+          ? "Saving…"
+          : autoFilled && isMe
+            ? "Filled in with you, as you're logged in. Change it if someone else is seeing the patient."
+            : save.isSuccess
+              ? "Saved"
+              : "Who is seeing the patient on this visit."
+      }
       error={save.isError ? (save.error instanceof ApiError ? save.error.message : "Not saved. Try again.") : undefined}
     />
   );
