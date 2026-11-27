@@ -40,6 +40,8 @@ import {
   CatalogueListsPage,
   ProductEditorPage,
   DispensingQueuePage,
+  DispensingListPage,
+  DispenseOrderPage,
   LedgerPage,
   ImportPage,
   OpeningStockPage,
@@ -86,8 +88,6 @@ import { UsersPage } from "@/platform/UsersPage";
 import { CreateOperatorScreen } from "@/platform/CreateOperatorScreen";
 import { AuditPage } from "@/platform/AuditPage";
 import { ModuleEntitlementMatrixPage } from "@/platform/ModuleEntitlementMatrixPage";
-import { SyncCenterPage } from "@/offline/SyncCenterPage"; // OFFLINE
-import { SecurityPage } from "@/auth/SecurityPage";
 
 // A moved page's old address: same query string (?fromToken=) and the same
 // navigation state (the Sync page's "correct & resend" values) as the link had.
@@ -169,7 +169,7 @@ export function AppRouter() {
         }
       >
         <Route index element={<DashboardPage />} />
-        <Route path="security" element={<SecurityPage />} />
+        <Route path="security" element={<Navigate to="/app/settings?section=authenticator" replace />} />
         <Route
           path="staff"
           element={
@@ -212,9 +212,6 @@ export function AppRouter() {
           <Route path="manual-token" element={<ManualTokenPage />} />
         </Route>
         <Route path="queue" element={<Navigate to="/app/reception/queue" replace />} />
-        {/* OFFLINE: pending records on this device + conflicts needing a decision.
-            No RequireRole — resolving a conflict is admin-only on the server. */}
-        <Route path="sync" element={<SyncCenterPage />} />
         <Route path="appointments" element={<AppointmentsPage />} />
         {/* Clinical Services -> Vitals (Tshwane-style PHC vitals). No RequireRole —
             everyone can open it and look a visit up; only clinical staff get the
@@ -243,7 +240,9 @@ export function AppRouter() {
           }
         >
           <Route index element={<PharmacyOverviewPage />} />
-          <Route path="dispensing" element={<DispensingQueuePage />} />
+          <Route path="dispensing" element={<DispensingListPage />} />
+          <Route path="dispensing/queue" element={<DispensingQueuePage />} />
+          <Route path="dispensing/:prescriptionId" element={<DispenseOrderPage />} />
           <Route path="stock" element={<StockPage />} />
           <Route path="products/new" element={<AddProductPage />} />
           <Route path="catalogue" element={<CatalogueListPage />} />
@@ -281,11 +280,7 @@ export function AppRouter() {
         </Route>
         <Route
           path="settings"
-          element={
-            <RequireRole role="ORG_ADMIN">
-              <OrganizationSettingsPage />
-            </RequireRole>
-          }
+          element={<OrganizationSettingsPage />}
         />
         <Route
           path="audit"

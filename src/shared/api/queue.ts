@@ -83,6 +83,8 @@ export interface QueuePageResult {
   totalElements: number;
   totalPages: number;
   date: string;
+  today: string;
+  timezone: string;
 }
 
 export interface QueueFilters {
@@ -90,7 +92,7 @@ export interface QueueFilters {
   statuses?: TokenStatus[];
   priority?: TokenPriority;
   lane?: QueueLane;
-  date: string;
+  date?: string;
   page: number;
   pageSize: number;
 }
@@ -102,14 +104,14 @@ export interface QueueReason {
 
 // RECQ-US-007 — `search` matches token code/number, patient name, MPI or a
 // walk-in's ID number, and is applied server-side; `lane` keeps one line.
-// One day at a time (today unless `date` is another day).
+// Omitting date follows the live queue across midnight, including unfinished earlier tickets.
 export async function listQueue(facilityId: string, filters: QueueFilters): Promise<QueuePageResult> {
   const params = new URLSearchParams({ facilityId });
   if (filters.search) params.set("search", filters.search);
   for (const status of filters.statuses ?? []) params.append("status", status);
   if (filters.priority) params.set("priority", filters.priority);
   if (filters.lane) params.set("lane", filters.lane);
-  params.set("date", filters.date);
+  if (filters.date) params.set("date", filters.date);
   params.set("page", String(filters.page));
   params.set("pageSize", String(filters.pageSize));
   return apiClient.get<QueuePageResult>(`/api/v1/queue?${params.toString()}`, {

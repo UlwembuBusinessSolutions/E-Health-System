@@ -118,6 +118,8 @@ export function PrescriptionPrintPage() {
           {p.items.length === 0 && p.purchaseItems.length === 0 && <p className="rx-empty">No medication items recorded.</p>}
           {d?.totalCost != null && p.items.length > 0 && <p className="rx-directions" style={{ textAlign: "right" }}>{p.items.length} item{p.items.length === 1 ? "" : "s"} · total {rands(d.totalCost)}</p>}
           {d?.notes && <p className="rx-directions"><strong>Notes:</strong> {d.notes}</p>}
+          {d?.followUp && d.followUp.status !== "CANCELLED" && <p className="rx-directions"><strong>Follow-up visit:</strong> {d.followUp.date} at {d.followUp.time.slice(0, 5)}{d.followUp.reason ? ` · ${d.followUp.reason}` : ""}{d.followUp.clinicName ? ` · ${d.followUp.clinicName}` : ""}</p>}
+          {d?.returned && <p className="rx-buy-reason"><strong>Returned to the clinic:</strong> {d.returned.note}</p>}
           {p.items.length === 0 && p.purchaseItems.length > 0 && <p className="rx-empty">Nothing on this prescription is dispensed by the clinic pharmacy.</p>}
         </section>
         {p.purchaseItems.length > 0 && (

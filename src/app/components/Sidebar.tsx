@@ -18,9 +18,7 @@ import {
   PackagePlus,
   Pill,
   ReceiptText,
-  RefreshCw,
   Settings,
-  ShieldCheck,
   Stethoscope,
   Ticket,
   TicketPlus,
@@ -198,8 +196,6 @@ export function Sidebar() {
           : []),
       ],
     },
-    { to: "/app/sync", label: "Sync", icon: RefreshCw, end: false }, // OFFLINE
-    { to: "/app/security", label: "Security", icon: ShieldCheck, end: false },
     ...(user?.role && APPOINTMENT_ROLES.has(user.role)
       ? [{ to: "/app/appointments", label: "Appointments", icon: CalendarDays, end: false }]
       : []),
@@ -210,6 +206,7 @@ export function Sidebar() {
       end: false,
       children: [
         { to: "/app/pharmacy", label: "Pharmacy home", icon: LayoutDashboard, end: true },
+        { to: "/app/pharmacy/dispensing", label: "Dispensing", icon: Pill },
         { to: "/app/pharmacy/catalogue", label: "Product Catalogue", icon: BookOpenText, end: true },
         { to: "/app/pharmacy/catalogue/new", label: "Add product", icon: PackagePlus },
         { to: "/app/pharmacy/demanders", label: "Demanders", icon: Building2, group: "Distributors" },
@@ -220,7 +217,7 @@ export function Sidebar() {
       ],
     },
     ...(user?.role === "ORG_ADMIN" ? [{ to: "/app/staff", label: "Staff", icon: UsersIcon, end: false }] : []),
-    ...(user?.role === "ORG_ADMIN" ? [{ to: "/app/settings", label: "Settings", icon: Settings, end: false }] : []),
+    { to: "/app/settings", label: "Settings", icon: Settings, end: false },
     ...(user?.role === "ORG_ADMIN"
       ? [{ to: "/app/audit", label: "Audit trail", icon: ClipboardList, end: false }]
       : []),

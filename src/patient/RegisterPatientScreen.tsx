@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom"; // OFFLINE: useLocation
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import clsx from "clsx";
 import {
@@ -12,7 +12,6 @@ import {
   BookUser,
   Building2,
   CheckCircle2,
-  CloudOff, // OFFLINE
   CreditCard,
   FileText,
   Globe,
@@ -41,7 +40,6 @@ import {
   type Patient,
   type PatientDocumentType,
   type Nationality,
-  type RegisterPatientPayload, // OFFLINE
 } from "@/shared/api/patients";
 import { ApiError } from "@/shared/api/client";
 import { Input } from "@/shared/components/Input";
@@ -53,8 +51,7 @@ import { Switch } from "@/shared/components/Switch";
 import { SignaturePad } from "@/shared/components/SignaturePad";
 import { PhotoCapture } from "@/shared/components/PhotoCapture";
 import { FingerprintSaveStatus, FingerprintSection, useFingerprintFollowUp } from "@/shared/fingerprint/FingerprintSection";
-import { draftHasFingers, draftProblem, EMPTY_DRAFT, type FingerprintDraft } from "@/shared/fingerprint/draft";
-import { useOffline } from "@/offline/OfflineContext"; // OFFLINE
+import { draftProblem, EMPTY_DRAFT, type FingerprintDraft } from "@/shared/fingerprint/draft";
 import { completeTokenRegistration, getQueueToken } from "@/shared/api/queue";
 import { TokenLinkStatus, WalkInTokenBanner } from "@/reception/WalkInTokenBanner";
 import {
@@ -90,7 +87,7 @@ import { citySuggestions, suburbSuggestions } from "@/shared/lib/saPlaces";
 import { MEDICAL_AID_PROVIDERS_KEY, useMedicalAidSuggestions } from "@/shared/lib/useMedicalAidSuggestions";
 import { parseSaIdNumber } from "@/shared/lib/queueStreams";
 import { ChoiceChips } from "@/shared/components/ChoiceChips";
-import { generateUUID } from "@/utils/uuid"; // OFFLINE
+import { generateUUID } from "@/utils/uuid";
 
 const MAX_GUARDIANS = 5;
 
@@ -115,7 +112,7 @@ interface StagedGuardian {
 
 function emptyGuardian(): StagedGuardian {
   return {
-    key: generateUUID(), // OFFLINE: crypto.randomUUID is undefined on insecure origins
+    key: generateUUID(), // crypto.randomUUID is undefined on insecure origins
     firstName: "",
     lastName: "",
     relationship: "",
@@ -523,12 +520,6 @@ function GuardianEntry({
 // and a unique MPI number is generated." dateOfBirth/gender/citizenship
 // aren't form fields at all — PatientController derives all three from
 // idNumber alone.
-//
-// OFFLINE: when the device is offline (or the request never gets an answer),
-// the demographics are saved to the encrypted on-device outbox instead and
-// synced later via POST /api/v1/patients/sync. Photo, documents and
-// guardians can't be queued, so they're skipped offline and added from the
-// patient's record after sync.
 // Patient Registration -> Add New Patient renders this form with the clinic
 // doing the registering (for its file number), whatever the search already
 // told us (prefill), and a way back to the search.
@@ -617,13 +608,6 @@ export function RegisterPatientScreen({
   onUseExisting,
 }: RegisterPatientScreenProps = {}) {
   const navigate = useNavigate();
-  // OFFLINE
-  const offline = useOffline();
-  const location = useLocation();
-  const resend = (
-    location.state as { resend?: { clientRecordId: string; values: RegisterPatientPayload } } | null
-  )?.resend;
-  const [savedOffline, setSavedOffline] = useState<{ name: string; skipped: boolean } | null>(null);
 
   const [formError, setFormError] = useState<string | null>(null);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -670,32 +654,31 @@ export function RegisterPatientScreen({
     register,
     control,
     handleSubmit,
-    reset, // OFFLINE
+    reset,
     getValues,
     setValue,
     watch,
     formState: { errors, isSubmitting },
   } = useForm<RegisterPatientValues>({
     resolver: zodResolver(registerPatientSchema),
-    // OFFLINE: a "Correct & resend" from the Sync page prefills the form.
     defaultValues: {
-      firstName: resend?.values.firstName ?? prefill?.firstName ?? "",
-      lastName: resend?.values.lastName ?? prefill?.lastName ?? "",
-      nationality: resend?.values.nationality ?? prefill?.nationality ?? "SOUTH_AFRICAN",
-      idNumber: resend?.values.idNumber ?? prefill?.idNumber ?? "",
+      firstName: prefill?.firstName ?? "",
+      lastName: prefill?.lastName ?? "",
+      nationality: prefill?.nationality ?? "SOUTH_AFRICAN",
+      idNumber: prefill?.idNumber ?? "",
       dateOfBirth: "",
       gender: "",
       asylumNumber: "",
-      address: resend?.values.address ?? "",
-      contactNumber: resend?.values.contactNumber ?? "",
-      email: resend?.values.email ?? "",
-      hasMedicalAid: resend ? (resend.values.medicalAidProvider ? "YES" : "NO") : "",
+      address: "",
+      contactNumber: "",
+      email: "",
+      hasMedicalAid: "",
       hasDependants: "",
       dependants: [],
-      medicalAidProvider: resend?.values.medicalAidProvider ?? "",
-      medicalAidNumber: resend?.values.medicalAidNumber ?? "",
-      passportNumber: resend?.values.passportNumber ?? prefill?.passportNumber ?? "",
-      passportExpiry: resend?.values.passportExpiry ?? "",
+      medicalAidProvider: "",
+      medicalAidNumber: "",
+      passportNumber: prefill?.passportNumber ?? "",
+      passportExpiry: "",
       ...EXTRA_DEFAULTS,
       fileNumber: prefill?.fileNumber ?? "",
     },
@@ -739,7 +722,7 @@ export function RegisterPatientScreen({
   const liveCheck = useQuery({
     queryKey: ["registration-check", checkParams, facilityId],
     queryFn: () => checkRegistrationDetails({ ...checkParams, facilityId }),
-    enabled: offline.isOnline && Object.values(checkParams).some(Boolean),
+    enabled: Object.values(checkParams).some(Boolean),
   });
   const passportTakenBy = checkParams.passportNumber ? liveCheck.data?.passportNumberRegisteredTo ?? null : null;
   const asylumTakenBy = checkParams.asylumNumber ? liveCheck.data?.asylumNumberRegisteredTo ?? null : null;
@@ -821,7 +804,7 @@ export function RegisterPatientScreen({
 
   // Every medical aid already saved for a patient here is suggested, so one
   // typed in for this patient is offered to the next.
-  const medicalAidNames = useMedicalAidSuggestions(hasMedicalAid === "YES" && offline.isOnline);
+  const medicalAidNames = useMedicalAidSuggestions(hasMedicalAid === "YES");
 
   // A province chosen from South Africa's list means nothing in another country.
   const chooseEmployerCountry = (code: string) => {
@@ -850,48 +833,6 @@ export function RegisterPatientScreen({
     });
   }, [walkIn, reset, getValues]);
 
-  // OFFLINE: form values -> API payload (same mapping the online mutation uses).
-  const toPayload = (v: RegisterPatientValues): RegisterPatientPayload => ({
-    firstName: v.firstName,
-    lastName: v.lastName,
-    idNumber: v.idNumber,
-    address: v.address,
-    contactNumber: v.contactNumber,
-    email: v.email || undefined,
-    ...medicalAidFrom(v),
-    passportNumber: v.passportNumber || undefined,
-    passportExpiry: v.passportExpiry || undefined,
-  });
-
-  // OFFLINE: encrypt + store on the device. Needs the vault unlocked; asks
-  // for the password if it isn't.
-  const saveToOutbox = async (values: RegisterPatientValues) => {
-    if (values.nationality !== "SOUTH_AFRICAN") {
-      setFormError(
-        "A patient without an SA ID number can only be registered while online. Try again once the connection is back.",
-      );
-      return;
-    }
-    const ok = await offline.requestUnlock();
-    if (!ok) {
-      setFormError("Unlock offline storage to save this registration on the device.");
-      return;
-    }
-    try {
-      await offline.saveOffline(toPayload(values), resend?.clientRecordId);
-      const skipped = !!(
-        photoFile ||
-        draftHasFingers(fingerprintDraft) ||
-        idCopyFile ||
-        birthCertificateFile ||
-        medicalAidCardFile ||
-        (guardiansEnabled && guardians.some(isGuardianStarted))
-      );
-      setSavedOffline({ name: `${values.firstName} ${values.lastName}`, skipped });
-    } catch {
-      setFormError("Couldn't save this registration on the device. Try again.");
-    }
-  };
 
   const mutation = useMutation({
     mutationFn: (values: RegisterPatientValues) =>
@@ -978,16 +919,8 @@ export function RegisterPatientScreen({
         })();
       }
     },
-    // OFFLINE: an ApiError means the server answered (show its message). Any
-    // other failure means the request never got a usable answer (connection
-    // dropped mid-submit), so keep the record on the device instead of losing it.
-    onError: (error, values) => {
-      if (error instanceof ApiError) {
-        setFormError(error.message);
-      } else {
-        void saveToOutbox(values);
-      }
-    },
+    onError: (error) =>
+      setFormError(error instanceof ApiError ? error.message : "The patient wasn't registered. Check the connection and try again."),
   });
 
   const onSubmit = async (values: RegisterPatientValues) => {
@@ -998,14 +931,6 @@ export function RegisterPatientScreen({
         setFormError(message);
         return;
       }
-    }
-    // OFFLINE: offline, or re-sending a corrected record -> straight to the outbox.
-    if (!offline.isOnline || resend) {
-      // Fingerprints never go into the outbox (biometrics stay off the device);
-      // they're captured from the record once it has synced.
-      await saveToOutbox(values);
-      if (resend) navigate("/app/sync");
-      return;
     }
     // Checked before the patient exists, so consent or a poor finger is fixed
     // on this form rather than failing afterwards on the success screen.
@@ -1151,47 +1076,6 @@ export function RegisterPatientScreen({
             </div>
           </motion.div>
         </Card>
-      ) : savedOffline ? (
-        // OFFLINE: shown instead of the online success card
-        <Card className="p-8">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.97 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.25, ease: "easeOut" }}
-            className="flex flex-col items-center gap-3 text-center"
-          >
-            <span className="flex size-11 items-center justify-center rounded-full bg-amber-50 text-amber-600">
-              <CloudOff className="size-6" aria-hidden />
-            </span>
-            <h3 className="text-[16px] font-semibold text-text-primary">Saved on this device</h3>
-            <p className="max-w-sm text-[14px] text-text-secondary">
-              {savedOffline.name} is <strong>pending sync</strong>. No MPI number is issued until it syncs. It will
-              sync automatically when you're back online.
-            </p>
-            {savedOffline.skipped && (
-              <p className="flex items-center gap-1.5 text-[13px] text-amber-600">
-                <AlertCircle className="size-3.5 shrink-0" aria-hidden />
-                The photo, documents, guardians and fingerprints weren't included. Add them from the patient's record after syncing.
-              </p>
-            )}
-            <div className="mt-2 flex w-full flex-col gap-2">
-              <Button size="lg" className="w-full" onClick={() => navigate("/app/sync")}>
-                View pending records
-              </Button>
-              <Button
-                variant="secondary"
-                size="lg"
-                className="w-full"
-                onClick={() => {
-                  setSavedOffline(null);
-                  reset();
-                }}
-              >
-                Register another patient
-              </Button>
-            </div>
-          </motion.div>
-        </Card>
       ) : (
         <Card className="p-6 sm:p-8">
           <div className="mb-6">
@@ -1204,20 +1088,6 @@ export function RegisterPatientScreen({
           </div>
 
           <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
-            {/* OFFLINE: banner */}
-            {!offline.isOnline && (
-              <div
-                role="status"
-                className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-50 px-3.5 py-2.5 text-[13.5px] text-amber-600"
-              >
-                <CloudOff className="mt-0.5 size-4 shrink-0" aria-hidden />
-                <span>
-                  You're offline. The registration will be saved on this device and synced automatically. Photo,
-                  documents, guardians and fingerprints can't be attached until it has synced. Add them from the
-                  patient's record afterwards.
-                </span>
-              </div>
-            )}
 
             {formError && (
               <div
@@ -1243,7 +1113,7 @@ export function RegisterPatientScreen({
               </p>
             </div>
 
-            {offline.isOnline && !resend && (
+            {(
               <FingerprintSection
                 value={fingerprintDraft}
                 onChange={setFingerprintDraft}

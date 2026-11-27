@@ -18,7 +18,6 @@ import { ApiError, apiOrigin } from "@/shared/api/client";
 import { useAuth } from "./AuthContext";
 import { Input } from "@/shared/components/Input";
 import { Button } from "@/shared/components/Button";
-import { useOffline } from "@/offline/OfflineContext"; // OFFLINE
 import type { AuthenticatedUser } from "@/shared/api/types";
 
 // MicrosoftSsoService's own error codes, turned into something a person
@@ -45,7 +44,6 @@ export function LoginScreen() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { setUser } = useAuth();
-  const offline = useOffline(); // OFFLINE
   const [formError, setFormError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [pendingMfa, setPendingMfa] = useState<{
@@ -93,14 +91,12 @@ export function LoginScreen() {
   });
   const mutation = useMutation({
     mutationFn: login,
-    // OFFLINE: the password typed here is the only moment it is available,
-    // so the encrypted offline vault is created/unlocked now, with no extra prompt.
     onSuccess: (result, variables) => {
       if (result.type === "mfa") {
         setPendingMfa({ ...result, password: variables.password });
         return;
       }
-      finishSignIn(result.user, variables.password);
+      finishSignIn(result.user);
     },
     onError: (error) =>
       setFormError(
@@ -115,9 +111,8 @@ export function LoginScreen() {
     setFormError(null);
     mutation.mutate({ ...values, tenantSlug });
   };
-  function finishSignIn(user: AuthenticatedUser, password: string) {
+  function finishSignIn(user: AuthenticatedUser) {
     setUser(user);
-    void offline.provisionAfterLogin(user.id, password);
     navigate("/app", { replace: true });
   }
 
@@ -130,7 +125,7 @@ export function LoginScreen() {
       return;
     }
     const user = establishMfaSession(response);
-    finishSignIn(user, pendingMfa.password);
+    finishSignIn(user);
     setPendingMfa(null);
   }
 
@@ -141,7 +136,7 @@ export function LoginScreen() {
       {completedMfa ? (
         <RecoveryCodesNotice
           codes={completedMfa.recoveryCodes}
-          onContinue={() => finishSignIn(establishMfaSession(completedMfa.response), completedMfa.password)}
+          onContinue={() => finishSignIn(establishMfaSession(completedMfa.response))}
         />
       ) : pendingMfa ? (
         <MfaLoginStep

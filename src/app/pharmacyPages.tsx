@@ -11,6 +11,8 @@ function lazyPage<Name extends string>(load: () => Promise<Record<Name, Componen
 export const PharmacyLayout = lazyPage(() => import("@/pharmacy/PharmacyLayout"), "PharmacyLayout");
 export const PharmacyOverviewPage = lazyPage(() => import("@/pharmacy/overview/OverviewPage"), "OverviewPage");
 export const DispensingQueuePage = lazyPage(() => import("@/pharmacy/dispensing/DispensingQueuePage"), "DispensingQueuePage");
+export const DispensingListPage = lazyPage(() => import("@/pharmacy/dispensing/DispensingListPage"), "DispensingListPage");
+export const DispenseOrderPage = lazyPage(() => import("@/pharmacy/dispensing/DispenseOrderPage"), "DispenseOrderPage");
 export const PrescriptionPrintPage = lazyPage(() => import("@/pharmacy/PrescriptionPrintPage"), "PrescriptionPrintPage");
 export const StockPage = lazyPage(() => import("@/pharmacy/stock/StockPage"), "StockPage");
 export const AddProductPage = lazyPage(() => import("@/pharmacy/products/AddProductPage"), "AddProductPage");

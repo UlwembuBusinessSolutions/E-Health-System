@@ -1,7 +1,7 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Gauge, LogOut, Pill, RefreshCw, ShieldCheck, Stethoscope, Ticket, UserPlus, UserRound, Users as UsersIcon } from "lucide-react";
+import { Gauge, LogOut, Pill, Stethoscope, Ticket, UserPlus, UserRound, Users as UsersIcon } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { getTenantSlug } from "@/shared/api/auth";
 import { getOrganizationSelf } from "@/shared/api/organization";
@@ -37,14 +37,12 @@ export function MobileTopBar() {
     { to: "/app/registration", label: "Patient Registration", icon: UserPlus, end: false },
     { to: "/app/reception", label: "Reception", icon: Ticket, end: false },
     { to: "/app/clinical/vitals", label: "Clinical Services", icon: Stethoscope, end: false },
-    { to: "/app/sync", label: "Sync", icon: RefreshCw, end: false }, // OFFLINE
-    { to: "/app/security", label: "Security", icon: ShieldCheck, end: false },
     ...(user?.role && APPOINTMENT_ROLES.has(user.role)
       ? [{ to: "/app/appointments", label: "Appointments", icon: CalendarDays, end: false }]
       : []),
     { to: "/app/pharmacy", label: "Pharmacy", icon: Pill, end: false },
     ...(user?.role === "ORG_ADMIN" ? [{ to: "/app/staff", label: "Staff", icon: UsersIcon, end: false }] : []),
-    ...(user?.role === "ORG_ADMIN" ? [{ to: "/app/settings", label: "Settings", icon: Settings, end: false }] : []),
+    { to: "/app/settings", label: "Settings", icon: Settings, end: false },
   ];
 
   // navigate() before logout() — see Sidebar.tsx's own why-note on why the
