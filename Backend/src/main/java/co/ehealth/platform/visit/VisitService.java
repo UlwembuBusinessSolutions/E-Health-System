@@ -43,13 +43,15 @@ public class VisitService {
     private final ServiceStreamService streamService;
     private final QueueTokenRepository queueTokenRepository;
     private final ConsultationRoomService roomService;
+    private final VisitSmsService visitSms;
 
     public VisitService(VisitRepository visitRepository, PatientService patientService,
                          FacilityService facilityService, FacilityRepository facilityRepository,
                          QueueService queueService, AuditLogService auditLogService, Clock clock,
                          PermissionService permissionService, PatientClinicService patientClinicService,
                          ServiceStreamService streamService, QueueTokenRepository queueTokenRepository,
-                         ConsultationRoomService roomService) {
+                         ConsultationRoomService roomService, VisitSmsService visitSms) {
+        this.visitSms = visitSms;
         this.roomService = roomService;
         this.patientClinicService = patientClinicService;
         this.visitRepository = visitRepository;
@@ -76,7 +78,7 @@ public class VisitService {
     public VisitWithToken createVisit(CreateVisitCommand cmd, UUID staffUserId) {
         permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
         Patient patient = patientService.get(cmd.patientId());
-        facilityService.get(cmd.facilityId());
+        Facility facility = facilityService.get(cmd.facilityId());
         ServiceStream stream = streamService.requireActive(cmd.serviceStream());
 
         Visit visit = new Visit(cmd.patientId(), cmd.facilityId(), cmd.visitType(), stream.getCode(),
@@ -91,6 +93,7 @@ public class VisitService {
         auditLogService.append(staffUserId, cmd.facilityId(), "VISIT_CREATED", "Visit", visit.getId().toString(),
                 null, null);
 
+        visitSms.schedule(visit, patient, facility, token);
         return new VisitWithToken(visit, token);
     }
 
@@ -98,7 +101,7 @@ public class VisitService {
 
     // What reception sees once the patient is found, before opening the
     // visit: how many visits they have had and the last one, the ticket they
-    // hold here today (from the manual token desk) and the visit it belongs
+    // still hold here (including overnight) and the visit it belongs
     // to, and the headcount category today's visit will be counted in. Visits
     // count once per journey (a transfer's second leg isn't another visit) and
     // only at clinics and hospitals (a pharmacy collection isn't a clinic
@@ -113,7 +116,7 @@ public class VisitService {
         Visit last = visits.isEmpty() ? null : visits.get(0);
         String lastFacilityName = last == null ? null
                 : facilityRepository.findById(last.getFacilityId()).map(Facility::getName).orElse(null);
-        QueueToken held = tokenHeldToday(patientId, facility, today).orElse(null);
+        QueueToken held = openTokenHeld(patientId, facility, today).orElse(null);
         Visit heldVisit = held == null ? null : visitRepository.findById(held.getVisitId()).orElse(null);
         return new NewVisitContext(patient, visits.size(), last, lastFacilityName, held, heldVisit,
                 PatientCategory.of(patient.getDateOfBirth(), today));
@@ -129,7 +132,7 @@ public class VisitService {
     }
 
     // Records the visit and gives the patient their ticket, one of three ways:
-    //  - they already hold a ticket here today from the manual token desk:
+    //  - they already hold an unfinished ticket here from the manual token desk:
     //    the desk opened their visit, so the allocation is recorded on it
     //    (same ticket, same visit number);
     //  - they hold a walk-in ticket (walkInTokenId): a new visit takes it over,
@@ -140,7 +143,7 @@ public class VisitService {
     //  - neither: a new visit with a new ticket in the stream (an emergency at
     //    the front of it).
     // Every new visit gets the next visit number (VST261117-03). Refused only
-    // when the visit on today's ticket was already recorded here: that would
+    // when the visit on the open ticket was already recorded here: that would
     // be the same visit twice.
     @Transactional
     public AddedVisit addVisit(AddVisitCommand cmd, UUID staffUserId) {
@@ -173,7 +176,7 @@ public class VisitService {
         Visit.Details details = new Visit.Details(subStream == null ? null : subStream.getId(), cmd.referredBy(),
                 cmd.firstStop(), PatientCategory.of(patient.getDateOfBirth(), today), room == null ? null : room.getId());
 
-        QueueToken held = tokenHeldToday(patient.getId(), facility, today).orElse(null);
+        QueueToken held = openTokenHeld(patient.getId(), facility, today).orElse(null);
         QueueToken walkIn = cmd.walkInTokenId() == null ? null
                 : queueTokenRepository.findById(cmd.walkInTokenId()).orElse(null);
         Visit visit;
@@ -221,6 +224,7 @@ public class VisitService {
                         "token", token.getTokenCode(),
                         "walkInToken", cmd.walkInTokenId() != null, "deskTicket", onDeskTicket,
                         "replacedToken", replacedTokenCode(held != null ? held : walkIn, token)));
+        visitSms.schedule(visit, patient, facility, token);
         return new AddedVisit(visit, token, stream, subStream, room, onDeskTicket,
                 replacedTokenCode(held != null ? held : walkIn, token));
     }
@@ -249,10 +253,10 @@ public class VisitService {
         return visits.stream().filter(v -> clinicIds.contains(v.getFacilityId())).toList();
     }
 
-    private java.util.Optional<QueueToken> tokenHeldToday(UUID patientId, Facility facility, LocalDate today) {
+    private java.util.Optional<QueueToken> openTokenHeld(UUID patientId, Facility facility, LocalDate today) {
         ZoneId zone = ZoneId.of(facility.getTimezone());
-        return queueTokenRepository.findPatientTokensToday(patientId, facility.getId(),
-                today.atStartOfDay(zone).toInstant(), today.plusDays(1).atStartOfDay(zone).toInstant(),
+        return queueTokenRepository.findPatientOpenTokens(patientId, facility.getId(),
+                today.plusDays(1).atStartOfDay(zone).toInstant(),
                 HOLDING_TOKEN).stream().findFirst();
     }
 

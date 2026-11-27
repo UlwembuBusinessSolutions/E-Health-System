@@ -68,11 +68,11 @@ function sexLabel(gender: string | null | undefined): string {
 function smsOutcome(entry: QueueEntry): { tone: "ok" | "warn" | "error"; text: string } | null {
   const intake = entry.intake;
   if (!intake?.smsStatus) return null;
-  if (intake.smsStatus === "SENT") return { tone: "ok", text: `Token texted to ${intake.smsMobileNumber}.` };
+  if (intake.smsStatus === "SENT") return { tone: "ok", text: `Token SMS accepted for sending to ${intake.smsMobileNumber}.` };
   if (intake.smsStatus === "NOT_CONFIGURED") {
-    return { tone: "warn", text: `SMS not sent: the SMS service isn't set up yet. ${intake.smsMobileNumber} is saved on the token.` };
+    return { tone: "warn", text: `SMS not sent: ask your administrator to enable SMS in Settings. ${intake.smsMobileNumber} is saved on the token.` };
   }
-  return { tone: "error", text: `The SMS to ${intake.smsMobileNumber} could not be sent. Give the patient the printed ticket.` };
+  return { tone: "error", text: `The SMS to ${intake.smsMobileNumber} could not be confirmed. Give the patient the printed ticket.` };
 }
 
 // Numbered section heading for the form's three steps.

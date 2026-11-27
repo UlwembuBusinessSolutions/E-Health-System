@@ -156,13 +156,37 @@ export async function updateOrganizationMailSettings(
   });
 }
 
-// Backs OrganizationSsoSettingsController — ORG_ADMIN-only, the "Single
-// sign-on" section of the tenant app's Settings tab. Same "bring your own
-// account, secret never round-trips" shape as the mail settings pair
-// above: clientSecretSet is the only signal the GET gives about whether
-// one's stored, and usable mirrors OrganizationSsoSettings.isUsable() —
-// enabled alone doesn't mean the login button actually has anywhere to
-// send someone yet.
+// ORG_ADMIN-only SMSFlow settings. The secret is write-only.
+export interface OrganizationSmsSettings {
+  enabled: boolean;
+  clientId: string | null;
+  clientSecretSet: boolean;
+  usable: boolean;
+}
+
+export interface UpdateOrganizationSmsSettingsPayload {
+  enabled: boolean;
+  clientId: string;
+  // Leaving this blank preserves the encrypted secret already stored on the server.
+  clientSecret?: string;
+}
+
+export async function getOrganizationSmsSettings(): Promise<OrganizationSmsSettings> {
+  return apiClient.get<OrganizationSmsSettings>("/api/v1/admin/organization/sms-settings", {
+    headers: tenantAuthHeaders(),
+  });
+}
+
+export async function updateOrganizationSmsSettings(
+  payload: UpdateOrganizationSmsSettingsPayload,
+): Promise<OrganizationSmsSettings> {
+  return apiClient.patch<OrganizationSmsSettings>("/api/v1/admin/organization/sms-settings", payload, {
+    headers: tenantAuthHeaders(),
+  });
+}
+
+// Backs OrganizationSsoSettingsController. clientSecretSet is the only signal
+// returned about the stored secret; usable also checks the required identifiers.
 export interface OrganizationSsoSettings {
   enabled: boolean;
   microsoftTenantId: string | null;

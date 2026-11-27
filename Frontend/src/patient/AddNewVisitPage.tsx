@@ -34,6 +34,7 @@ import {
 } from "@/shared/api/patients";
 import { listQueue, type QueueEntry } from "@/shared/api/queue";
 import { PatientPhoto } from "@/patient/PatientPhoto";
+import { VisitSmsNotice } from "./VisitSmsNotice";
 import { addVisit, getNewVisitContext, type AddedVisit, type FirstStop, type ReferralSource, type VisitType } from "@/shared/api/visits";
 import { ApiError } from "@/shared/api/client";
 import { Button } from "@/shared/components/Button";
@@ -61,17 +62,12 @@ import { fullAddress, usePatientProfile } from "./patientProfileView";
 //   - searches for the patient and selects them;
 //   - confirms their details with them and allocates the stream;
 //   - saves. The visit goes on the ticket the patient already holds (a walk-in
-//     ticket, or one the manual token desk issued them today), or a new ticket
+//     ticket, or an unfinished ticket from the manual token desk), or a new ticket
 //     is issued when no ticket is found.
 
 const dateFormat = new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", year: "numeric" });
 const dateTimeFormat = new Intl.DateTimeFormat("en-ZA", { dateStyle: "medium", timeStyle: "short" });
 const formatDate = (iso: string) => dateFormat.format(new Date(iso.length === 10 ? `${iso}T00:00:00` : iso));
-
-function localDate(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-}
 
 function ageFrom(iso: string): number {
   const born = new Date(`${iso}T00:00:00`);
@@ -99,19 +95,19 @@ export function AddNewVisitPage() {
   );
   const [facilityId, setFacilityId] = useState("");
   useEffect(() => {
-    const preferred = defaultFacilityId(clinics);
+    const requested = searchParams.get("facility");
+    const preferred = clinics.find((clinic) => clinic.id === requested)?.id ?? defaultFacilityId(clinics);
     if (!facilityId && preferred) setFacilityId(preferred);
-  }, [facilityId, clinics]);
+  }, [facilityId, clinics, searchParams]);
   const facility = clinics.find((c) => c.id === facilityId);
 
-  // Today's walk-in tickets at this clinic still waiting to register.
+  // All unfinished walk-in tickets, including patients who arrived before midnight.
   const walkInQuery = useQuery({
     queryKey: ["queue", facilityId, "registration-picker"],
     queryFn: () =>
       listQueue(facilityId, {
         lane: "REGISTRATION",
         statuses: ["ISSUED", "CALLED", "MISSED"],
-        date: localDate(),
         page: 0,
         pageSize: 100,
       }),
@@ -228,10 +224,10 @@ function WalkInTicketCard({
             {selected
               ? "The visit goes on this ticket, so the patient keeps their number and place in the queue (unless you choose another stream)."
               : loading
-                ? "Loading today's walk-in tickets…"
+                ? "Loading waiting walk-in tickets…"
                 : walkIns.length === 0
-                  ? "No walk-in tickets are waiting at this clinic today."
-                  : `Is the patient holding a ticket from the desk? Choose it first. ${walkIns.length} waiting today.`}
+                  ? "No walk-in tickets are waiting at this clinic."
+                  : `Is the patient holding a ticket from the desk? Choose it first. ${walkIns.length} waiting, including earlier days.`}
           </p>
         </div>
         {selected && (
@@ -247,6 +243,7 @@ function WalkInTicketCard({
             <span className="font-semibold">{walkInName(selected)}</span>
             <span className="block text-[12.5px] text-text-secondary">
               {streams.label(selected.token.serviceStream)}
+              {` · Issued ${dateTimeFormat.format(new Date(selected.token.issuedAt))}`}
               {selected.intake?.idNumber ? ` · ID ${selected.intake.idNumber}` : ""}
             </span>
           </span>
@@ -259,7 +256,7 @@ function WalkInTicketCard({
               placeholder="Select a ticket"
               options={walkIns.map((entry) => ({
                 value: entry.token.id,
-                label: `${entry.token.tokenCode} · ${walkInName(entry)} · ${streams.label(entry.token.serviceStream)}`,
+                label: `${entry.token.tokenCode} · ${walkInName(entry)} · ${streams.label(entry.token.serviceStream)} · ${dateTimeFormat.format(new Date(entry.token.issuedAt))}`,
               }))}
               value=""
               onChange={(e) => onChoose(walkIns.find((entry) => entry.token.id === e.target.value) ?? null)}
@@ -421,7 +418,7 @@ function VisitForm({
   const patient = patientQuery.data;
   const context = contextQuery.data;
   const profile = profileQuery.data?.profile;
-  // A ticket the desk issued this patient today: the visit is recorded on it.
+  // An unfinished desk ticket, including an overnight ticket: record the visit on it.
   const deskTicket = context?.heldToday && !context.heldToday.visitRecorded ? context.heldToday : null;
   const alreadyRecorded = context?.heldToday?.visitRecorded ? context.heldToday : null;
   // The ticket the visit goes on, if any (the desk's comes first).
@@ -586,7 +583,7 @@ function VisitForm({
               <>
                 <span className="font-mono text-[18px] font-semibold">{ticket.tokenCode}</span>
                 <span className="block text-[12px] font-normal text-text-secondary">
-                  {deskTicket ? "From the desk today" : "Walk-in ticket"}
+                  {deskTicket ? "Open desk ticket" : "Walk-in ticket"}
                 </span>
               </>
             ) : alreadyRecorded ? (
@@ -620,11 +617,14 @@ function VisitForm({
             Queue management
           </Link>
           , you can add their next visit.
+          <Link to={`/app/patients/${patientId}?visitId=${alreadyRecorded.token.visitId}`} className="mt-2 block font-medium underline">
+            View this visit
+          </Link>
         </Notice>
       )}
       {deskTicket && walkIn && (
         <Notice tone="warning" icon={Ticket} title={`${patient.firstName} already holds ticket ${deskTicket.token.tokenCode}`}>
-          The desk issued it to them today, so the visit is recorded on it. Walk-in ticket {walkIn.token.tokenCode} isn't used.
+          They still hold this desk ticket, so the visit is recorded on it. Walk-in ticket {walkIn.token.tokenCode} isn't used.
         </Notice>
       )}
 
@@ -965,6 +965,7 @@ function VisitAdded({ added, facilityName, onAnother }: { added: AddedVisit; fac
           </span>
         )}
       </div>
+      <div className="mx-6 mt-6"><VisitSmsNotice visit={added.visit} /></div>
       <dl className="grid gap-4 p-6 sm:grid-cols-3">
         <Detail
           label="Stream"

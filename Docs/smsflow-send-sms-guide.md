@@ -20,6 +20,48 @@ Base URL: `https://portal.smsflow.co.za`
 
 Authenticate first, read the `token` from the JSON response, then use that token for sending. The authentication response also includes `expiresInMinutes`; our successful test returned `120`.
 
+## Configure visit and manual-token SMS in E-health
+
+1. Start the updated backend so Flyway applies control migration `V13__organization_sms_settings.sql` and tenant migration `V94__visit_sms_status.sql`.
+2. Sign in as an organization administrator and open **Settings > Communication > SMS**.
+3. Enter the SMSFlow **Client ID** and matching **Client Secret**, turn on **Enable SMS**, and save.
+4. In reception's **Manual token** flow, select **Send the token number by SMS**, enter the patient's mobile number, and generate the token.
+
+The backend obtains the bearer token automatically and sends the generated queue token through SMSFlow. The confirmation reports whether SMSFlow accepted it, SMS is not configured, or sending could not be confirmed. An SMS failure does not prevent reception from issuing the printed token.
+
+**Visits:** Add New Visit, Start Visit on the patient record, and completing a walk-in's registration automatically send the visit number to the patient's saved contact number, when it is a valid South African mobile number and SMS is enabled. Sending happens after the visit transaction commits. The visit records the outcome, and its confirmation shows acceptance, missing/invalid contact details, missing configuration, or failure. Reusing a visit that already has an SMS outcome does not send it again; a transfer leg does not trigger another visit message.
+
+**Manual tokens:** Sending remains optional, controlled by reception's SMS switch. Creating a registered patient's manual token does not send a second, automatic visit SMS; the visit message is triggered when reception subsequently records the visit. A walk-in gets the manual-token message first (if selected), then a visit message once registered.
+
+### Message templates
+
+The backend renders these templates with the actual facility, references and facility-local date/time. Messages contain no diagnoses, patient ID numbers or clinical details. Longer messages can use multiple SMS segments.
+
+Manual token:
+
+```text
+Welcome to Karen Park Clinic.
+Your queue token: A004
+25 Nov 2026, 09:30
+Please keep your token and wait to be called. Thank you.
+```
+
+Visit:
+
+```text
+Welcome to Karen Park Clinic.
+Visit number: VST261125-03
+Queue token: A004
+25 Nov 2026, 09:30
+Please keep this message for your visit. Thank you.
+```
+
+The wording is maintained in `Backend/src/main/java/co/ehealth/platform/core/notification/SmsMessageTemplates.java`. No automatic retry is made after a send timeout, since SMSFlow may already have accepted the message.
+
+Credentials belong to the current organization. The Client Secret is encrypted using the existing `ORG_SECRETS_ENCRYPTION_KEY` configuration and is never returned to the settings form. Leave the secret field blank to retain it; changing the Client ID requires the matching secret. Saving settings does not send a message or verify the credentials.
+
+The updated email service no longer writes email bodies to `Backend/data/emails`. Existing files are not removed. Restart a running backend to load this change.
+
 Choose either the PowerShell or cURL instructions below. Each send example submits **one real SMS** and uses account credit.
 
 ## Option 1: Windows PowerShell

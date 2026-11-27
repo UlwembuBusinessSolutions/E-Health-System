@@ -182,11 +182,12 @@ public class VisitController {
     public record VisitResponse(UUID id, String visitNumber, UUID patientId, UUID facilityId, VisitType visitType,
                                  String serviceStream, UUID subStreamId, ReferralSource referredBy,
                                  FirstStop firstStop, UUID consultationRoomId, PatientCategory patientCategory,
-                                 Instant visitDateTime) {
+                                 Instant visitDateTime, String smsMobileNumber, VisitSmsStatus smsStatus) {
         static VisitResponse from(Visit v) {
             return new VisitResponse(v.getId(), v.getVisitNumber(), v.getPatientId(), v.getFacilityId(), v.getVisitType(),
                     v.getServiceStream(), v.getSubStreamId(), v.getReferredBy(), v.getFirstStop(),
-                    v.getConsultationRoomId(), v.getPatientCategory(), v.getVisitDateTime());
+                    v.getConsultationRoomId(), v.getPatientCategory(), v.getVisitDateTime(),
+                    v.getSmsMobileNumber(), v.getSmsStatus());
         }
     }
 
@@ -194,8 +195,8 @@ public class VisitController {
                                     VisitType visitType, String serviceStream) {
     }
 
-    // tokenHeldToday: a ticket the patient holds at this clinic today (from
-    // the desk). visitRecorded says whether Add New Visit has already recorded
+    // heldToday keeps its existing API name but includes unfinished overnight
+    // tickets. visitRecorded says whether Add New Visit has already recorded
     // that ticket's visit; if not, saving records it on the same ticket.
     public record HeldTicketResponse(QueueTokenResponse token, String visitNumber, boolean visitRecorded) {
     }

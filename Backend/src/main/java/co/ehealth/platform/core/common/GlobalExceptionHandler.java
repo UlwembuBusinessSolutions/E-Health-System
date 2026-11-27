@@ -7,6 +7,7 @@ import co.ehealth.platform.consultation.ConsultationNotFoundException;
 import co.ehealth.platform.consultation.InvalidConsultationException;
 import co.ehealth.platform.consultation.InvalidConsultationStateException;
 import co.ehealth.platform.core.security.InvalidTokenException;
+import co.ehealth.platform.core.tenant.InvalidSmsSettingsException;
 import co.ehealth.platform.identity.InvalidRolePermissionChangeException;
 import co.ehealth.platform.identity.RoleNotFoundException;
 import co.ehealth.platform.identity.mfa.InvalidMfaCodeException;
@@ -168,6 +169,11 @@ import java.util.stream.Collectors;
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(InvalidSmsSettingsException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidSmsSettings(InvalidSmsSettingsException ex) {
+        return ResponseEntity.badRequest().body(new ApiErrorResponse(ex.getMessage(), null));
+    }
 
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidCredentials(InvalidCredentialsException ex) {

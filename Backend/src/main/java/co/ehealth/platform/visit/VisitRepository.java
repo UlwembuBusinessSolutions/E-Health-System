@@ -1,6 +1,8 @@
 package co.ehealth.platform.visit;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -10,6 +12,10 @@ import java.util.List;
 import java.util.UUID;
 
 public interface VisitRepository extends JpaRepository<Visit, UUID> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select v from Visit v where v.id = :id")
+    java.util.Optional<Visit> findForSms(@Param("id") UUID id);
 
     // TriageService.getPatientVitalsHistory() — every visit this patient has
     // ever had, across every facility, so that method can pull the vitals

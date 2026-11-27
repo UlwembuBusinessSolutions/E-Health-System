@@ -52,10 +52,7 @@ class EmailDeliveryWorker {
     // with a short backoff between them; still swallows the final failure
     // rather than throwing, same reasoning as the code this replaced — the
     // account this email is about already exists and works regardless.
-    // Nothing about the message content is ever at risk of being lost even
-    // when every attempt here fails: EmailService's captureToFile() already
-    // wrote it to disk synchronously, before this method was even
-    // dispatched.
+    // Message bodies are not captured to disk.
     @Async("emailTaskExecutor")
     void deliver(String toEmail, String subject, String textBody, String htmlBody, String fromAddress,
                  MailOverride override) {
