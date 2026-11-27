@@ -59,12 +59,13 @@ class AddNewVisitTest {
     private final AtomicReference<Visit> lastVisit = new AtomicReference<>();
     private final QueueTokenEventRepository events = mock(QueueTokenEventRepository.class);
     private final java.util.Map<UUID, QueueToken> savedTokens = new java.util.HashMap<>();
+    private final VisitSmsService visitSms = mock(VisitSmsService.class);
 
     private final QueueService queue = new QueueService(tokens, events, intakes, visits,
             patients, mock(AuditLogService.class), clock, permissions, facilities, facilityService,
-            mock(SmsGateway.class), clinics, streams);
+            mock(SmsGateway.class), clinics, streams, visitSms);
     private final VisitService service = new VisitService(visits, patients, facilityService, facilities, queue,
-            mock(AuditLogService.class), clock, permissions, clinics, streams, tokens, rooms);
+            mock(AuditLogService.class), clock, permissions, clinics, streams, tokens, rooms, visitSms);
 
     private Facility clinic;
     private Patient nomvula;
@@ -87,7 +88,7 @@ class AddNewVisitTest {
             savedTokens.put(token.getId(), token);
             return token;
         });
-        when(tokens.findPatientTokensToday(any(), any(), any(), any(), anyList())).thenReturn(List.of());
+        when(tokens.findPatientOpenTokens(any(), any(), any(), anyList())).thenReturn(List.of());
         when(visits.save(any())).thenAnswer(inv -> {
             Visit visit = withIdIfMissing(inv.getArgument(0));
             lastVisit.set(visit);
@@ -106,16 +107,67 @@ class AddNewVisitTest {
     // A ticket the desk issued today for Nomvula as a registered patient: the
     // desk opened its visit (stream and reason only, no allocation yet).
     private QueueToken deskTicket(ServiceStream stream, Visit.Details details) {
+        return deskTicket(stream, details, NOW.minusSeconds(1200));
+    }
+
+    private QueueToken deskTicket(ServiceStream stream, Visit.Details details, Instant issuedAt) {
         Visit deskVisit = withIdIfMissing(new Visit(nomvula.getId(), clinic.getId(), VisitType.NEW, stream.getCode(),
-                NOW.minusSeconds(1200), UUID.randomUUID(), null, details));
-        deskVisit.assignNumber("VST261117-01");
+                issuedAt, UUID.randomUUID(), null, details));
+        deskVisit.assignNumber(Visit.number(issuedAt.atZone(java.time.ZoneId.of(clinic.getTimezone())).toLocalDate(), 1));
         when(visits.findById(deskVisit.getId())).thenReturn(Optional.of(deskVisit));
         QueueToken ticket = withIdIfMissing(new QueueToken(deskVisit.getId(), clinic.getId(), stream, TokenType.STANDARD,
-                2, TokenPriority.NORMAL, true, NOW.minusSeconds(1200), UUID.randomUUID()));
+                2, TokenPriority.NORMAL, true, issuedAt, UUID.randomUUID()));
         when(tokens.findById(ticket.getId())).thenReturn(Optional.of(ticket));
-        when(tokens.findPatientTokensToday(eq(nomvula.getId()), eq(clinic.getId()), any(), any(), anyList()))
+        when(tokens.findPatientOpenTokens(eq(nomvula.getId()), eq(clinic.getId()), any(), anyList()))
                 .thenReturn(List.of(ticket));
         return ticket;
+    }
+
+    @Test
+    void anOvernightDeskTicketKeepsItsVisitNumberAndQueuePosition() {
+        Instant lastNight = Instant.parse("2026-11-16T21:50:00Z"); // 23:50 in South Africa
+        QueueToken ticket = deskTicket(TestStreams.GENERAL, Visit.Details.none(), lastNight);
+
+        var context = service.newVisitContext(nomvula.getId(), clinic.getId());
+        assertEquals(ticket, context.tokenHeldToday());
+        var added = service.addVisit(command("GENERAL", VisitType.NEW, null), UUID.randomUUID());
+
+        assertTrue(added.onDeskTicket());
+        assertEquals(ticket.getId(), added.token().getId());
+        assertEquals(lastNight, added.token().getIssuedAt());
+        assertEquals(lastNight, added.visit().getVisitDateTime());
+        assertEquals("VST261116-01", added.visit().getVisitNumber());
+        verify(visits, never()).nextVisitSequence(any());
+    }
+
+    @Test
+    void anAlreadyRecordedOvernightVisitCannotBeDuplicated() {
+        deskTicket(TestStreams.GENERAL, new Visit.Details(null, ReferralSource.SELF, FirstStop.VITALS,
+                PatientCategory.AGE_20_AND_OLDER, null), Instant.parse("2026-11-16T21:50:00Z"));
+
+        assertTrue(service.newVisitContext(nomvula.getId(), clinic.getId()).visitHeldToday().hasAllocation());
+        var error = assertThrows(InvalidVisitException.class,
+                () -> service.addVisit(command("GENERAL", VisitType.NEW, null), UUID.randomUUID()));
+        assertTrue(error.getMessage().contains("Visit VST261116-01 is already open"));
+        verify(visits, never()).save(any());
+        verify(visitSms, never()).schedule(any(), any(), any(), any());
+    }
+
+    @Test
+    void anOvernightWalkInKeepsTheOriginalTicketWhenRegisteredInTheMorning() {
+        Instant lastNight = Instant.parse("2026-11-16T21:50:00Z");
+        QueueToken walkIn = withIdIfMissing(new QueueToken(null, clinic.getId(), TestStreams.GENERAL,
+                TokenType.STANDARD, 7, TokenPriority.NORMAL, true, lastNight, UUID.randomUUID()));
+        when(tokens.findById(walkIn.getId())).thenReturn(Optional.of(walkIn));
+        when(intakes.findById(walkIn.getId())).thenReturn(Optional.of(QueueTokenIntake.forWalkIn(walkIn.getId(),
+                VisitReason.NEW_PROBLEM, "Nomvula", "Dube", null, null, null, false)));
+
+        var added = service.addVisit(command("GENERAL", VisitType.NEW, walkIn.getId()), UUID.randomUUID());
+
+        assertEquals(walkIn.getId(), added.token().getId());
+        assertEquals(lastNight, added.token().getIssuedAt());
+        assertEquals("A007", added.token().getTokenCode());
+        assertEquals(added.visit().getId(), walkIn.getVisitId());
     }
 
     @Test
@@ -137,6 +189,7 @@ class AddNewVisitTest {
         // Born 1980: counted as 20 years and older.
         assertEquals(PatientCategory.AGE_20_AND_OLDER, visit.getPatientCategory());
         verify(clinics).recordVisit(eq(nomvula.getId()), eq(clinic.getId()), any());
+        verify(visitSms).schedule(eq(added.visit()), eq(nomvula), eq(clinic), eq(added.token()));
     }
 
     @Test
@@ -338,6 +391,13 @@ class AddNewVisitTest {
     private static <T> T withId(T entity) {
         ReflectionTestUtils.setField(entity, "id", UUID.randomUUID());
         return entity;
+    }
+
+    @Test
+    void startingAVisitFromThePatientRecordAlsoSendsTheVisitNumber() {
+        var started = service.createVisit(new VisitService.CreateVisitCommand(nomvula.getId(), clinic.getId(),
+                VisitType.NEW, "GENERAL"), UUID.randomUUID());
+        verify(visitSms).schedule(eq(started.visit()), eq(nomvula), eq(clinic), eq(started.token()));
     }
 
     private static <T> T withIdIfMissing(T entity) {

@@ -62,9 +62,10 @@ class ManualTokenDeskTest {
     private final PermissionService permissions = mock(PermissionService.class);
 
     private final PatientClinicService clinics = mock(PatientClinicService.class);
+    private final VisitSmsService visitSms = mock(VisitSmsService.class);
     private final QueueService service = new QueueService(tokens, events, intakes, visits, patients,
             mock(AuditLogService.class), Clock.fixed(Instant.parse("2026-11-11T07:30:00Z"), ZoneOffset.UTC),
-            permissions, facilities, facilityService, sms, clinics, TestStreams.service());
+            permissions, facilities, facilityService, sms, clinics, TestStreams.service(), visitSms);
 
     private Facility clinic;
     private Facility pharmacy;
@@ -324,6 +325,17 @@ class ManualTokenDeskTest {
     }
 
     @Test
+    void acceptedSmsIsRecordedOnTheGeneratedToken() {
+        when(sms.send(anyString(), anyString())).thenReturn(SmsGateway.Result.SENT);
+        var view = service.createManualToken(registered(QueueService.ManualTokenKind.STANDARD,
+                "GENERAL", VisitReason.FOLLOW_UP, "0821234567"), UUID.randomUUID());
+        assertEquals(SmsStatus.SENT, view.intake().getSmsStatus());
+        verify(sms).send(eq("+27821234567"), eq("Welcome to Karen Park Clinic.\nYour queue token: A004\n11 Nov 2026, 09:30\nPlease keep your token and wait to be called. Thank you."));
+        verify(visitSms, never()).schedule(any(), any(), any(), any());
+        verify(intakes).save(view.intake());
+    }
+
+    @Test
     void mobileNumbersAreAcceptedAsReceptionTypesThem() {
         assertEquals("+27821234567", QueueService.normalizeMobileNumber("0821234567"));
         assertEquals("+27821234567", QueueService.normalizeMobileNumber("082-123-4567"));
@@ -353,6 +365,7 @@ class ManualTokenDeskTest {
         assertEquals(VisitType.FOLLOW_UP, lastVisit.get().getVisitType());
         assertEquals("MPI-000123", view.patientMpi());
         verify(events).save(argThat(event -> event.getEventType() == QueueTokenEventType.REGISTERED));
+        verify(visitSms).schedule(eq(lastVisit.get()), eq(nomvula), eq(clinic), eq(view.token()));
     }
 
     @Test

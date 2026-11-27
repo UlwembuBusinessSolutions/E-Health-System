@@ -87,6 +87,26 @@ public class Visit {
     @Column(name = "clinician_user_id")
     private UUID clinicianUserId;
 
+    @Column(name = "sms_mobile_number", length = 16)
+    private String smsMobileNumber;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sms_status", length = 24)
+    private VisitSmsStatus smsStatus;
+
+    @Column(name = "sms_attempted_at")
+    private Instant smsAttemptedAt;
+
+    public void recordSms(String mobileNumber, VisitSmsStatus status, Instant attemptedAt) {
+        this.smsMobileNumber = mobileNumber;
+        this.smsStatus = status;
+        this.smsAttemptedAt = attemptedAt;
+    }
+
+    public String getSmsMobileNumber() { return smsMobileNumber; }
+    public VisitSmsStatus getSmsStatus() { return smsStatus; }
+    public Instant getSmsAttemptedAt() { return smsAttemptedAt; }
+
     protected Visit() {
     }
 

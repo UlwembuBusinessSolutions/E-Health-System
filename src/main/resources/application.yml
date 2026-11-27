@@ -89,10 +89,6 @@ app:
     min-nfiq2: 30
   notifications:
     from-address: ${NOTIFICATIONS_FROM_ADDRESS:no-reply@ulwembu.example}
-    # Every outbound email gets written here before the real send is
-    # attempted — see core/notification/EmailService.java. Relative to
-    # wherever the app is started from.
-    capture-dir: ${NOTIFICATIONS_CAPTURE_DIR:./data/emails}
   frontend:
     base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
   backend:
@@ -109,8 +105,7 @@ management:
       exposure:
         include: health
   health:
-    # EmailService already treats a failed send as non-fatal — logs and
-    # captures to disk, never throws past itself (see its own why-note).
+    # EmailDeliveryWorker treats a failed send as non-fatal and logs the failure.
     # Wiring the actuator's mail indicator into overall app health would
     # mean an unreachable SMTP server (expected in this environment, and
     # not something an orchestrator's restart/routing decision should ever

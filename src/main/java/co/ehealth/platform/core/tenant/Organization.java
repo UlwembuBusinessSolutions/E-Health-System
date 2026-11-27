@@ -84,6 +84,10 @@ public class Organization {
     @Column(name = "sso_settings", columnDefinition = "jsonb", nullable = false)
     private OrganizationSsoSettings ssoSettings = OrganizationSsoSettings.empty();
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "sms_settings", columnDefinition = "jsonb", nullable = false)
+    private OrganizationSmsSettings smsSettings = OrganizationSmsSettings.empty();
+
     protected Organization() {
     }
 
@@ -198,5 +202,13 @@ public class Organization {
 
     public void setSsoSettings(OrganizationSsoSettings ssoSettings) {
         this.ssoSettings = ssoSettings;
+    }
+
+    public OrganizationSmsSettings getSmsSettings() {
+        return smsSettings;
+    }
+
+    public void setSmsSettings(OrganizationSmsSettings smsSettings) {
+        this.smsSettings = smsSettings;
     }
 }

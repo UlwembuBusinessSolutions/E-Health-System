@@ -21,24 +21,19 @@ public interface QueueTokenRepository extends JpaRepository<QueueToken, UUID> {
     long countByFacilityIdAndTokenPrefixAndIssuedAtBetween(UUID facilityId, String tokenPrefix, Instant startOfDay,
             Instant endOfDay);
 
-    // RECQ-US-004's "highest-priority/longest-waiting token ... called" —
-    // callable tokens only (ISSUED), bounded to today so a token nobody
-    // resolved on a prior day can't get called into today's queue (this is
-    // what makes the queue genuinely "daily," queue-system-improvements.md
-    // §1 — a stray ISSUED token simply stops being callable once its day
-    // has passed, rather than needing a separate close-out step yet).
+    // Waiting tickets remain callable across midnight until explicitly resolved.
     // EMERGENCY, then PRIORITY, then NORMAL via an explicit CASE (not relying
     // on TokenPriority's string ordering to coincidentally sort correctly),
     // ties broken by earliest issue time.
     @Query("SELECT qt FROM QueueToken qt WHERE qt.facilityId = :facilityId AND qt.status = 'ISSUED' "
-            + "AND qt.issuedAt >= :startOfDay AND qt.issuedAt < :endOfDay "
+            + "AND qt.issuedAt < :endOfDay "
             + "ORDER BY CASE qt.priority WHEN 'EMERGENCY' THEN 0 WHEN 'PRIORITY' THEN 1 ELSE 2 END, qt.issuedAt ASC")
-    List<QueueToken> findCallableQueue(@Param("facilityId") UUID facilityId, @Param("startOfDay") Instant startOfDay,
+    List<QueueToken> findCallableQueue(@Param("facilityId") UUID facilityId,
             @Param("endOfDay") Instant endOfDay);
 
     // QueueService.callNext()'s actual claim — deliberately separate from
     // findCallableQueue() above, which is a plain, unlocked read (fine for
-    // "is this token in today's callable list" checks and for the display
+    // "is this token in the callable list" checks and for the display
     // list, but not safe as the basis for a write). Without row locking,
     // two concurrent "call next" requests (two reception counters clicking
     // at once) can both read the same head-of-queue token before either
@@ -66,7 +61,7 @@ public interface QueueTokenRepository extends JpaRepository<QueueToken, UUID> {
     // in any line, walk-ins included.
     // The CASTs let Postgres type the parameter when it is NULL.
     @Query(value = "SELECT * FROM queue_tokens WHERE facility_id = :facilityId AND status = 'ISSUED' "
-            + "AND issued_at >= :startOfDay AND issued_at < :endOfDay "
+            + "AND issued_at < :endOfDay "
             + "AND (CAST(:lane AS VARCHAR) IS NULL "
             + "OR (CAST(:lane AS VARCHAR) = 'REGISTRATION' AND visit_id IS NULL) "
             + "OR (CAST(:lane AS VARCHAR) = 'PHARMACY' AND token_type = 'PHARMACY') "
@@ -74,25 +69,19 @@ public interface QueueTokenRepository extends JpaRepository<QueueToken, UUID> {
             + "ORDER BY CASE priority WHEN 'EMERGENCY' THEN 0 WHEN 'PRIORITY' THEN 1 ELSE 2 END, issued_at ASC "
             + "LIMIT 1 FOR UPDATE SKIP LOCKED", nativeQuery = true)
     Optional<QueueToken> claimNextCallable(@Param("facilityId") UUID facilityId,
-            @Param("startOfDay") Instant startOfDay, @Param("endOfDay") Instant endOfDay,
+            @Param("endOfDay") Instant endOfDay,
             @Param("lane") String lane);
 
-    // The full staff-facing "who's around today" list (RECQ-US-007,
-    // queue-system-improvements.md §4) — every status for the day,
-    // unfiltered here; QueueService.listQueueView() applies the caller's
-    // status/priority/search filters afterward (its own default view sends
-    // ISSUED/CALLED/MISSED, which is what actually keeps COMPLETED/
-    // CANCELLED out of the everyday list — this query alone does not).
-    // Ordered currently-being-served (CALLED) first, then waiting (ISSUED,
-    // priority-ordered), then everything else. Nothing from a prior day is
-    // included — that's what keeps this view "daily" rather than an
-    // ever-growing history.
+    // Today includes unfinished tickets from earlier days. Historical dates
+    // remain exact issue-date searches; completed/cancelled older tickets
+    // never carry forward. Filtering and pagination happen after enrichment.
     @Query("SELECT qt FROM QueueToken qt WHERE qt.facilityId = :facilityId "
-            + "AND qt.issuedAt >= :startOfDay AND qt.issuedAt < :endOfDay "
+            + "AND qt.issuedAt < :endOfDay AND (qt.issuedAt >= :startOfDay "
+            + "OR (:includeUnfinished = true AND qt.status IN ('ISSUED', 'CALLED', 'MISSED'))) "
             + "ORDER BY CASE qt.status WHEN 'CALLED' THEN 0 WHEN 'ISSUED' THEN 1 ELSE 2 END, "
             + "CASE qt.priority WHEN 'EMERGENCY' THEN 0 WHEN 'PRIORITY' THEN 1 ELSE 2 END, qt.issuedAt ASC")
-    List<QueueToken> findFacilityDayQueue(@Param("facilityId") UUID facilityId, @Param("startOfDay") Instant startOfDay,
-            @Param("endOfDay") Instant endOfDay);
+    List<QueueToken> findFacilityQueue(@Param("facilityId") UUID facilityId, @Param("startOfDay") Instant startOfDay,
+            @Param("endOfDay") Instant endOfDay, @Param("includeUnfinished") boolean includeUnfinished);
 
     // QueueService.transferVisitToFacility() — there's no other caller that
     // needs "the" token for a visit rather than a facility's whole day, so
@@ -103,12 +92,12 @@ public interface QueueTokenRepository extends JpaRepository<QueueToken, UUID> {
     Optional<QueueToken> findFirstByVisitIdOrderByIssuedAtDesc(UUID visitId);
 
     // Add New Visit: a ticket this patient is still holding at this facility
-    // today (waiting, called or missed), so a second visit isn't opened.
+    // (waiting, called or missed), including overnight, so a second visit isn't opened.
     @Query("SELECT qt FROM QueueToken qt WHERE qt.facilityId = :facilityId "
-            + "AND qt.issuedAt >= :startOfDay AND qt.issuedAt < :endOfDay AND qt.status IN :statuses "
+            + "AND qt.issuedAt < :endOfDay AND qt.status IN :statuses "
             + "AND qt.visitId IN (SELECT v.id FROM Visit v WHERE v.patientId = :patientId) "
             + "ORDER BY qt.issuedAt DESC")
-    List<QueueToken> findPatientTokensToday(@Param("patientId") UUID patientId, @Param("facilityId") UUID facilityId,
-            @Param("startOfDay") Instant startOfDay, @Param("endOfDay") Instant endOfDay,
+    List<QueueToken> findPatientOpenTokens(@Param("patientId") UUID patientId, @Param("facilityId") UUID facilityId,
+            @Param("endOfDay") Instant endOfDay,
             @Param("statuses") List<TokenStatus> statuses);
 }

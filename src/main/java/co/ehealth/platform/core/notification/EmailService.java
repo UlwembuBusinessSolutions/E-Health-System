@@ -1,17 +1,9 @@
 package co.ehealth.platform.core.notification;
 
 import co.ehealth.platform.core.tenant.OrganizationMailSettingsService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.Clock;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
 
@@ -34,9 +26,8 @@ import static co.ehealth.platform.core.notification.EmailHtmlTemplate.shell;
 // this email say" in one place, same reasoning as AuditLogService being the
 // one write path for audit rows rather than each caller building one itself.
 //
-// Each method builds both a plain-text body (the long-standing format —
-// still the disk-captured record and the multipart/alternative fallback
-// for clients that don't render HTML) and an HTML body via
+// Each method builds both a plain-text fallback for clients that don't
+// render HTML and an HTML body via
 // EmailHtmlTemplate's shared shell/components, branded to match the app's
 // own design tokens (Frontend/src/index.css) and the real Ulwembu
 // wordmark. Content is identical between the two — the HTML version never
@@ -44,28 +35,19 @@ import static co.ehealth.platform.core.notification.EmailHtmlTemplate.shell;
 @Service
 public class EmailService {
 
-    private static final Logger log = LoggerFactory.getLogger(EmailService.class);
-    private static final DateTimeFormatter FILE_TIMESTAMP = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmssSSS");
-
     private final EmailDeliveryWorker deliveryWorker;
     private final OrganizationMailSettingsService mailSettingsService;
     private final String fromAddress;
     private final String frontendBaseUrl;
-    private final Path captureDir;
-    private final Clock clock;
 
     public EmailService(EmailDeliveryWorker deliveryWorker,
                          OrganizationMailSettingsService mailSettingsService,
                          @Value("${app.notifications.from-address}") String fromAddress,
-                         @Value("${app.frontend.base-url}") String frontendBaseUrl,
-                         @Value("${app.notifications.capture-dir}") String captureDir,
-                         Clock clock) {
+                         @Value("${app.frontend.base-url}") String frontendBaseUrl) {
         this.deliveryWorker = deliveryWorker;
         this.mailSettingsService = mailSettingsService;
         this.fromAddress = fromAddress;
         this.frontendBaseUrl = frontendBaseUrl;
-        this.captureDir = Path.of(captureDir);
-        this.clock = clock;
     }
 
     /** A link into the web app, for an email's call-to-action button. */
@@ -447,7 +429,7 @@ public class EmailService {
     }
 
     // Package-private so the notification package's other senders (PharmacyEmailService)
-    // go through the same tenant mail settings, capture file and async delivery.
+    // go through the same tenant mail settings and async delivery.
     void send(String toEmail, String subject, String textBody, String htmlBody) {
         // Resolved here, on the request thread, not inside
         // EmailDeliveryWorker — TenantContext is a ThreadLocal, so it's only
@@ -461,14 +443,6 @@ public class EmailService {
                 .filter(from -> from != null && !from.isBlank())
                 .orElse(fromAddress);
 
-        // Written synchronously, before this method returns — this is the
-        // verifiable "what would this email have said" record (see the
-        // why-note below), and it should exist immediately, not only after
-        // a background delivery attempt eventually finishes or fails. Text
-        // only, not the HTML — the plain-text body already carries every
-        // fact the HTML one does, and this file is a dev-inspection aid,
-        // not the actual delivered artifact.
-        captureToFile(toEmail, subject, textBody, effectiveFrom);
         // Everything past this point runs on a background thread
         // (EmailDeliveryWorker, EmailAsyncConfig's emailTaskExecutor) — this
         // call returns immediately regardless of how long the SMTP
@@ -483,24 +457,4 @@ public class EmailService {
         deliveryWorker.deliver(toEmail, subject, textBody, htmlBody, effectiveFrom, mailOverride);
     }
 
-    // Local-dev/testing aid: every outbound email is written to disk BEFORE
-    // the real send is attempted, and regardless of whether that send
-    // succeeds — there's no real SMTP server configured yet in this
-    // environment, so this is the only way to actually verify what an
-    // email would have said. Not gated behind a profile check on purpose:
-    // a real deployment would either point app.notifications.capture-dir
-    // somewhere it doesn't matter, or this method would be revisited
-    // before going to production with real patient-adjacent traffic.
-    private void captureToFile(String toEmail, String subject, String body, String effectiveFrom) {
-        try {
-            Files.createDirectories(captureDir);
-            String filename = "%s__%s.txt".formatted(
-                    FILE_TIMESTAMP.format(clock.instant().atZone(java.time.ZoneOffset.UTC)),
-                    toEmail.replaceAll("[^a-zA-Z0-9.@-]", "_"));
-            String content = "To: %s\nFrom: %s\nSubject: %s\n\n%s".formatted(toEmail, effectiveFrom, subject, body);
-            Files.writeString(captureDir.resolve(filename), content, StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            log.warn("Failed to capture outbound email to disk for {}", toEmail, e);
-        }
-    }
 }
