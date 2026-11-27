@@ -2,6 +2,7 @@ package co.ehealth.platform.visit;
 
 import co.ehealth.platform.core.audit.AuditLogService;
 import co.ehealth.platform.core.notification.SmsGateway;
+import co.ehealth.platform.core.notification.SmsMessageTemplates;
 import co.ehealth.platform.core.tenant.ModuleCode;
 import co.ehealth.platform.facility.Facility;
 import co.ehealth.platform.facility.FacilityService;
@@ -24,9 +25,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -48,6 +49,7 @@ public class QueueService {
     private final SmsGateway smsGateway;
     private final PatientClinicService patientClinicService;
     private final ServiceStreamService streamService;
+    private final VisitSmsService visitSms;
 
     public QueueService(QueueTokenRepository queueTokenRepository,
                          QueueTokenEventRepository queueTokenEventRepository,
@@ -55,7 +57,9 @@ public class QueueService {
                          PatientService patientService, AuditLogService auditLogService, Clock clock,
                          PermissionService permissionService, FacilityRepository facilityRepository,
                          FacilityService facilityService, SmsGateway smsGateway,
-                         PatientClinicService patientClinicService, ServiceStreamService streamService) {
+                         PatientClinicService patientClinicService, ServiceStreamService streamService,
+                         VisitSmsService visitSms) {
+        this.visitSms = visitSms;
         this.streamService = streamService;
         this.queueTokenRepository = queueTokenRepository;
         this.queueTokenEventRepository = queueTokenEventRepository;
@@ -283,10 +287,8 @@ public class QueueService {
     }
 
     private SmsStatus sendTokenSms(String mobileNumber, QueueToken token, Facility facility) {
-        String time = token.getIssuedAt().atZone(ZoneId.of(facility.getTimezone()))
-                .format(DateTimeFormatter.ofPattern("HH:mm"));
-        String message = facility.getName() + ": your queue token is " + token.getTokenCode()
-                + " (issued " + time + "). Please wait to be called.";
+        String message = SmsMessageTemplates.manualToken(facility.getName(), token.getTokenCode(),
+                token.getIssuedAt(), facility.getTimezone());
         try {
             return switch (smsGateway.send(mobileNumber, message)) {
                 case SENT -> SmsStatus.SENT;
@@ -317,7 +319,10 @@ public class QueueService {
         visit.assignNumber(nextVisitNumber(token.getFacilityId()));
         visitRepository.save(visit);
         patientClinicService.recordVisit(patient.getId(), token.getFacilityId(), staffUserId);
-        return attachVisit(token, intake, visit, patient, staffUserId);
+        QueueEntryView attached = attachVisit(token, intake, visit, patient, staffUserId);
+        Facility facility = facilityRepository.findById(visit.getFacilityId()).orElseThrow(FacilityNotFoundException::new);
+        visitSms.schedule(visit, patient, facility, attached.token());
+        return attached;
     }
 
     // Add New Visit for a walk-in who is waiting with a token: the visit
@@ -427,10 +432,8 @@ public class QueueService {
         return (int) issuedToday + 1;
     }
 
-    // One definition of "today" (UTC) shared by numbering, the callable
-    // queue, and the full daily list — used to keep those three from
-    // silently drifting apart, not because any of them has a stronger
-    // timezone requirement than nextTokenNumber() already had.
+    // Day boundaries follow the facility's timezone. Numbering resets daily;
+    // unfinished tickets keep their original issue time and remain active.
     private DayBounds dayBounds(UUID facilityId, LocalDate date) {
         ZoneId zone = facilityZone(facilityId);
         Instant startOfDay = date.atStartOfDay(zone).toInstant();
@@ -450,7 +453,7 @@ public class QueueService {
     // RECQ-US-011's "live queue" read, minus the push-refresh (Sprint 4,
     // out of scope) — a plain GET is enough to prove the ordering
     // (currently-served, then priority, then earliest issued) is right.
-    // Scoped to today (queue-system-improvements.md §1) and, with `search`,
+    // Today's queue includes unfinished tickets from earlier days; with `search`,
     // filtered by token number / patient name / MPI (RECQ-US-007) — applied
     // in memory after enrichment rather than in SQL, matching this method's
     // existing "accepted N+1" trade-off below: a single facility's daily
@@ -463,10 +466,12 @@ public class QueueService {
                                         TokenPriority priority, QueueLane lane, LocalDate date, int page,
                                         int pageSize) {
         permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.VIEW);
-        LocalDate selectedDate = date != null ? date : clock.instant().atZone(facilityZone(facilityId)).toLocalDate();
+        ZoneId zone = facilityZone(facilityId);
+        LocalDate today = clock.instant().atZone(zone).toLocalDate();
+        LocalDate selectedDate = date != null ? date : today;
         DayBounds bounds = dayBounds(facilityId, selectedDate);
         List<QueueToken> tokens = queueTokenRepository
-                .findFacilityDayQueue(facilityId, bounds.startOfDay(), bounds.startOfNextDay());
+                .findFacilityQueue(facilityId, bounds.startOfDay(), bounds.startOfNextDay(), selectedDate.equals(today));
         if (lane != null) {
             tokens = tokens.stream().filter(lane::shows).toList();
         }
@@ -491,7 +496,8 @@ public class QueueService {
         int totalPages = totalElements == 0 ? 0 : (int) Math.ceil((double) totalElements / safeSize);
         int from = Math.min(safePage * safeSize, totalElements);
         int to = Math.min(from + safeSize, totalElements);
-        return new QueuePageView(views.subList(from, to), safePage, safeSize, totalElements, totalPages, selectedDate);
+        return new QueuePageView(views.subList(from, to), safePage, safeSize, totalElements, totalPages, selectedDate,
+                today, zone.getId());
     }
 
     // Token code (A004, or just 4), name, MPI, or a walk-in's ID number.
@@ -532,7 +538,7 @@ public class QueueService {
     }
 
     public record QueuePageView(List<QueueEntryView> items, int page, int pageSize, int totalElements,
-                                int totalPages, LocalDate date) {
+                                int totalPages, LocalDate date, LocalDate today, String timezone) {
     }
 
     // RECQ-US-003's ticket print/reprint and a future "what happened to
@@ -546,7 +552,7 @@ public class QueueService {
 
     // RECQ-US-004 — "the highest-priority/longest-waiting token for the
     // station is called." findCallableQueue() already returns the queue in
-    // exactly that order (bounded to today); calling next is just taking
+    // exactly that order (including overnight tickets); calling next is just taking
     // its head. With a lane, the head of that one line (a stream, the
     // pharmacy, or walk-ins waiting to register); without, of all of them.
     @Transactional
@@ -555,7 +561,7 @@ public class QueueService {
         Instant now = clock.instant();
         DayBounds bounds = dayBounds(facilityId, now.atZone(facilityZone(facilityId)).toLocalDate());
         QueueToken next = queueTokenRepository
-                .claimNextCallable(facilityId, bounds.startOfDay(), bounds.startOfNextDay(),
+                .claimNextCallable(facilityId, bounds.startOfNextDay(),
                         lane == null ? null : lane.name())
                 .orElseThrow(EmptyQueueException::new);
         next.call(now);
@@ -601,7 +607,7 @@ public class QueueService {
         // Each line has its own order (an A ticket isn't "skipping" a C ticket),
         // so out-of-order means: not the head of this token's own line.
         QueueLane lane = QueueLane.of(token);
-        List<QueueToken> callable = queueTokenRepository.findCallableQueue(token.getFacilityId(), bounds.startOfDay(),
+        List<QueueToken> callable = queueTokenRepository.findCallableQueue(token.getFacilityId(),
                 bounds.startOfNextDay()).stream().filter(candidate -> QueueLane.of(candidate).equals(lane)).toList();
         if (callable.isEmpty() || callable.stream().noneMatch(candidate -> candidate.getId().equals(tokenId))) {
             throw new InvalidTokenTransitionException(token.getStatus(), TokenStatus.CALLED);
@@ -629,7 +635,9 @@ public class QueueService {
         QueueToken token = findToken(tokenId);
         LocalDate today = clock.instant().atZone(facilityZone(token.getFacilityId())).toLocalDate();
         LocalDate issuedDate = token.getIssuedAt().atZone(facilityZone(token.getFacilityId())).toLocalDate();
-        if (!issuedDate.equals(today)) {
+        // A missed patient may still be present after midnight. Reopening an
+        // already-cancelled historical ticket remains restricted to its day.
+        if (issuedDate.isAfter(today) || (token.getStatus() == TokenStatus.CANCELLED && !issuedDate.equals(today))) {
             throw new InvalidTokenTransitionException(token.getStatus(), TokenStatus.ISSUED);
         }
         TokenStatus previousStatus = token.getStatus();
@@ -721,6 +729,12 @@ public class QueueService {
     private QueueEntryView transferToken(UUID tokenId, UUID destinationFacilityId, String reason, UUID staffUserId,
                                          TokenType tokenType) {
         permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
+        return transferTokenAs(tokenId, destinationFacilityId, reason, staffUserId, tokenType);
+    }
+
+    // The transfer itself; callers check who may do it.
+    private QueueEntryView transferTokenAs(UUID tokenId, UUID destinationFacilityId, String reason, UUID staffUserId,
+                                           TokenType tokenType) {
         QueueToken token = findToken(tokenId);
         if (destinationFacilityId.equals(token.getFacilityId())) {
             throw new InvalidTransferException();
@@ -808,6 +822,108 @@ public class QueueService {
         QueueToken token = queueTokenRepository.findFirstByVisitIdOrderByIssuedAtDesc(visitId)
                 .orElseThrow(QueueTokenNotFoundException::new);
         return transferToken(token.getId(), destinationFacilityId, reason, staffUserId);
+    }
+
+    // ------------------------------------------------ the pharmacy's ticket
+    // Dispensing (Tshwane Dispensing list/order) moves the patient's pharmacy
+    // ticket itself. The pharmacist is checked by the dispensing service
+    // (PHRM:MANAGE and an SAPC registration), not by RECQ:MANAGE, which
+    // pharmacists do not hold.
+
+    // The open pharmacy ticket of the visit the prescription sits on, if any.
+    public Optional<QueueToken> openPharmacyToken(UUID visitId) {
+        return queueTokenRepository.findFirstByVisitIdOrderByIssuedAtDesc(visitId)
+                .filter(t -> t.getTokenType() == TokenType.PHARMACY)
+                .filter(t -> t.getStatus() == TokenStatus.ISSUED || t.getStatus() == TokenStatus.CALLED
+                        || t.getStatus() == TokenStatus.MISSED);
+    }
+
+    // "Call name": the pharmacist calls the patient to the counter. Calling
+    // again (the patient didn't come) is allowed; a missed ticket is put back
+    // first so the call is recorded against it.
+    @Transactional
+    public Optional<QueueToken> callAtPharmacy(UUID visitId, UUID staffUserId) {
+        Optional<QueueToken> open = openPharmacyToken(visitId);
+        open.ifPresent(token -> {
+            Instant now = clock.instant();
+            TokenStatus before = token.getStatus();
+            if (before == TokenStatus.MISSED) {
+                token.reactivate();
+                recordEvent(token.getId(), QueueTokenEventType.REACTIVATED, before, TokenStatus.ISSUED, null, null,
+                        null, "Called again at the pharmacy", staffUserId, now);
+                before = TokenStatus.ISSUED;
+            }
+            boolean recalled = before == TokenStatus.CALLED;
+            if (!recalled) {
+                token.call(now);
+                queueTokenRepository.save(token);
+            }
+            // A recall is another call event, not a new state transition. Keep
+            // the original calledAt so repeat calls don't reset service timing.
+            recordEvent(token.getId(), QueueTokenEventType.CALLED, before, TokenStatus.CALLED, null, null, null,
+                    recalled ? "Recalled to the pharmacy counter" : "Called to the pharmacy counter", staffUserId, now);
+            auditLogService.append(staffUserId, token.getFacilityId(),
+                    recalled ? "QUEUE_TOKEN_RECALLED" : "QUEUE_TOKEN_CALLED", "QueueToken",
+                    token.getId().toString(), null, null);
+        });
+        return open;
+    }
+
+    // Dispensed and handed over: the patient leaves the pharmacy, so the
+    // ticket is completed (called first if the pharmacist never called it).
+    @Transactional
+    public Optional<QueueToken> completeAtPharmacy(UUID visitId, UUID staffUserId) {
+        Optional<QueueToken> open = openPharmacyToken(visitId);
+        open.ifPresent(token -> {
+            Instant now = clock.instant();
+            if (token.getStatus() == TokenStatus.MISSED) {
+                token.reactivate();
+                recordEvent(token.getId(), QueueTokenEventType.REACTIVATED, TokenStatus.MISSED, TokenStatus.ISSUED, null,
+                        null, null, "Served at the pharmacy", staffUserId, now);
+            }
+            if (token.getStatus() == TokenStatus.ISSUED) {
+                token.call(now);
+                recordEvent(token.getId(), QueueTokenEventType.CALLED, TokenStatus.ISSUED, TokenStatus.CALLED, null, null,
+                        null, "Served at the pharmacy", staffUserId, now);
+            }
+            token.complete(now);
+            queueTokenRepository.save(token);
+            recordEvent(token.getId(), QueueTokenEventType.COMPLETED, TokenStatus.CALLED, TokenStatus.COMPLETED, null,
+                    null, null, "Medicine dispensed", staffUserId, now);
+            auditLogService.append(staffUserId, token.getFacilityId(), "QUEUE_TOKEN_COMPLETED", "QueueToken",
+                    token.getId().toString(), null, null);
+        });
+        return open;
+    }
+
+    // Return Prescription: the patient goes back to the clinic that
+    // prescribed. A clinic that dispenses itself gets a new ordinary ticket
+    // on the same visit; otherwise the visit is transferred back, the same
+    // way it came to the pharmacy. Null when the patient has no open
+    // pharmacy ticket (nothing to move).
+    @Transactional
+    public QueueEntryView returnFromPharmacy(UUID visitId, UUID clinicFacilityId, String note, UUID staffUserId) {
+        QueueToken token = openPharmacyToken(visitId).orElse(null);
+        if (token == null) {
+            return null;
+        }
+        String reason = "Prescription returned by the pharmacy" + (StringUtils.hasText(note) ? ": " + note : "");
+        if (clinicFacilityId != null && !clinicFacilityId.equals(token.getFacilityId())) {
+            return transferTokenAs(token.getId(), clinicFacilityId, reason, staffUserId, TokenType.STANDARD);
+        }
+        TokenStatus previousStatus = token.getStatus();
+        Instant now = clock.instant();
+        token.cancel(now, reason, staffUserId);
+        queueTokenRepository.save(token);
+        recordEvent(token.getId(), QueueTokenEventType.TRANSFERRED_OUT, previousStatus, TokenStatus.CANCELLED, null,
+                null, null, reason, staffUserId, now);
+        Visit visit = visitRepository.findById(token.getVisitId()).orElseThrow(VisitNotFoundException::new);
+        QueueToken back = issue(visit.getId(), token.getFacilityId(), streamService.get(visit.getServiceStream()),
+                TokenType.STANDARD, token.getPriority(), true, staffUserId, QueueTokenEventType.TRANSFERRED_IN,
+                "Returned from the pharmacy (token " + token.getTokenCode() + ")");
+        auditLogService.append(staffUserId, token.getFacilityId(), "QUEUE_TOKEN_RETURNED_FROM_PHARMACY", "QueueToken",
+                back.getId().toString(), null, null);
+        return toView(back);
     }
 
     private QueueToken findToken(UUID tokenId) {

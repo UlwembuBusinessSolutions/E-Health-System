@@ -41,8 +41,8 @@ public class QueueController {
 
     // RECQ-US-007 — `search` is optional and matches token code/number,
     // patient name, MPI, or a walk-in's ID number (QueueService.matchesSearch()).
-    // `lane` keeps one line: a stream, PHARMACY, or REGISTRATION. Always
-    // scoped to one day (today unless `date` is given).
+    // `lane` keeps one line. Today includes unfinished tickets from prior days;
+    // another date searches tickets issued on that day.
     @GetMapping("/api/v1/queue")
     public ResponseEntity<Map<String, Object>> list(@RequestParam UUID facilityId,
                                                        @RequestParam(required = false) String search,
@@ -60,7 +60,9 @@ public class QueueController {
                 "pageSize", result.pageSize(),
                 "totalElements", result.totalElements(),
                 "totalPages", result.totalPages(),
-                "date", result.date()));
+                "date", result.date(),
+                "today", result.today(),
+                "timezone", result.timezone()));
     }
 
     // RECQ-US-003 — one token's full details (patient name/MPI included),
@@ -136,7 +138,7 @@ public class QueueController {
     }
 
     // RECQ-US-004 — calls whichever token findCallableQueue() already
-    // ranks first (highest priority, then longest-waiting) among today's
+    // ranks first (highest priority, then longest-waiting) among active
     // ISSUED tokens; the caller doesn't pick which one. With `lane`, only
     // from that line.
     @PostMapping("/api/v1/queue/call-next")

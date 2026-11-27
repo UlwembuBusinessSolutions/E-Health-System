@@ -127,6 +127,7 @@ public class GeneratePrescriptionService {
     private final PrescriptionItemRepository itemRepository;
     private final QueueService queue;
     private final QueueTokenRepository tokens;
+    private final co.ehealth.platform.appointment.AppointmentService appointments;
     private final PermissionService permissions;
     private final AuditLogService audit;
     private final ObjectMapper json;
@@ -140,7 +141,8 @@ public class GeneratePrescriptionService {
                                        PrescribingStockService stock, ProductUnitCosts unitCosts, PrescriptionService prescriptions,
                                        PrescriptionRepository prescriptionRepository, PrescriptionItemRepository itemRepository,
                                        QueueService queue, QueueTokenRepository tokens, PermissionService permissions,
-                                       AuditLogService audit, ObjectMapper json, Clock clock) {
+                                       AuditLogService audit, ObjectMapper json, Clock clock,
+                                       co.ehealth.platform.appointment.AppointmentService appointments) {
         this.em = em;
         this.visits = visits;
         this.patients = patients;
@@ -160,6 +162,7 @@ public class GeneratePrescriptionService {
         this.itemRepository = itemRepository;
         this.queue = queue;
         this.tokens = tokens;
+        this.appointments = appointments;
         this.permissions = permissions;
         this.audit = audit;
         this.json = json;
@@ -185,7 +188,10 @@ public class GeneratePrescriptionService {
     public record DiagnosisView(UUID id, String code, String name) {
     }
 
-    public record VisitPrescription(UUID id, String serialNumber, String status, Instant createdAt, int items) {
+    // RETURNED: the pharmacy sent it back (returnNote says why); shown for
+    // the visit it was written on and on the patient's next visit for 3 days.
+    public record VisitPrescription(UUID id, String serialNumber, String status, Instant createdAt, int items,
+                                    String returnNote) {
     }
 
     public record Context(UUID visitId, String visitNumber, String visitDate, PatientView patient, PlaceView clinic,
@@ -272,12 +278,16 @@ public class GeneratePrescriptionService {
 
     @SuppressWarnings("unchecked")
     private List<VisitPrescription> visitPrescriptions(UUID visitId) {
-        return ((List<Object[]>) em.createNativeQuery("SELECT p.id, p.serial_number, p.status, p.created_at,"
-                        + " (SELECT count(*) FROM prescription_items i WHERE i.prescription_id = p.id)"
-                        + " FROM prescriptions p WHERE p.visit_id = :v OR p.prescribed_on_visit_id = :v ORDER BY p.created_at")
+        return ((List<Object[]>) em.createNativeQuery("SELECT p.id, p.serial_number,"
+                        + " CASE WHEN p.returned_at IS NOT NULL THEN 'RETURNED' ELSE p.status END, p.created_at,"
+                        + " (SELECT count(*) FROM prescription_items i WHERE i.prescription_id = p.id), p.return_note"
+                        + " FROM prescriptions p WHERE p.visit_id = :v OR p.prescribed_on_visit_id = :v"
+                        + " OR (p.patient_id = (SELECT patient_id FROM visits WHERE id = :v)"
+                        + "     AND p.returned_at > now() - INTERVAL '3 days')"
+                        + " ORDER BY p.created_at")
                 .setParameter("v", visitId).getResultList())
                 .stream().map(r -> new VisitPrescription((UUID) r[0], (String) r[1], (String) r[2], toInstant(r[3]),
-                        ((Number) r[4]).intValue())).toList();
+                        ((Number) r[4]).intValue(), (String) r[5])).toList();
     }
 
     private static Instant toInstant(Object o) {
@@ -425,11 +435,25 @@ public class GeneratePrescriptionService {
                             String instructions, Integer quantity, Integer repeats, String note, String overrideReason) {
     }
 
-    public record GenerateInput(List<UUID> diagnosisIds, List<ItemInput> items, String notes) {
+    // Follow Up Visit Date (Tshwane): the date, the clinic slot and why the
+    // patient comes back; booked at the clinic as an appointment.
+    public record FollowUpInput(java.time.LocalDate date, java.time.LocalTime time, String reason, UUID assignedStaffId,
+                                String notes) {
+    }
+
+    public record GenerateInput(List<UUID> diagnosisIds, List<ItemInput> items, String notes, FollowUpInput followUp) {
+        public GenerateInput(List<UUID> diagnosisIds, List<ItemInput> items, String notes) {
+            this(diagnosisIds, items, notes, null);
+        }
+    }
+
+    public record BookedFollowUp(UUID appointmentId, java.time.LocalDate date, java.time.LocalTime time, String reason,
+                                 String clinicName, String withName) {
     }
 
     public record Generated(UUID prescriptionId, String serialNumber, UUID visitId, String pharmacyName,
-                            String pharmacyTicket, BigDecimal totalCost, int items, int totalQuantity) {
+                            String pharmacyTicket, BigDecimal totalCost, int items, int totalQuantity,
+                            BookedFollowUp followUp) {
     }
 
     @Transactional
@@ -582,13 +606,27 @@ public class GeneratePrescriptionService {
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }
+        BookedFollowUp followUp = null;
+        FollowUpInput wanted = input.followUp();
+        if (wanted != null && (wanted.date() != null || wanted.time() != null)) {
+            co.ehealth.platform.appointment.AppointmentService.Entry booked = appointments.bookFollowUp(visit.getFacilityId(),
+                    patient.getId(), prescription.getId(), wanted.date(), wanted.time(), wanted.assignedStaffId(),
+                    wanted.reason() == null ? "FOLLOW_UP" : wanted.reason(), wanted.notes(), userId);
+            em.createNativeQuery("UPDATE prescriptions SET follow_up_appointment_id = :a WHERE id = :id")
+                    .setParameter("a", booked.id()).setParameter("id", prescription.getId()).executeUpdate();
+            String reasonLabel = co.ehealth.platform.appointment.AppointmentService.FOLLOW_UP_REASONS.stream()
+                    .filter(r -> r.code().equals(wanted.reason() == null ? "FOLLOW_UP" : wanted.reason()))
+                    .map(co.ehealth.platform.appointment.AppointmentService.FollowUpReason::label).findFirst().orElse(null);
+            followUp = new BookedFollowUp(booked.id(), booked.date(), booked.time(), reasonLabel,
+                    facilities.findById(visit.getFacilityId()).map(Facility::getName).orElse(null), booked.assignedStaffName());
+        }
         long warnings = extras.values().stream().filter(e -> e[3] != null).count();
         audit.append(userId, visit.getFacilityId(), "PRESCRIPTION_GENERATED", "Prescription", prescription.getId().toString(), null,
                 AuditDetails.of("serial", prescription.getSerialNumber(), "visitNumber", visit.getVisitNumber(),
-                        "items", items.size(), "warningsOverridden", warnings));
+                        "items", items.size(), "warningsOverridden", warnings, "followUpBooked", followUp != null));
         Facility pharmacy = facilityService.dispensingFacilityFor(visit.getFacilityId());
         return new Generated(prescription.getId(), prescription.getSerialNumber(), prescriptionVisitId, pharmacy.getName(), ticket,
-                totalCost, items.size(), totalQuantity);
+                totalCost, items.size(), totalQuantity, followUp);
     }
 
     private static String unitWord(String doseUnit, String dose) {
@@ -628,7 +666,14 @@ public class GeneratePrescriptionService {
     public record Details(UUID prescriptionId, String notes, BigDecimal totalCost, List<DiagnosisView> diagnoses,
                           Map<String, Object> allergiesWhenPrescribed, AllergyRecord allergiesNow, VitalsView vitals,
                           String visitNumber, String prescribedOnVisitNumber, String clinicName, String clinicAddress,
-                          String clinicPhone, List<ItemExtra> items) {
+                          String clinicPhone, List<ItemExtra> items, FollowUpView followUp, ReturnView returned) {
+    }
+
+    public record FollowUpView(java.time.LocalDate date, java.time.LocalTime time, String reason, String clinicName,
+                               String status) {
+    }
+
+    public record ReturnView(Instant at, String byName, String note) {
     }
 
     @Transactional(readOnly = true)
@@ -637,8 +682,15 @@ public class GeneratePrescriptionService {
         permissions.requireAccess(ModuleCode.PHRM, PermissionLevel.VIEW);
         Prescription p = prescriptionRepository.findById(prescriptionId)
                 .orElseThrow(() -> new PharmacyValidationException("That prescription doesn't exist."));
-        Object[] row = (Object[]) em.createNativeQuery("SELECT notes, total_cost, CAST(allergies_snapshot AS text), prescribed_on_visit_id"
-                + " FROM prescriptions WHERE id = :id").setParameter("id", prescriptionId).getSingleResult();
+        Object[] row = (Object[]) em.createNativeQuery("SELECT p.notes, p.total_cost, CAST(p.allergies_snapshot AS text),"
+                + " p.prescribed_on_visit_id, a.appointment_date, a.appointment_time, a.reason, af.name, a.status,"
+                + " p.returned_at, ru.first_name || ' ' || ru.last_name, p.return_note"
+                + " FROM prescriptions p LEFT JOIN appointments a ON a.id = p.follow_up_appointment_id"
+                + " LEFT JOIN facilities af ON af.id = a.facility_id LEFT JOIN users ru ON ru.id = p.returned_by"
+                + " WHERE p.id = :id").setParameter("id", prescriptionId).getSingleResult();
+        FollowUpView followUp = row[4] == null ? null : new FollowUpView(((java.sql.Date) row[4]).toLocalDate(),
+                ((java.sql.Time) row[5]).toLocalTime(), (String) row[6], (String) row[7], (String) row[8]);
+        ReturnView returned = row[9] == null ? null : new ReturnView(toInstant(row[9]), (String) row[10], (String) row[11]);
         List<DiagnosisView> dx = ((List<Object[]>) em.createNativeQuery("SELECT diagnosis_id, code, name FROM prescription_diagnoses"
                         + " WHERE prescription_id = :id ORDER BY sort_order").setParameter("id", prescriptionId).getResultList())
                 .stream().map(r -> new DiagnosisView((UUID) r[0], (String) r[1], (String) r[2])).toList();
@@ -662,26 +714,32 @@ public class GeneratePrescriptionService {
         return new Details(prescriptionId, (String) row[0], (BigDecimal) row[1], dx, snapshot, patientAllergies.record(p.getPatientId()),
                 origin == null ? null : vitals(origin.getId()), visit == null ? null : visit.getVisitNumber(),
                 origin == null ? null : origin.getVisitNumber(), clinic == null ? null : clinic.getName(),
-                clinic == null ? null : clinic.getAddress(), clinic == null ? null : clinic.getPhone(), extras);
+                clinic == null ? null : clinic.getAddress(), clinic == null ? null : clinic.getPhone(), extras, followUp, returned);
     }
 
     // ------------------------------------------------ the patient's record
 
     public record PrescriptionSummary(UUID id, String serialNumber, String status, Instant createdAt, String visitNumber,
-                                      String prescribedOnVisitNumber, int items, BigDecimal totalCost, List<String> diagnoses) {
+                                      String prescribedOnVisitNumber, int items, BigDecimal totalCost, List<String> diagnoses,
+                                      String returnNote, java.time.LocalDate followUpDate, java.time.LocalTime followUpTime) {
     }
 
     @Transactional(readOnly = true)
     @SuppressWarnings("unchecked")
     public List<PrescriptionSummary> forPatient(UUID patientId) {
         permissions.requireAccess(ModuleCode.PHRM, PermissionLevel.VIEW);
-        return ((List<Object[]>) em.createNativeQuery("SELECT p.id, p.serial_number, p.status, p.created_at, v.visit_number,"
+        return ((List<Object[]>) em.createNativeQuery("SELECT p.id, p.serial_number,"
+                        + " CASE WHEN p.returned_at IS NOT NULL THEN 'RETURNED' ELSE p.status END, p.created_at, v.visit_number,"
                         + " o.visit_number, (SELECT count(*) FROM prescription_items i WHERE i.prescription_id = p.id), p.total_cost,"
-                        + " (SELECT string_agg(d.name, '|' ORDER BY d.sort_order) FROM prescription_diagnoses d WHERE d.prescription_id = p.id)"
+                        + " (SELECT string_agg(d.name, '|' ORDER BY d.sort_order) FROM prescription_diagnoses d WHERE d.prescription_id = p.id),"
+                        + " p.return_note, a.appointment_date, a.appointment_time"
                         + " FROM prescriptions p LEFT JOIN visits v ON v.id = p.visit_id LEFT JOIN visits o ON o.id = p.prescribed_on_visit_id"
+                        + " LEFT JOIN appointments a ON a.id = p.follow_up_appointment_id AND a.status <> 'CANCELLED'"
                         + " WHERE p.patient_id = :p ORDER BY p.created_at DESC").setParameter("p", patientId).getResultList())
                 .stream().map(r -> new PrescriptionSummary((UUID) r[0], (String) r[1], (String) r[2], toInstant(r[3]), (String) r[4],
                         (String) r[5], ((Number) r[6]).intValue(), (BigDecimal) r[7],
-                        r[8] == null ? List.of() : List.of(((String) r[8]).split("\\|")))).toList();
+                        r[8] == null ? List.of() : List.of(((String) r[8]).split("\\|")), (String) r[9],
+                        r[10] == null ? null : ((java.sql.Date) r[10]).toLocalDate(),
+                        r[11] == null ? null : ((java.sql.Time) r[11]).toLocalTime())).toList();
     }
 }
