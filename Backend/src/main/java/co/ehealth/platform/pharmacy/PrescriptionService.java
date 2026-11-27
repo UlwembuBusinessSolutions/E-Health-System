@@ -174,7 +174,7 @@ public class PrescriptionService {
     // resolved stays visible as long as at least one item still needs action.
     public List<Prescription> listQueue(UUID facilityId) {
         permissionService.requireAccess(ModuleCode.PHRM, PermissionLevel.VIEW);
-        return prescriptionRepository.findByFacilityIdAndStatusInOrderByCreatedAtAsc(facilityId,
+        return prescriptionRepository.findByFacilityIdAndStatusInAndReturnedAtIsNullOrderByCreatedAtAsc(facilityId,
                 List.of(PrescriptionStatus.PENDING, PrescriptionStatus.PARTIALLY_DISPENSED));
     }
 

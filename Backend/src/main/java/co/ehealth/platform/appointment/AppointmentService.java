@@ -237,6 +237,140 @@ public class AppointmentService {
         }
     }
 
+    // ------------------------------------------- follow-up visit (prescribing)
+
+    // Tshwane's Generate Prescription "Follow Up Visit Date": a date, the
+    // clinic's schedule for it and one appointment slot. Here the schedule is
+    // the clinic's half-hour slots (08:00 to 16:00 on weekdays), each showing
+    // how many patients are already booked; the daily limit and a chosen
+    // clinician's other appointments close slots exactly as a diary booking
+    // would. Booking is part of the prescription, so the prescriber needs no
+    // diary (APPT) permission of their own.
+    public record FollowUpReason(String code, String label, String serviceCode) {
+    }
+
+    public static final List<FollowUpReason> FOLLOW_UP_REASONS = List.of(
+            new FollowUpReason("FOLLOW_UP", "Follow-up visit", "FOLLOW_UP"),
+            new FollowUpReason("REVIEW_TREATMENT", "Review treatment / response", "FOLLOW_UP"),
+            new FollowUpReason("RESULTS", "Review results", "FOLLOW_UP"),
+            new FollowUpReason("MEDICATION_COLLECTION", "Collect repeat medication", "CHRONIC_CARE"));
+
+    public record FollowUpSlot(LocalTime time, int booked, boolean available, String unavailableReason) {
+    }
+
+    public record FollowUpDay(UUID facilityId, String facilityName, LocalDate date, boolean open, String closedReason,
+                              Integer dailyLimit, long booked, Long remaining, List<FollowUpSlot> slots,
+                              List<FollowUpReason> reasons, List<AppointmentStaffRepository.StaffOption> clinicians) {
+    }
+
+    static final LocalTime FOLLOW_UP_FIRST = LocalTime.of(8, 0);
+    static final LocalTime FOLLOW_UP_LAST = LocalTime.of(16, 0);
+
+    @Transactional(readOnly = true)
+    public FollowUpDay followUpDay(UUID facilityId, LocalDate date, UUID assignedStaffId) {
+        permissions.requireAccess(ModuleCode.RECQ, PermissionLevel.VIEW);
+        Facility facility = facilities.findById(facilityId).filter(Facility::isActive)
+                .orElseThrow(FacilityNotFoundException::new);
+        if (date == null) throw new AppointmentException(400, "Choose the follow-up date.");
+        ZoneId zone = ZoneId.of(facility.getTimezone());
+        LocalDate today = LocalDate.now(clock.withZone(zone));
+        Integer limit = facility.getDailyAppointmentLimit();
+        List<Appointment> day = appointments.findByFacilityIdAndAppointmentDateAndStatusNot(facilityId, date, "CANCELLED");
+        long booked = day.size();
+        Long remaining = limit == null ? null : Math.max(0L, limit - booked);
+        String closed = !date.isAfter(today) ? "Choose a date after today."
+                : date.isAfter(today.plusYears(1)) ? "Choose a date within the next year."
+                : date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY
+                ? "The clinic does not book follow-up visits on weekends."
+                : remaining != null && remaining == 0 ? "The clinic is fully booked on this day (" + booked + " of " + limit + ")."
+                : null;
+        if (assignedStaffId != null) validateStaff(facilityId, assignedStaffId);
+        List<FollowUpSlot> slots = new ArrayList<>();
+        for (LocalTime slot = FOLLOW_UP_FIRST; !slot.isAfter(FOLLOW_UP_LAST); slot = slot.plusMinutes(30)) {
+            LocalTime at = slot;
+            int count = (int) day.stream().filter(a -> a.appointmentTime.equals(at)).count();
+            String why = closed;
+            if (why == null && zone.getRules().getValidOffsets(LocalDateTime.of(date, slot)).size() != 1) why = "Unavailable";
+            if (why == null && assignedStaffId != null && day.stream().anyMatch(a -> assignedStaffId.equals(a.assignedStaffId)
+                    && Duration.between(a.appointmentTime, at).abs().compareTo(MIN_STAFF_GAP) < 0)) {
+                why = "The clinician is booked";
+            }
+            slots.add(new FollowUpSlot(slot, count, why == null, why));
+        }
+        return new FollowUpDay(facilityId, facility.getName(), date, closed == null, closed, limit, booked, remaining,
+                slots, FOLLOW_UP_REASONS, staff.findAvailable(facilityId));
+    }
+
+    // Called inside the prescription's transaction: a refused slot (full
+    // day, clinician taken) refuses the whole prescription, so the doctor
+    // picks another slot rather than the patient leaving without a date.
+    @Transactional
+    public Entry bookFollowUp(UUID facilityId, UUID patientId, UUID prescriptionId, LocalDate date, LocalTime time,
+                              UUID assignedStaffId, String reasonCode, String notes, UUID actor) {
+        FollowUpReason reason = FOLLOW_UP_REASONS.stream().filter(r -> r.code().equals(reasonCode)).findFirst()
+                .orElseThrow(() -> new AppointmentException(400, "Choose why the patient must come back."));
+        if (date == null || time == null) throw new AppointmentException(400, "Choose the follow-up date and slot.");
+        Facility facility = lock(facilityId);
+        FollowUpDay day = followUpDay(facilityId, date, assignedStaffId);
+        if (!day.open()) throw new AppointmentException(400, "Follow-up date: " + day.closedReason());
+        FollowUpSlot slot = day.slots().stream().filter(s -> s.time().equals(time)).findFirst()
+                .orElseThrow(() -> new AppointmentException(400, "Choose one of the clinic's appointment slots."));
+        if (!slot.available()) throw new AppointmentException(409, "That slot is no longer free (" + slot.unavailableReason()
+                + "). Choose another slot.");
+        Patient patient = patient(patientId);
+        Instant start = validateTime(facility, date, time);
+        checkCapacity(facility, date);
+        Appointment a = new Appointment(UUID.randomUUID(), facilityId, patientId, date, time, start, actor, clock.instant());
+        a.assignedStaffId = assignedStaffId;
+        a.serviceCode = reason.serviceCode();
+        a.reason = reason.label();
+        a.prescriptionId = prescriptionId;
+        a.notes = normalizeNotes(notes);
+        appointments.saveAndFlush(a);
+        audit.append(actor, facilityId, "FOLLOW_UP_BOOKED", "Appointment", a.id.toString(), null, scheduleJson(a));
+        Entry entry = view(a, patient);
+        sendConfirmationAfterCommit(a, patient, facility, entry.assignedStaffName(), false);
+        return entry;
+    }
+
+    // Every appointment the patient has, at any clinic: what is still to
+    // come first (soonest first), then the past (latest first).
+    public record PatientAppointment(UUID id, UUID facilityId, String facilityName, LocalDate date, LocalTime time,
+                                     String status, String reason, String serviceCode, String notes,
+                                     String assignedStaffName, String bookedByName, Instant bookedAt,
+                                     UUID prescriptionId, String prescriptionSerial, boolean upcoming, String cancelReason) {
+    }
+
+    @Transactional(readOnly = true)
+    public List<PatientAppointment> forPatient(UUID patientId) {
+        permissions.requireAccess(ModuleCode.RECQ, PermissionLevel.VIEW);
+        List<Appointment> all = appointments.findByPatientIdOrderByAppointmentDateAscAppointmentTimeAsc(patientId);
+        Map<UUID, String> names = new HashMap<>();
+        List<UUID> staffIds = all.stream().flatMap(a -> Stream.of(a.assignedStaffId, a.createdBy)).filter(Objects::nonNull)
+                .distinct().toList();
+        if (!staffIds.isEmpty()) staff.findNames(staffIds).forEach(n -> names.put(n.getId(), n.getName()));
+        Map<UUID, String> places = new HashMap<>();
+        facilities.findAllById(all.stream().map(a -> a.facilityId).distinct().toList()).forEach(f -> places.put(f.getId(), f.getName()));
+        List<UUID> prescriptionIds = all.stream().map(a -> a.prescriptionId).filter(Objects::nonNull).distinct().toList();
+        Map<UUID, String> serials = new HashMap<>();
+        if (!prescriptionIds.isEmpty()) {
+            for (Object[] row : appointments.prescriptionSerials(prescriptionIds)) serials.put((UUID) row[0], (String) row[1]);
+        }
+        Instant now = clock.instant();
+        List<PatientAppointment> upcoming = new ArrayList<>();
+        List<PatientAppointment> past = new ArrayList<>();
+        for (Appointment a : all) {
+            boolean ahead = !"CANCELLED".equals(a.status) && a.startsAt.isAfter(now);
+            PatientAppointment view = new PatientAppointment(a.id, a.facilityId, places.get(a.facilityId), a.appointmentDate,
+                    a.appointmentTime, a.status, a.reason, a.serviceCode, a.notes, names.get(a.assignedStaffId),
+                    names.get(a.createdBy), a.createdAt, a.prescriptionId,
+                    a.prescriptionId == null ? null : serials.get(a.prescriptionId), ahead, a.cancelReason);
+            if (ahead) upcoming.add(view); else past.add(0, view);
+        }
+        upcoming.addAll(past);
+        return upcoming;
+    }
+
     @Transactional(readOnly = true)
     public List<Entry> patientBookings(UUID patientId) {
         return appointments.findByPatientIdOrderByAppointmentDateAscAppointmentTimeAsc(patientId).stream()

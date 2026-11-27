@@ -2,6 +2,28 @@
 
 Status: **brainstorm — for review, nothing here is built yet.**
 
+**Implemented update — 26 November 2026:** overnight continuity supersedes the
+original daily cutoff/carry-over proposals below. The live queue includes all
+unfinished `ISSUED`, `CALLED`, and `MISSED` tickets from earlier days. They keep
+their original ticket, visit number, issue time, and priority until staff complete
+or cancel them. Daily numbering still resets for newly issued tickets. The queue
+shows the full issue date and a **Carried forward** label to distinguish older
+tickets with the same daily number.
+
+Selecting a past date filters by the original issue date, and unfinished tickets
+remain actionable. Older completed/cancelled tickets stay in history. Missed
+tickets may be reactivated across midnight with a reason; a cancelled ticket may
+only be reactivated on its issue day. **Add / view visit** reuses an open desk
+ticket, or links to its already-recorded visit, rather than creating a second
+visit. Walk-ins from earlier days remain available for registration.
+
+Regression check: issue a ticket before midnight in the facility's timezone;
+after midnight verify it remains in the live queue, can be called/completed, and
+keeps its number when adding its visit. Verify yesterday's completed/cancelled
+tickets do not carry forward. Automated coverage: `QueueOvernightTest`,
+`QueueOvernightRepositoryTest` (PostgreSQL, isolated disposable schema), and
+`AddNewVisitTest`.
+
 Scope: just the walk-in queue mechanics — daily reset, prioritizing, the
 "patient stepped out and came back" case, list + search, and the speaker
 call-out. Appointments and the patient portal are a separate, larger

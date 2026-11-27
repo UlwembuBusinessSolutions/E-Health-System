@@ -1,6 +1,7 @@
 import { VisitTimingPanel } from "./VisitTimingPanel";
 import { getPrescriptionSummaries, rands } from "@/shared/api/generatePrescription";
 import { PatientVisitsTab } from "./PatientVisitsTab";
+import { PatientAppointmentsTab } from "./PatientAppointmentsTab";
 import { createPortal } from "react-dom";
 import { VitalsOverview } from "./VitalsOverview";
 import { PatientConsultationTab } from "./PatientConsultationTab";
@@ -10,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import clsx from "clsx";
+import { VisitSmsNotice } from "./VisitSmsNotice";
 import {
   Archive,
   ArrowLeft,
@@ -403,6 +405,14 @@ function PatientPrescriptionsTab({ patientId }: { patientId: string }) {
                   {(summaryOf(rx.id)?.diagnoses.length ?? 0) > 0 && (
                     <p className="mt-0.5 text-[12.5px] text-text-primary">For {summaryOf(rx.id)?.diagnoses.join(", ")}</p>
                   )}
+                  {summaryOf(rx.id)?.returnNote && (
+                    <p className="mt-0.5 text-[12.5px] font-medium text-critical-600">Returned by the pharmacy: {summaryOf(rx.id)?.returnNote}</p>
+                  )}
+                  {summaryOf(rx.id)?.followUpDate && (
+                    <p className="mt-0.5 text-[12.5px] text-text-primary">
+                      Follow-up {summaryOf(rx.id)?.followUpDate} at {summaryOf(rx.id)?.followUpTime?.slice(0, 5)}
+                    </p>
+                  )}
                   <p className="mt-0.5 text-[12.5px] text-text-secondary">
                     Prescribed by {rx.prescriberName ?? "Unknown"}
                     {rx.prescriberRegistrationNumber && (
@@ -652,9 +662,9 @@ export function PatientDetailPage() {
   // ?tab=medication onto the prescriptions, e.g. from a pharmacy message on the Dashboard.
   const [searchParams, setSearchParams] = useSearchParams();
   // ?tab=first-visit onto the patient's First Visit profile.
-  const [activeTab, setActiveTab] = useState<"overview" | "vitals" | "consultation" | "medication" | "visits" | "first-visit" | "clinical-notes">(() => {
+  const [activeTab, setActiveTab] = useState<"overview" | "vitals" | "consultation" | "medication" | "visits" | "first-visit" | "clinical-notes" | "appointments">(() => {
     const tab = searchParams.get("tab");
-    return tab === "consultation" || tab === "medication" || tab === "visits" || tab === "vitals" || tab === "first-visit" || tab === "clinical-notes"
+    return tab === "consultation" || tab === "medication" || tab === "visits" || tab === "vitals" || tab === "first-visit" || tab === "clinical-notes" || tab === "appointments"
       ? tab
       : "overview";
   });
@@ -1252,6 +1262,7 @@ export function PatientDetailPage() {
                     <Ticket className="size-6" aria-hidden />
                   </span>
                   <h2 className="text-[16px] font-semibold text-text-primary">Visit started</h2>
+                  <p className="text-[14px] text-text-secondary">Visit number: <span className="font-mono font-semibold">{startedVisit.visit.visitNumber}</span></p>
                   <p className="rounded-lg bg-surface-sunken px-3 py-1.5 font-mono text-[18px] font-semibold text-text-primary">
                     Token {startedVisit.token.tokenCode}
                   </p>
@@ -1261,6 +1272,7 @@ export function PatientDetailPage() {
                       View queue
                     </Link>
                   </p>
+                  <VisitSmsNotice visit={startedVisit.visit} />
                   <div className="mt-1 flex gap-2">
                     <Button
                       variant="secondary"
@@ -1333,7 +1345,7 @@ export function PatientDetailPage() {
           {activeVisitId && <VisitTimingPanel key={activeVisitId} visitId={activeVisitId} />}
 
           <div role="tablist" aria-label="Patient record sections" className="mb-6 flex gap-1 overflow-x-auto border-b border-border-subtle">
-            {(["overview", "visits", "vitals", "first-visit", "consultation", "clinical-notes", "medication"] as const).map((tab) => (
+            {(["overview", "visits", "vitals", "first-visit", "consultation", "clinical-notes", "medication", "appointments"] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
@@ -1359,7 +1371,9 @@ export function PatientDetailPage() {
                         ? "Consultation"
                         : tab === "clinical-notes"
                           ? "Clinical notes"
-                          : "Medication"}
+                          : tab === "appointments"
+                            ? "Appointments"
+                            : "Medication"}
               </button>
             ))}
           </div>
@@ -1382,6 +1396,7 @@ export function PatientDetailPage() {
           {activeTab === "clinical-notes" && <ConsultationNotesList patientId={patient.id} />}
 
           {activeTab === "medication" && <PatientPrescriptionsTab patientId={patient.id} />}
+          {activeTab === "appointments" && <PatientAppointmentsTab patientId={patient.id} />}
 
           {activeTab === "first-visit" && (
             <FirstVisitForms patientId={patient.id} canEdit={canCaptureVitals && !patient.archived} />

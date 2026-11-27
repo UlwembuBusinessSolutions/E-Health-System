@@ -21,6 +21,10 @@ public class Appointment {
     @Column(name = "created_at", nullable = false) Instant createdAt;
     @Column(name = "cancel_reason") String cancelReason;
     @Column(name = "notes") String notes;
+    // A follow-up booked while prescribing: which prescription, and why the
+    // patient comes back (V93).
+    @Column(name = "prescription_id") UUID prescriptionId;
+    @Column(name = "reason") String reason;
     @Version long version;
     protected Appointment() {}
     Appointment(UUID id, UUID facilityId, UUID patientId, LocalDate date, LocalTime time,

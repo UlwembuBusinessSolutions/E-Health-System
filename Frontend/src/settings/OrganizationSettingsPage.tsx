@@ -1,10 +1,13 @@
-import { Blocks, Building2, Fingerprint, Mail, MapPin, Search, Settings2, ChevronRight, DoorOpen, Palette, Rows3, ShieldCheck, type LucideIcon } from "lucide-react";
+import { SecurityPage } from "@/auth/SecurityPage";
+import { useAuth } from "@/auth/AuthContext";
+import { Blocks, Building2, Fingerprint, Mail, MessageSquare, MapPin, Search, Settings2, ChevronRight, DoorOpen, Palette, Rows3, ShieldCheck, type LucideIcon } from "lucide-react";
 import { useState, type ComponentType } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FacilitiesSettingsSection } from "./FacilitiesSettingsSection";
 import { StreamsSettingsSection } from "./StreamsSettingsSection";
 import { ConsultationRoomsSettingsSection } from "./ConsultationRoomsSettingsSection";
 import { EmailSettingsSection } from "./EmailSettingsSection";
+import { SmsSettingsSection } from "./SmsSettingsSection";
 import { ContactInfoSection } from "./ContactInfoSection";
 import { ModulesSettingsSection } from "./ModulesSettingsSection";
 import { SsoSettingsSection } from "./SsoSettingsSection";
@@ -15,7 +18,7 @@ import { MfaPolicySettingsSection } from "./MfaPolicySettingsSection";
 import { Icd10ConditionsSection } from "./Icd10ConditionsSection";
 import { Icd10LinkMedicineSection } from "./Icd10LinkMedicineSection";
 import { AllergiesSettingsSection } from "./AllergiesSettingsSection";
-import { FolderTree, Pill, ShieldAlert } from "lucide-react";
+import { FolderTree, KeyRound, Pill, ShieldAlert } from "lucide-react";
 
 type OrganizationSettingsSection = {
   id: string;
@@ -25,10 +28,17 @@ type OrganizationSettingsSection = {
   keywords: string;
   icon: LucideIcon;
   component: ComponentType;
+  // Everyone's own settings; the rest are for organization administrators.
+  personal?: boolean;
 };
 
 // Register future sections here. Each section owns its form and persistence.
 const sections: OrganizationSettingsSection[] = [{
+  id: "authenticator", title: "Authenticator", group: "My account",
+  description: "Sign in with a code from an authenticator app on your phone, and keep your recovery codes.",
+  keywords: "authenticator app security mfa two step verification recovery codes totp my account", icon: KeyRound,
+  component: SecurityPage, personal: true,
+}, {
   id: "branding", title: "Branding", group: "Organization",
   description: "Set the logo, primary color and name shown across your organization workspace.",
   keywords: "logo brand color theme identity", icon: Palette, component: BrandingSettingsSection,
@@ -36,6 +46,10 @@ const sections: OrganizationSettingsSection[] = [{
   id: "email", title: "Email", group: "Communication",
   description: "Manage the outgoing email used for your organization's notifications.",
   keywords: "smtp server sender password notifications mail", icon: Mail, component: EmailSettingsSection,
+}, {
+  id: "sms", title: "SMS", group: "Communication",
+  description: "Connect SMSFlow to send visit numbers automatically and manual tokens when reception selects Send SMS.",
+  keywords: "sms smsflow client id secret token messaging reception queue", icon: MessageSquare, component: SmsSettingsSection,
 }, {
   id: "appointments", title: "Appointments", group: "Organization",
   description: "Set daily appointment limits for each facility.",
@@ -88,11 +102,13 @@ const sections: OrganizationSettingsSection[] = [{
 }];
 
 export function OrganizationSettingsPage() {
+  const { user } = useAuth();
+  const allowed = user?.role === "ORG_ADMIN" ? sections : sections.filter(section => section.personal);
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState("");
-  const selected = sections.find(section => section.id === params.get("section")) ?? sections[0];
+  const selected = allowed.find(section => section.id === params.get("section")) ?? allowed[0];
   const [visited, setVisited] = useState<string[]>([selected.id]);
-  const visible = sections.filter(section =>
+  const visible = allowed.filter(section =>
     `${section.title} ${section.group} ${section.description} ${section.keywords}`.toLowerCase().includes(search.trim().toLowerCase()),
   );
   const groups = [...new Set(visible.map(section => section.group))];
@@ -130,7 +146,7 @@ export function OrganizationSettingsPage() {
         </aside>
         <div className="min-w-0">
           {/* Keep visited forms mounted so switching sections preserves their drafts. */}
-          {sections.filter(section => visited.includes(section.id) || section.id === selected.id).map(({ id, title, description, component: Component }) => (
+          {allowed.filter(section => visited.includes(section.id) || section.id === selected.id).map(({ id, title, description, component: Component }) => (
             <section key={id} hidden={id !== selected.id} aria-labelledby={`settings-${id}`}>
               <div className="mb-5"><p className="mb-1 text-[12px] font-medium text-text-secondary">Organization settings</p><h2 id={`settings-${id}`} className="text-[21px] font-semibold text-text-primary">{title} settings</h2><p className="mt-1 text-[14px] leading-relaxed text-text-secondary">{description}</p></div>
               <Component />

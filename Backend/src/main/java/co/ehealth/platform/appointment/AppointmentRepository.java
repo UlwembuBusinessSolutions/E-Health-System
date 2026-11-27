@@ -39,4 +39,10 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
             UUID facilityId, UUID assignedStaffId, LocalDate date, String status);
 
     List<Appointment> findByPatientIdOrderByAppointmentDateAscAppointmentTimeAsc(UUID patientId);
+
+    // A clinic's whole day, for the follow-up slot picker.
+    List<Appointment> findByFacilityIdAndAppointmentDateAndStatusNot(UUID facilityId, LocalDate date, String status);
+
+    @Query(value = "SELECT id, serial_number FROM prescriptions WHERE id IN (:ids)", nativeQuery = true)
+    List<Object[]> prescriptionSerials(@org.springframework.data.repository.query.Param("ids") java.util.Collection<UUID> ids);
 }

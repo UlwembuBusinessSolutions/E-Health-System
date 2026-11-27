@@ -7,6 +7,7 @@ import {
   ArrowRightLeft,
   ArrowUpCircle,
   CheckCircle2,
+  Eye,
   HeartPulse,
   PhoneCall,
   PhoneMissed,
@@ -88,13 +89,14 @@ const CANCEL_REASON_OPTIONS: Array<{ value: CancelReason; label: string }> = [
 
 type ReasonAction = "boost" | "reactivate" | "cancel";
 
-function localDateValue(date = new Date()): string {
-  const offset = date.getTimezoneOffset();
-  return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 10);
+function localDateValue(date = new Date(), timeZone?: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
-function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" });
+function formatIssued(iso: string, timeZone?: string): string {
+  return new Date(iso).toLocaleString("en-ZA", { timeZone, day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 const STATUS_LABEL: Record<TokenStatus, string> = {
@@ -178,6 +180,10 @@ function buildRowActions(params: {
   status: TokenStatus;
   canTransfer: boolean;
   canTakeVitals: boolean;
+  canAddVisit: boolean;
+  canReactivateCancelled: boolean;
+  onView: () => void;
+  onAddVisit: () => void;
   onPrint: () => void;
   onRegister: () => void;
   onTransfer: () => void;
@@ -196,6 +202,12 @@ function buildRowActions(params: {
   // nothing that needs a visit (transfer, vitals) until then.
   const walkIn = entry.token.awaitingRegistration;
   const items: RowActionItem[] = [];
+  if (!walkIn) {
+    items.push({ key: "view", label: "View patient", icon: <Eye className="size-4" aria-hidden />, onClick: params.onView });
+    if (params.canAddVisit && (status === "ISSUED" || status === "CALLED" || status === "MISSED")) {
+      items.push({ key: "visit", label: "Add / view visit", icon: <TicketPlus className="size-4" aria-hidden />, onClick: params.onAddVisit });
+    }
+  }
   if (walkIn && (status === "ISSUED" || status === "CALLED" || status === "MISSED")) {
     items.push({
       key: "register",
@@ -251,7 +263,7 @@ function buildRowActions(params: {
       onClick: params.onMissed,
     });
   }
-  if (status === "MISSED" || status === "CANCELLED") {
+  if (status === "MISSED" || (status === "CANCELLED" && params.canReactivateCancelled)) {
     items.push({
       key: "reactivate",
       label: "Reactivate",
@@ -276,8 +288,8 @@ function buildRowActions(params: {
 // so a facility stands in for "which queue"), same reasoning
 // QueueController's own why-note gives for why facilityId is always
 // explicit rather than assumed from the caller's own profile. The list
-// itself is always today's queue only (server-enforced, QueueService's day
-// bounds) — there's no client control to look at another day.
+// follows today's live queue, including unfinished earlier tickets. A selected
+// historical date filters by issue date; open tickets remain actionable.
 export function QueuePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -292,7 +304,8 @@ export function QueuePage() {
   const [lane, setLane] = useState<"" | QueueLane>("");
   const streams = useServiceStreams();
   const LANES = streams.lanes;
-  const [date, setDate] = useState(localDateValue);
+  // Empty means live: the server advances the facility's day at midnight.
+  const [date, setDate] = useState("");
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
   const [speakerEnabled, setSpeakerEnabled] = useState<boolean>(() => {
@@ -348,7 +361,7 @@ export function QueuePage() {
       statuses,
       priority: priority || undefined,
       lane: lane || undefined,
-      date,
+      date: date || undefined,
       page,
       pageSize,
     }),
@@ -464,15 +477,10 @@ export function QueuePage() {
 
   const facilities = facilitiesQuery.data ?? [];
   const queue = queueQuery.data?.items ?? [];
-  // Every row action (boost, call handling, complete, missed, reactivate,
-  // cancel) only makes sense against today's live queue — call-next,
-  // reactivate, etc. are all bounded to "today" server-side regardless of
-  // which date is being viewed here. Without this, browsing a past date
-  // via the date picker still showed live action buttons on tickets from
-  // days ago, which either silently did nothing useful (boosting a token
-  // that can never be called again) or worked but shouldn't have
-  // (cancelling a stray historical ticket from the wrong screen).
-  const isToday = date === localDateValue();
+  const today = queueQuery.data?.today ?? localDateValue();
+  const timezone = queueQuery.data?.timezone;
+  const isLive = !date || date === today;
+  const selectedFacility = facilities.find((f) => f.id === facilityId);
 
   function openReasonAction(tokenId: string, action: ReasonAction) {
     setTransferTokenId(null);
@@ -524,7 +532,7 @@ export function QueuePage() {
     <div>
       <PageHeader
         title="Queue management"
-        description="Today's tokens by line — each stream, walk-ins waiting to register, and the pharmacy."
+        description="Live queues include patients still waiting or being seen from previous days."
         action={
           <div className="flex items-center gap-4">
             <Button
@@ -596,7 +604,7 @@ export function QueuePage() {
                 size="lg"
                 icon={<PhoneCall className="size-4" aria-hidden />}
                 loading={callNextMutation.isPending}
-                disabled={!facilityId}
+                disabled={!facilityId || !isLive}
                 onClick={() => callNextMutation.mutate()}
               >
                 {lane ? `Call next · ${LANES.find((l) => l.value === lane)?.label ?? ""}` : "Call next patient"}
@@ -627,9 +635,9 @@ export function QueuePage() {
             Date (view history)
             <input
               type="date"
-              value={date}
-              max={localDateValue()}
-              onChange={(e) => { setDate(e.target.value); setPage(0); }}
+              value={date || today}
+              max={today}
+              onChange={(e) => { setDate(e.target.value === today ? "" : e.target.value); setPage(0); }}
               className="h-11 rounded-lg border border-border-strong bg-surface-raised px-3 text-[14px] text-text-primary"
             />
           </label>
@@ -646,8 +654,8 @@ export function QueuePage() {
               <option value="NORMAL">Normal</option>
             </select>
           </label>
-          <Button variant="secondary" size="md" onClick={() => { setDate(localDateValue()); setPage(0); }}>
-            Today
+          <Button variant="secondary" size="md" onClick={() => { setDate(""); setPage(0); }}>
+            Live queue
           </Button>
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter queue by line">
@@ -708,13 +716,13 @@ export function QueuePage() {
       </div>
 
       <Card className="overflow-hidden p-0">
-        {!isToday && (
+        {!isLive && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-100 bg-brand-50 px-5 py-2.5 text-[13.5px] text-brand-700">
             <span>
-              Viewing history for {new Date(`${date}T00:00:00`).toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" })} — read-only, no queue actions available.
+              Tickets issued on {new Date(`${date}T00:00:00`).toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" })}. Unfinished tickets can still be managed.
             </span>
-            <Button variant="ghost" size="md" onClick={() => { setDate(localDateValue()); setPage(0); }}>
-              Back to today
+            <Button variant="ghost" size="md" onClick={() => { setDate(""); setPage(0); }}>
+              Back to live queue
             </Button>
           </div>
         )}
@@ -803,14 +811,14 @@ export function QueuePage() {
                         </StatusPill>
                       </td>
                       <td className="px-5 py-3.5 font-mono text-[13px] text-text-secondary tabular-nums">
-                        {formatTime(entry.token.issuedAt)}
+                        <span className="whitespace-nowrap">{formatIssued(entry.token.issuedAt, timezone)}</span>
+                        {localDateValue(new Date(entry.token.issuedAt), timezone) < today &&
+                          (status === "ISSUED" || status === "CALLED" || status === "MISSED") && (
+                            <span className="mt-1 block font-sans text-[12px] text-warning-600">Carried forward</span>
+                          )}
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        {!isToday ? (
-                          <span className="text-[12.5px] text-text-secondary" aria-hidden>
-                            —
-                          </span>
-                        ) : isChoosingReason ? (
+                        {isChoosingReason ? (
                           <div className="flex flex-wrap items-center justify-end gap-2">
                             <select
                               value={isCancelChoice ? cancelReasonCode : priorityReasonCode}
@@ -908,6 +916,10 @@ export function QueuePage() {
                               status,
                               canTransfer: facilities.length > 1,
                               canTakeVitals: canTakeVitals(user?.role),
+                              canAddVisit: selectedFacility?.type === "CLINIC" || selectedFacility?.type === "HOSPITAL",
+                              canReactivateCancelled: localDateValue(new Date(entry.token.issuedAt), timezone) === today,
+                              onView: () => navigate(`/app/patients/${entry.patientId}?visitId=${entry.token.visitId}`),
+                              onAddVisit: () => navigate(`/app/registration/new-visit?patient=${entry.patientId}&facility=${entry.token.facilityId}`),
                               onPrint: () => {
                                 void printQueueTicket(entry.token.id).catch(() => setActionError("Couldn't print that ticket. Try again."));
                               },

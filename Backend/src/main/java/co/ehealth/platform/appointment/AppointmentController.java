@@ -44,6 +44,19 @@ public class AppointmentController {
         return service.book(facilityId, request.requestId(), request.patientId(), request.date(), request.time(), request.assignedStaffId(), request.notes(), actor.userId());
     }
 
+    // Generate Prescription's Follow Up Visit Date: the clinic's slots on a day.
+    @GetMapping("/api/v1/facilities/{facilityId}/follow-up-slots")
+    public AppointmentService.FollowUpDay followUpSlots(@PathVariable UUID facilityId, @RequestParam LocalDate date,
+            @RequestParam(required = false) UUID assignedStaffId) {
+        return service.followUpDay(facilityId, date, assignedStaffId);
+    }
+
+    // The patient record's Appointments tab (follow-ups included).
+    @GetMapping("/api/v1/patients/{patientId}/appointments")
+    public java.util.List<AppointmentService.PatientAppointment> patientAppointments(@PathVariable UUID patientId) {
+        return service.forPatient(patientId);
+    }
+
     @PostMapping("/api/v1/facilities/{facilityId}/appointments/{id}/reschedule")
     public AppointmentService.Entry reschedule(@PathVariable UUID facilityId, @PathVariable UUID id,
             @Valid @RequestBody Reschedule request, @AuthenticationPrincipal AuthenticatedPrincipal actor) {

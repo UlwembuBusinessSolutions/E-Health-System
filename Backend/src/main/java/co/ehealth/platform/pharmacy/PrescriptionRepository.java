@@ -26,6 +26,10 @@ public interface PrescriptionRepository extends JpaRepository<Prescription, UUID
     List<Prescription> findByFacilityIdAndStatusInOrderByCreatedAtAsc(UUID facilityId,
                                                                         List<PrescriptionStatus> statuses);
 
+    // The same, leaving out prescriptions the pharmacy returned to the clinic.
+    List<Prescription> findByFacilityIdAndStatusInAndReturnedAtIsNullOrderByCreatedAtAsc(UUID facilityId,
+                                                                                         List<PrescriptionStatus> statuses);
+
     // The patient-level Medication tab (PatientDetailPage) — every
     // prescription across every visit this patient has ever had, newest
     // first, every status alike.

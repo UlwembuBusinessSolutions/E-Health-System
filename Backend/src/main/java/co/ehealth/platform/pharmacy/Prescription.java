@@ -60,6 +60,11 @@ public class Prescription {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    // Set (by native SQL) when the pharmacy returns the prescription to the
+    // clinic (V93); read-only here so a later save never clears it.
+    @Column(name = "returned_at", insertable = false, updatable = false)
+    private Instant returnedAt;
+
     protected Prescription() {
     }
 
@@ -140,6 +145,10 @@ public class Prescription {
 
     public PrescriptionStatus getStatus() {
         return status;
+    }
+
+    public Instant getReturnedAt() {
+        return returnedAt;
     }
 
     public Instant getCreatedAt() {

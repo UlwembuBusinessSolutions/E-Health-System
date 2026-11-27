@@ -23,6 +23,7 @@ import {
   type PrescriptionContext,
 } from "@/shared/api/generatePrescription";
 import { printPrescription } from "@/shared/lib/printPrescription";
+import { EMPTY_FOLLOW_UP, FollowUpCard, type FollowUpDraft } from "./FollowUpCard";
 import { Button } from "@/shared/components/Button";
 import { Card } from "@/shared/components/Card";
 import { PageHeader } from "@/shared/components/PageHeader";
@@ -93,6 +94,7 @@ function Workspace({ ctx }: { ctx: PrescriptionContext }) {
   const [diagnoses, setDiagnoses] = useState<DiagnosisRef[]>(ctx.diagnoses);
   const [rows, setRows] = useState<Row[]>([]);
   const [notes, setNotes] = useState("");
+  const [followUp, setFollowUp] = useState<FollowUpDraft>(EMPTY_FOLLOW_UP);
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Generated | null>(null);
@@ -159,6 +161,9 @@ function Workspace({ ctx }: { ctx: PrescriptionContext }) {
       generatePrescription(ctx.visitId, {
         diagnosisIds,
         notes: notes.trim() || null,
+        followUp: followUp.date
+          ? { date: followUp.date, time: followUp.time, reason: followUp.reason, assignedStaffId: followUp.staffId || null, notes: followUp.notes.trim() || null }
+          : null,
         items: rows.map((r) => ({
           productId: r.productId,
           dose: r.dose.trim(),
@@ -193,6 +198,7 @@ function Workspace({ ctx }: { ctx: PrescriptionContext }) {
     const needsReason = o.allergyClashes.length > 0 || o.guidelineFor.length === 0;
     if (needsReason && !r.overrideReason.trim()) blockers.push(`${o.name}: give your reason (see the warning).`);
   }
+  if (followUp.date && !followUp.time) blockers.push("Follow-up: select an appointment slot, or choose no follow-up.");
   if (!confirmed) blockers.push("Confirm you have checked the patient's history.");
 
   if (done) {
@@ -210,6 +216,12 @@ function Workspace({ ctx }: { ctx: PrescriptionContext }) {
                 {done.items} medicine{done.items === 1 ? "" : "s"} · {done.totalQuantity} to issue · {rands(done.totalCost)}
                 {done.pharmacyTicket ? ` · pharmacy ticket ${done.pharmacyTicket}` : ""}. The patient collects it at the pharmacy; it is on
                 Pharmacy → Dispensing.
+              </p>
+              <p className="mt-1 text-[13.5px] text-text-primary">
+                Follow-up:{" "}
+                {done.followUp
+                  ? `${done.followUp.date} at ${done.followUp.time.slice(0, 5)} · ${done.followUp.reason ?? ""} · ${done.followUp.clinicName ?? ""}${done.followUp.withName ? ` with ${done.followUp.withName}` : ""}`
+                  : "none booked"}
               </p>
             </div>
           </div>
@@ -239,7 +251,12 @@ function Workspace({ ctx }: { ctx: PrescriptionContext }) {
 
       {ctx.prescriptions.length > 0 && (
         <Card className="p-4">
-          <p className="text-[13px] font-semibold text-text-primary">Already prescribed on this visit</p>
+          <p className="text-[13px] font-semibold text-text-primary">Already prescribed</p>
+          {ctx.prescriptions.filter((p) => p.status === "RETURNED").map((p) => (
+            <p key={`r-${p.id}`} role="alert" className="mt-2 rounded-lg border border-critical-500/40 bg-critical-50 px-3 py-2 text-[13px] text-critical-600">
+              The pharmacy returned {p.serialNumber}: {p.returnNote}. Write a new prescription below.
+            </p>
+          ))}
           <ul className="mt-2 flex flex-wrap gap-2">
             {ctx.prescriptions.map((p) => (
               <li key={p.id} className="inline-flex items-center gap-2 rounded-lg border border-border-subtle px-3 py-1.5 text-[13px]">
@@ -266,6 +283,8 @@ function Workspace({ ctx }: { ctx: PrescriptionContext }) {
         onToggle={(id) => (rowIds.includes(id) ? setRows((all) => all.filter((r) => r.productId !== id)) : addRow(id))}
         loading={options.isFetching && !options.data}
       />
+
+      <FollowUpCard clinicId={ctx.clinic.id} value={followUp} onChange={setFollowUp} />
 
       <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">

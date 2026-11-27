@@ -70,7 +70,8 @@ export interface PrescriptionContext {
   vitals: VitalsSummary | null;
   diagnoses: DiagnosisRef[];
   allergies: AllergyRecord;
-  prescriptions: Array<{ id: string; serialNumber: string; status: string; createdAt: string; items: number }>;
+  // RETURNED: the pharmacy sent it back (returnNote says why).
+  prescriptions: Array<{ id: string; serialNumber: string; status: string; createdAt: string; items: number; returnNote: string | null }>;
   frequencies: Frequency[];
   routes: string[];
 }
@@ -118,7 +119,79 @@ export interface Generated {
   totalCost: number;
   items: number;
   totalQuantity: number;
+  followUp: BookedFollowUp | null;
 }
+
+export interface BookedFollowUp {
+  appointmentId: string;
+  date: string;
+  time: string;
+  reason: string | null;
+  clinicName: string | null;
+  withName: string | null;
+}
+
+// Follow Up Visit Date (Tshwane): the date, the clinic slot and why the patient comes back.
+export interface FollowUpInput {
+  date: string;
+  time: string;
+  reason: string;
+  assignedStaffId: string | null;
+  notes: string | null;
+}
+
+export interface FollowUpSlot {
+  time: string;
+  booked: number;
+  available: boolean;
+  unavailableReason: string | null;
+}
+
+export interface FollowUpDay {
+  facilityId: string;
+  facilityName: string;
+  date: string;
+  open: boolean;
+  closedReason: string | null;
+  dailyLimit: number | null;
+  booked: number;
+  remaining: number | null;
+  slots: FollowUpSlot[];
+  reasons: Array<{ code: string; label: string; serviceCode: string }>;
+  clinicians: Array<{ id: string; name: string; designation: string | null }>;
+}
+
+export const getFollowUpDay = (facilityId: string, date: string, assignedStaffId?: string | null) =>
+  apiClient.get<FollowUpDay>(
+    `/api/v1/facilities/${facilityId}/follow-up-slots?date=${date}${assignedStaffId ? `&assignedStaffId=${assignedStaffId}` : ""}`,
+    h(),
+  );
+
+export interface PatientAppointment {
+  id: string;
+  facilityId: string;
+  facilityName: string | null;
+  date: string;
+  time: string;
+  status: "CONFIRMED" | "CANCELLED";
+  reason: string | null;
+  serviceCode: string;
+  notes: string | null;
+  assignedStaffName: string | null;
+  bookedByName: string | null;
+  bookedAt: string;
+  prescriptionId: string | null;
+  prescriptionSerial: string | null;
+  upcoming: boolean;
+  cancelReason: string | null;
+}
+
+export const patientAppointmentsKey = (patientId: string) => ["patient-appointments", patientId] as const;
+export const getPatientAppointments = (patientId: string) =>
+  apiClient.get<PatientAppointment[]>(`/api/v1/patients/${patientId}/appointments`, h());
+
+// "08:30:00" -> "08:30"
+export const hhmm = (time: string | null | undefined) => (time ? time.slice(0, 5) : "");
 
 export const prescriptionContextKey = (visitId: string) => ["prescription-context", visitId] as const;
 
@@ -126,7 +199,10 @@ export const getPrescriptionContext = (visitId: string) =>
   apiClient.get<PrescriptionContext>(`/api/v1/visits/${visitId}/prescription/context`, h());
 export const getPrescriptionOptions = (visitId: string, diagnosisIds: string[], productIds: string[]) =>
   apiClient.post<PrescriptionOptions>(`/api/v1/visits/${visitId}/prescription/options`, { diagnosisIds, productIds }, h());
-export const generatePrescription = (visitId: string, body: { diagnosisIds: string[]; items: PrescribeItem[]; notes: string | null }) =>
+export const generatePrescription = (
+  visitId: string,
+  body: { diagnosisIds: string[]; items: PrescribeItem[]; notes: string | null; followUp: FollowUpInput | null },
+) =>
   apiClient.post<Generated>(`/api/v1/visits/${visitId}/prescription`, body, h());
 
 // ---- The patient's allergies ------------------------------------------------------------
@@ -174,6 +250,8 @@ export interface PrescriptionDetails {
     warningDetail: string | null;
     overrideReason: string | null;
   }>;
+  followUp: { date: string; time: string; reason: string | null; clinicName: string | null; status: string } | null;
+  returned: { at: string; byName: string | null; note: string } | null;
 }
 
 export const prescriptionDetailsKey = (id: string) => ["prescription-details", id] as const;
@@ -189,6 +267,9 @@ export interface PrescriptionSummary {
   items: number;
   totalCost: number | null;
   diagnoses: string[];
+  returnNote: string | null;
+  followUpDate: string | null;
+  followUpTime: string | null;
 }
 
 export const getPrescriptionSummaries = (patientId: string) =>
