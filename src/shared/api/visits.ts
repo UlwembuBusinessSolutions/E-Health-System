@@ -36,6 +36,8 @@ export type FirstStop = "VITALS" | "CONSULTATION";
 // The PHC headcount age band the visit is counted in.
 export type PatientCategory = "UNDER_5" | "AGE_5_TO_9" | "AGE_10_TO_19" | "AGE_20_AND_OLDER";
 
+export type VisitSmsStatus = "PENDING" | "SENT" | "NOT_CONFIGURED" | "NO_MOBILE_NUMBER" | "INVALID_MOBILE_NUMBER" | "FAILED";
+
 export interface Visit {
   id: string;
   // VST261117-03: VST, the date (YYMMDD) and the day's sequence in the organisation.
@@ -51,6 +53,8 @@ export interface Visit {
   consultationRoomId: string | null;
   patientCategory: PatientCategory | null;
   visitDateTime: string;
+  smsMobileNumber: string | null;
+  smsStatus: VisitSmsStatus | null;
 }
 
 export interface CreateVisitPayload {
@@ -104,7 +108,7 @@ export interface NewVisitContext {
     visitType: VisitType;
     serviceStream: string;
   } | null;
-  // A ticket the patient holds at this clinic today (from the manual token
+  // An unfinished ticket at this clinic, including overnight (from the manual token
   // desk). If its visit isn't recorded yet, saving records it on that ticket.
   heldToday: { token: QueueToken; visitNumber: string | null; visitRecorded: boolean } | null;
   patientCategory: PatientCategory | null;
