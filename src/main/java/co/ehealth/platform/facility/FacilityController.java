@@ -6,6 +6,11 @@ import co.ehealth.platform.identity.UserRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -29,12 +34,14 @@ public class FacilityController {
     private final FacilityRepository facilityRepository;
     private final FacilityService facilityService;
     private final UserRepository userRepository;
+    private final FacilityAccess facilityAccess;
 
     public FacilityController(FacilityRepository facilityRepository, FacilityService facilityService,
-            UserRepository userRepository) {
+            UserRepository userRepository, FacilityAccess facilityAccess) {
         this.facilityRepository = facilityRepository;
         this.facilityService = facilityService;
         this.userRepository = userRepository;
+        this.facilityAccess = facilityAccess;
     }
 
     // "home" marks the caller's own facility, so clinic pickers open on the
@@ -43,22 +50,39 @@ public class FacilityController {
     public Map<String, Object> list(@AuthenticationPrincipal AuthenticatedPrincipal principal) {
         UUID home = principal == null ? null
                 : userRepository.findById(principal.userId()).map(User::getFacilityId).orElse(null);
-        return Map.of("items", facilityRepository.findByActiveTrueOrderByNameAsc().stream()
-                .map(f -> Map.of("id", f.getId(), "name", f.getName(), "type", f.getType(),
-                        "home", f.getId().equals(home)))
+        var accessibleFacilities = principal == null ? facilityRepository.findByActiveTrueOrderByNameAsc()
+                : facilityRepository.findAllById(facilityAccess.facilityIds(principal.userId())).stream()
+                        .filter(f -> f.isActive()).sorted(java.util.Comparator.comparing(Facility::getName,
+                                String.CASE_INSENSITIVE_ORDER)).toList();
+        return Map.of("items", accessibleFacilities.stream()
+                .map(f -> new FacilityChoice(f.getId(), f.getName(), f.getType(), f.getId().equals(home),
+                        f.getGeozoneCode()))
                 .toList());
     }
+
+    public record FacilityChoice(UUID id, String name, FacilityType type, boolean home, String geozoneCode) { }
 
     @PostMapping("/api/v1/facilities")
     public ResponseEntity<FacilitySummary> create(@Valid @RequestBody CreateFacilityRequest request) {
         Facility facility = facilityService.create(request.name(), request.code(), request.type(),
-                request.address(), request.phone(), request.operatingHours());
+                request.address(), request.phone(), request.operatingHours(), null,
+                request.geofenceLatitude(), request.geofenceLongitude(), request.geofenceRadiusMeters(),
+                request.geozoneCode());
         return ResponseEntity.status(HttpStatus.CREATED).body(FacilitySummary.from(facility));
     }
 
     public record CreateFacilityRequest(
             @NotBlank String name, @NotBlank @Size(max = 20) String code,
-            @NotNull FacilityType type, String address, String phone, String operatingHours) {
+            @NotNull FacilityType type, String address, String phone, String operatingHours,
+            @DecimalMin("-90.0") @DecimalMax("90.0") Double geofenceLatitude,
+            @DecimalMin("-180.0") @DecimalMax("180.0") Double geofenceLongitude,
+            @Min(50) @Max(50000) Integer geofenceRadiusMeters, @Size(max = 60) String geozoneCode) {
+        @AssertTrue(message = "Set latitude, longitude, and radius together, or leave all three blank.")
+        public boolean isGeozoneComplete() {
+            int provided = (geofenceLatitude == null ? 0 : 1) + (geofenceLongitude == null ? 0 : 1)
+                    + (geofenceRadiusMeters == null ? 0 : 1);
+            return provided == 0 || provided == 3;
+        }
     }
 
     public record FacilitySummary(UUID id, String name, String code, FacilityType type) {

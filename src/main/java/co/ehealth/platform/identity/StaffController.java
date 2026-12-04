@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -71,6 +72,15 @@ public class StaffController {
                 request.emergencyContactName(), request.emergencyContactRelationship(),
                 request.emergencyContactPhone(), request.temporaryPassword());
         User created = staffService.createStaff(command, admin.userId());
+        List<String> additionalGeozoneCodes = request.additionalGeozoneCodes() == null
+                ? List.of() : request.additionalGeozoneCodes();
+        if (!additionalGeozoneCodes.isEmpty()) {
+            List<UUID> allFacilityIds = new java.util.ArrayList<>();
+            allFacilityIds.add(request.facilityId());
+            allFacilityIds.addAll(additionalFacilityIds);
+            staffService.updateFacilityAssignments(created.getId(), allFacilityIds,
+                    additionalGeozoneCodes, admin.userId());
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(StaffSummary.from(created));
     }
 
@@ -141,6 +151,21 @@ public class StaffController {
     public ResponseEntity<StaffDetailResponse> get(@PathVariable UUID id) {
         return ResponseEntity.ok(StaffDetailResponse.from(staffService.get(id)));
     }
+
+    @GetMapping("/api/v1/admin/staff/{id}/facilities")
+    public StaffService.FacilityAssignments facilities(@PathVariable UUID id) {
+        return staffService.facilityAssignments(id);
+    }
+
+    @PutMapping("/api/v1/admin/staff/{id}/facilities")
+    public StaffService.FacilityAssignments updateFacilities(@PathVariable UUID id,
+            @Valid @RequestBody UpdateStaffFacilitiesRequest request,
+            @AuthenticationPrincipal AuthenticatedPrincipal admin) {
+        return staffService.updateFacilityAssignments(id, request.facilityIds(), request.geozoneCodes(), admin.userId());
+    }
+
+    public record UpdateStaffFacilitiesRequest(@NotNull List<@NotNull UUID> facilityIds,
+                                               List<@NotBlank @Size(max = 60) String> geozoneCodes) { }
 
     // The general "edit this person's own details" endpoint — StaffService.
     // updateDetails()'s own why-note on exactly what this does and
@@ -246,6 +271,7 @@ public class StaffController {
             @NotNull Gender gender, LocalDate dateOfBirth, LocalDate employmentStartDate,
             EmploymentType employmentType, UUID managerId,
             @NotNull UUID facilityId, List<UUID> additionalFacilityIds,
+            List<@NotBlank @Size(max = 60) String> additionalGeozoneCodes,
             String department, String designation, @NotNull UUID roleId,
             String sancNumber, LocalDate sancExpiryDate, String hpcsaNumber, LocalDate hpcsaExpiryDate,
             String sapcNumber, LocalDate sapcExpiryDate,

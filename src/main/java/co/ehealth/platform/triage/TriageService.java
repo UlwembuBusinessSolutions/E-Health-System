@@ -30,6 +30,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -119,9 +120,23 @@ public class TriageService {
 
         AdditionalObservations observations = cmd.observations() == null ? new AdditionalObservations()
                 : cmd.observations();
+        // The finding is server-derived and immutable after capture. Never
+        // accept a client-supplied result as the clinical record.
+        observations.headCircumferenceFinding = null;
+        LocalDate observationDate = (cmd.observedAt() == null ? clock.instant() : cmd.observedAt())
+                .atZone(ZoneOffset.UTC).toLocalDate();
+        if (observations.headCircumferenceCm != null) {
+            boolean underTwentyFourMonths = patient.getDateOfBirth().plusMonths(24).isAfter(observationDate);
+            if (!underTwentyFourMonths && !observations.headCircumferenceClinicallyIndicated) {
+                throw new InvalidTriageCaptureException("Head circumference is routinely captured for children under "
+                        + "24 months. For an older child, mark it as clinically indicated.");
+            }
+        }
         observations.traumaPresent = null;
         observations.urinalysisNote = trimToNull(observations.urinalysisNote);
         observations.validate();
+        observations.headCircumferenceFinding = headCircumferenceFinding(
+                patient.getDateOfBirth(), observationDate, observations.headCircumferenceCm);
         // Only a female patient has a pregnancy test (the form doesn't ask anyone else).
         if ((observations.pregnancyTest != null || observations.pregnancyWeeks != null)
                 && patient.getGender() != Gender.FEMALE) {
@@ -243,6 +258,33 @@ public class TriageService {
             throw new InvalidTriageCaptureException("Temperature must be greater than zero.");
         }
         return warnings;
+    }
+
+    // Keep the finding rules aligned with clinical/vitalsRules.ts. A reading
+    // outside the configured assessment ages has no finding; otherwise store
+    // the result now so history and printouts never recalculate it at a later age.
+    private static HeadCircumferenceFinding headCircumferenceFinding(LocalDate dateOfBirth,
+                                                                      LocalDate observedOn,
+                                                                      Double circumferenceCm) {
+        if (circumferenceCm == null) {
+            return null;
+        }
+        long days = ChronoUnit.DAYS.between(dateOfBirth, observedOn);
+        long weeks = days / 7;
+        long months = ChronoUnit.MONTHS.between(dateOfBirth, observedOn);
+        double lower;
+        double upper;
+        if (weeks >= 13 && weeks <= 15) {
+            lower = 38;
+            upper = 43;
+        } else if (months == 12) {
+            lower = 43.5;
+            upper = 48.5;
+        } else {
+            return null;
+        }
+        return circumferenceCm >= lower && circumferenceCm <= upper
+                ? HeadCircumferenceFinding.NORMAL_SIZE : HeadCircumferenceFinding.ABNORMAL_SIZE;
     }
 
     private static void outside(List<String> warnings, Number value, double min, double max, String label,

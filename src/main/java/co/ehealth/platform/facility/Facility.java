@@ -56,6 +56,21 @@ public class Facility {
     @Column(name = "dispensing_facility_id")
     private UUID dispensingFacilityId;
 
+    // Keep the database precision in the SQL definition. Hibernate rejects a
+    // precision/scale pair on Double because it maps to a floating point SQL
+    // type; PostgreSQL stores these coordinates as NUMERIC(9,6).
+    @Column(name = "geofence_latitude", columnDefinition = "NUMERIC(9,6)")
+    private Double geofenceLatitude;
+
+    @Column(name = "geofence_longitude", columnDefinition = "NUMERIC(9,6)")
+    private Double geofenceLongitude;
+
+    @Column(name = "geofence_radius_meters")
+    private Integer geofenceRadiusMeters;
+
+    @Column(name = "geozone_code", length = 60)
+    private String geozoneCode;
+
     public Integer getDailyAppointmentLimit() { return dailyAppointmentLimit; }
     public UUID getDispensingFacilityId() { return dispensingFacilityId; }
     void dispenseAt(UUID facilityId) { this.dispensingFacilityId = facilityId; }
@@ -122,5 +137,25 @@ public class Facility {
 
     public boolean isActive() {
         return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
+    }
+
+    public Double getGeofenceLatitude() { return geofenceLatitude; }
+    public Double getGeofenceLongitude() { return geofenceLongitude; }
+    public Integer getGeofenceRadiusMeters() { return geofenceRadiusMeters; }
+    public String getGeozoneCode() { return geozoneCode; }
+
+    public void setGeozoneCode(String code) {
+        String normalized = code == null ? "" : code.trim().toUpperCase(java.util.Locale.ROOT);
+        this.geozoneCode = normalized.isEmpty() ? null : normalized;
+    }
+
+    public void setGeofence(Double latitude, Double longitude, Integer radiusMeters) {
+        this.geofenceLatitude = latitude;
+        this.geofenceLongitude = longitude;
+        this.geofenceRadiusMeters = radiusMeters;
     }
 }

@@ -54,6 +54,12 @@ public class AdditionalObservations {
     public String rhesusFactor;
     @Column(name = "head_circumference_cm")
     public Double headCircumferenceCm;
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    @Column(name = "head_circumference_finding", length = 20)
+    public HeadCircumferenceFinding headCircumferenceFinding;
+    // Required when head circumference is captured at 24 months or older.
+    @Column(name = "head_circumference_clinically_indicated", nullable = false)
+    public boolean headCircumferenceClinicallyIndicated;
     // Mid-upper arm circumference.
     @Column(name = "muac_cm")
     public Double muacCm;
@@ -76,6 +82,9 @@ public class AdditionalObservations {
         positive(glucoseMmolL, "Blood glucose (mmol/L)");
         positive(haemoglobinGdl, "Haemoglobin (g/dL)");
         positive(headCircumferenceCm, "Head circumference (cm)");
+        if (headCircumferenceCm == null && headCircumferenceClinicallyIndicated) {
+            throw new InvalidTriageCaptureException("Clinical indication requires a head circumference measurement.");
+        }
         positive(muacCm, "MUAC (cm)");
         positive(peakFlowLpm, "Peak flow (L/min)");
         result(urineProtein, GRADED, "urine protein");
@@ -108,7 +117,7 @@ public class AdditionalObservations {
                 && urineProtein == null && urineGlucose == null && urineKetones == null && urineBlood == null
                 && urineLeukocytes == null && urineNitrites == null && urineUrobilinogen == null
                 && urineBilirubin == null && urinePh == null && pregnancyTest == null && rhesusFactor == null
-                && headCircumferenceCm == null && muacCm == null && peakFlowLpm == null
+                && headCircumferenceCm == null && !headCircumferenceClinicallyIndicated && muacCm == null && peakFlowLpm == null
                 && (urinalysisNote == null || urinalysisNote.isBlank());
     }
 

@@ -84,4 +84,34 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query(value = "insert into user_facilities (user_id, facility_id) values (:userId, :facilityId) "
             + "on conflict do nothing", nativeQuery = true)
     void assignFacility(@Param("userId") UUID userId, @Param("facilityId") UUID facilityId);
+
+    @Query(value = "select facility_id from user_facilities where user_id = :userId "
+            + "union select facility_id from users where id = :userId and facility_id is not null order by facility_id",
+            nativeQuery = true)
+    List<UUID> findFacilityIds(@Param("userId") UUID userId);
+
+    @Modifying
+    @Query(value = "delete from user_facilities where user_id = :userId", nativeQuery = true)
+    void clearFacilities(@Param("userId") UUID userId);
+
+    @Query(value = "select geozone_code from user_geozones where user_id = :userId order by geozone_code",
+            nativeQuery = true)
+    List<String> findGeozoneCodes(@Param("userId") UUID userId);
+
+    @Modifying
+    @Query(value = "delete from user_geozones where user_id = :userId", nativeQuery = true)
+    void clearGeozones(@Param("userId") UUID userId);
+
+    @Modifying
+    @Query(value = "insert into user_geozones (user_id, geozone_code) values (:userId, :geozoneCode) "
+            + "on conflict do nothing", nativeQuery = true)
+    void assignGeozone(@Param("userId") UUID userId, @Param("geozoneCode") String geozoneCode);
+
+    @Query(value = "select count(distinct geozone_code) from facilities where active = true "
+            + "and geozone_code in (:codes)", nativeQuery = true)
+    long countActiveGeozones(@Param("codes") List<String> codes);
+
+    @Query(value = "select count(*) from facilities where id in (:facilityIds) and active = true",
+            nativeQuery = true)
+    long countActiveFacilities(@Param("facilityIds") List<UUID> facilityIds);
 }

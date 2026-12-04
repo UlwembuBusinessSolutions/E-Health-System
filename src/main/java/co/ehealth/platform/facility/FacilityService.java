@@ -41,6 +41,19 @@ public class FacilityService {
 
     public Facility create(String name, String code, FacilityType type, String address, String phone,
                             String operatingHours, UUID dispensingFacilityId) {
+        return create(name, code, type, address, phone, operatingHours, dispensingFacilityId, null, null, null);
+    }
+
+    public Facility create(String name, String code, FacilityType type, String address, String phone,
+                            String operatingHours, UUID dispensingFacilityId, Double geofenceLatitude,
+                            Double geofenceLongitude, Integer geofenceRadiusMeters) {
+        return create(name, code, type, address, phone, operatingHours, dispensingFacilityId,
+                geofenceLatitude, geofenceLongitude, geofenceRadiusMeters, null);
+    }
+
+    public Facility create(String name, String code, FacilityType type, String address, String phone,
+                            String operatingHours, UUID dispensingFacilityId, Double geofenceLatitude,
+                            Double geofenceLongitude, Integer geofenceRadiusMeters, String geozoneCode) {
         if (facilityRepository.existsByCode(code)) {
             throw new DuplicateFieldException("code", "A clinic with this code already exists.");
         }
@@ -48,6 +61,8 @@ public class FacilityService {
         facility.setAddress(address);
         facility.setPhone(phone);
         facility.setOperatingHours(operatingHours);
+        facility.setGeofence(geofenceLatitude, geofenceLongitude, geofenceRadiusMeters);
+        facility.setGeozoneCode(geozoneCode);
         Facility saved = facilityRepository.save(facility);
         if (dispensingFacilityId != null) {
             setDispensingFacility(saved, dispensingFacilityId);
@@ -67,6 +82,31 @@ public class FacilityService {
     @Transactional
     public Facility update(UUID id, String name, String code, FacilityType type, String address, String phone,
                            String operatingHours, UUID dispensingFacilityId) {
+        return updateDetails(id, name, code, type, address, phone, operatingHours, dispensingFacilityId,
+                null, null, null, false, null, false);
+    }
+
+    @Transactional
+    public Facility update(UUID id, String name, String code, FacilityType type, String address, String phone,
+                           String operatingHours, UUID dispensingFacilityId, Double geofenceLatitude,
+                           Double geofenceLongitude, Integer geofenceRadiusMeters) {
+        return updateDetails(id, name, code, type, address, phone, operatingHours, dispensingFacilityId,
+                geofenceLatitude, geofenceLongitude, geofenceRadiusMeters, true, null, false);
+    }
+
+    @Transactional
+    public Facility update(UUID id, String name, String code, FacilityType type, String address, String phone,
+                           String operatingHours, UUID dispensingFacilityId, Double geofenceLatitude,
+                           Double geofenceLongitude, Integer geofenceRadiusMeters, String geozoneCode) {
+        return updateDetails(id, name, code, type, address, phone, operatingHours, dispensingFacilityId,
+                geofenceLatitude, geofenceLongitude, geofenceRadiusMeters, true, geozoneCode, true);
+    }
+
+    private Facility updateDetails(UUID id, String name, String code, FacilityType type, String address,
+                                   String phone, String operatingHours, UUID dispensingFacilityId,
+                                   Double geofenceLatitude, Double geofenceLongitude,
+                                   Integer geofenceRadiusMeters, boolean updateGeofence, String geozoneCode,
+                                   boolean updateGeozone) {
         Facility facility = get(id);
         if (facilityRepository.existsByCodeAndIdNot(code, id)) {
             throw new DuplicateFieldException("code", "A facility with this code already exists.");
@@ -76,6 +116,8 @@ public class FacilityService {
         facility.setAddress(address);
         facility.setPhone(phone);
         facility.setOperatingHours(operatingHours);
+        if (updateGeofence) facility.setGeofence(geofenceLatitude, geofenceLongitude, geofenceRadiusMeters);
+        if (updateGeozone) facility.setGeozoneCode(geozoneCode);
         setDispensingFacility(facility, dispensingFacilityId);
         Facility saved = facilityRepository.save(facility);
         auditLogService.append(CurrentStaff.userId(), id, "FACILITY_UPDATED", "Facility", id.toString(), before,
@@ -91,6 +133,18 @@ public class FacilityService {
     // needs to see the whole thing, not just what's currently assignable.
     public List<Facility> list() {
         return facilityRepository.findAll();
+    }
+
+    @Transactional
+    public Facility setActive(UUID id, boolean active) {
+        Facility facility = get(id);
+        boolean before = facility.isActive();
+        if (before == active) return facility;
+        facility.setActive(active);
+        Facility saved = facilityRepository.save(facility);
+        auditLogService.append(CurrentStaff.userId(), id, "FACILITY_STATUS_UPDATED", "Facility", id.toString(),
+                AuditDetails.of("active", before), AuditDetails.of("active", active));
+        return saved;
     }
 
     /**
@@ -135,6 +189,10 @@ public class FacilityService {
     private static String details(Facility f) {
         return AuditDetails.of("name", f.getName(), "code", f.getCode(), "type", String.valueOf(f.getType()),
                 "address", f.getAddress(), "phone", f.getPhone(), "operatingHours", f.getOperatingHours(),
-                "dispensingFacilityId", String.valueOf(f.getDispensingFacilityId()));
+                "dispensingFacilityId", String.valueOf(f.getDispensingFacilityId()),
+                "geofenceLatitude", String.valueOf(f.getGeofenceLatitude()),
+                "geofenceLongitude", String.valueOf(f.getGeofenceLongitude()),
+                "geofenceRadiusMeters", String.valueOf(f.getGeofenceRadiusMeters()),
+                "geozoneCode", f.getGeozoneCode());
     }
 }

@@ -1,6 +1,7 @@
 package co.ehealth.platform.identity;
 
 import co.ehealth.platform.core.audit.AuditLogService;
+import co.ehealth.platform.core.audit.AuditDetails;
 import co.ehealth.platform.core.notification.EmailService;
 import co.ehealth.platform.core.security.TemporaryPasswordGenerator;
 import co.ehealth.platform.core.tenant.Organization;
@@ -152,6 +153,61 @@ public class StaffService {
                         u.getEmploymentEndDate()))
                 .toList();
     }
+
+    public List<UUID> assignedFacilityIds(UUID userId) {
+        if (!userRepository.existsById(userId)) throw new IllegalArgumentException("Unknown staff member");
+        return userRepository.findFacilityIds(userId);
+    }
+
+    public FacilityAssignments facilityAssignments(UUID userId) {
+        if (!userRepository.existsById(userId)) throw new IllegalArgumentException("Unknown staff member");
+        return new FacilityAssignments(userRepository.findFacilityIds(userId), userRepository.findGeozoneCodes(userId));
+    }
+
+    /** Replace a staff member's facility assignment set; the home facility must remain assigned. */
+    @Transactional
+    public List<UUID> updateFacilityAssignments(UUID userId, List<UUID> facilityIds, UUID changedByUserId) {
+        return updateFacilityAssignments(userId, facilityIds, List.of(), changedByUserId).facilityIds();
+    }
+
+    @Transactional
+    public FacilityAssignments updateFacilityAssignments(UUID userId, List<UUID> facilityIds,
+                                                          List<String> geozoneCodes, UUID changedByUserId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown staff member"));
+        List<UUID> uniqueIds = facilityIds == null ? List.of() : facilityIds.stream().distinct().toList();
+        List<String> uniqueGeozones = geozoneCodes == null ? List.of() : geozoneCodes.stream()
+                .filter(code -> code != null && !code.isBlank())
+                .map(code -> code.trim().toUpperCase(java.util.Locale.ROOT)).distinct().toList();
+        if (user.getFacilityId() != null && !uniqueIds.contains(user.getFacilityId())) {
+            throw new IllegalArgumentException("The staff member's home facility must remain assigned.");
+        }
+        List<UUID> previouslyAssignedIds = userRepository.findFacilityIds(userId);
+        List<UUID> newlyAssignedIds = uniqueIds.stream()
+                .filter(facilityId -> !previouslyAssignedIds.contains(facilityId)).toList();
+        if (!newlyAssignedIds.isEmpty()
+                && userRepository.countActiveFacilities(newlyAssignedIds) != newlyAssignedIds.size()) {
+            throw new IllegalArgumentException("Assignments must reference active facilities in this organization.");
+        }
+        if (!uniqueGeozones.isEmpty() && userRepository.countActiveGeozones(uniqueGeozones) != uniqueGeozones.size()) {
+            throw new IllegalArgumentException("Geozone assignments must reference an active geozone in this organization.");
+        }
+        FacilityAssignments before = facilityAssignments(userId);
+        userRepository.clearFacilities(userId);
+        userRepository.clearGeozones(userId);
+        uniqueIds.forEach(facilityId -> userRepository.assignFacility(userId, facilityId));
+        uniqueGeozones.forEach(code -> userRepository.assignGeozone(userId, code));
+        if (user.getFacilityId() == null && !uniqueIds.isEmpty()) {
+            user.setFacilityId(uniqueIds.getFirst());
+            userRepository.save(user);
+        }
+        auditLogService.append(changedByUserId, user.getFacilityId(), "STAFF_FACILITIES_UPDATED", "User",
+                userId.toString(), AuditDetails.of("facilityAssignments", before),
+                AuditDetails.of("facilityAssignments", new FacilityAssignments(uniqueIds, uniqueGeozones)));
+        return new FacilityAssignments(uniqueIds, uniqueGeozones);
+    }
+
+    public record FacilityAssignments(List<UUID> facilityIds, List<String> geozoneCodes) { }
 
     public record StaffRosterEntry(UUID id, String employeeNumber, String firstName, String lastName, String email,
                                     String contactNumber, List<String> roles, UUID facilityId, UserStatus status,

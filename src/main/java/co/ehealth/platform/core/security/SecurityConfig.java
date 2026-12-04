@@ -133,7 +133,8 @@ public class SecurityConfig {
                 configuration.setAllowedHeaders(
                                 List.of("Authorization", "Content-Type", "X-Tenant-ID", "X-Platform-Key",
                                                 "X-Patient-Key",
-                                                "Idempotency-Key"));
+                                                "Idempotency-Key", "X-Geofence-Latitude", "X-Geofence-Longitude",
+                                                "X-Geofence-Accuracy"));
                 // A browser only lets the page read a cross-origin response's
                 // Content-Disposition when it is exposed: without it every CSV
                 // export (visits, audit trail) saved under the fallback name
