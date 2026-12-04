@@ -8,6 +8,58 @@
 // same origin.
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
 
+type DeviceLocation = { latitude: number; longitude: number; accuracy: number };
+let cachedDeviceLocation: { value: DeviceLocation | null; expiresAt: number } | null = null;
+let pendingDeviceLocation: Promise<DeviceLocation | null> | null = null;
+
+function hasOrganizationAdminRole(authorization: string | null): boolean {
+  if (!authorization?.startsWith("Bearer ")) return false;
+  try {
+    const payload = authorization.slice(7).split(".")[1];
+    const roles = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))).roles;
+    return Array.isArray(roles) && roles.includes("ORG_ADMIN");
+  } catch {
+    return false;
+  }
+}
+
+async function geofenceHeaders(init?: RequestInit): Promise<Record<string, string>> {
+  const headers = new Headers(init?.headers);
+  const authorization = headers.get("Authorization");
+  if (!authorization || !headers.has("X-Tenant-ID") || hasOrganizationAdminRole(authorization)) return {};
+  if (!navigator.geolocation) return {};
+
+  const location = await currentDeviceLocation();
+  return location ? {
+    "X-Geofence-Latitude": String(location.latitude),
+    "X-Geofence-Longitude": String(location.longitude),
+    "X-Geofence-Accuracy": String(location.accuracy),
+  } : {};
+}
+
+function currentDeviceLocation(): Promise<DeviceLocation | null> {
+  const now = Date.now();
+  if (cachedDeviceLocation && cachedDeviceLocation.expiresAt > now) return Promise.resolve(cachedDeviceLocation.value);
+  if (pendingDeviceLocation) return pendingDeviceLocation;
+  const pending = new Promise<DeviceLocation | null>(resolve => {
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        const value = { latitude: position.coords.latitude, longitude: position.coords.longitude,
+          accuracy: position.coords.accuracy };
+        cachedDeviceLocation = { value, expiresAt: Date.now() + 15000 };
+        resolve(value);
+      },
+      () => {
+        cachedDeviceLocation = { value: null, expiresAt: Date.now() + 5000 };
+        resolve(null);
+      },
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 7000 },
+    );
+  }).finally(() => { pendingDeviceLocation = null; });
+  pendingDeviceLocation = pending;
+  return pending;
+}
+
 // Exposed for the one caller that needs the backend's origin as a real,
 // absolute URL rather than a fetch path — the Microsoft SSO "start" link
 // (LoginScreen.tsx) is a plain <a href>, a full-page browser navigation
@@ -50,11 +102,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   // if left alone. Forcing application/json here would silently corrupt
   // every upload.
   const isFormData = init?.body instanceof FormData;
+  const locationHeaders = await geofenceHeaders(init);
   const res = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
       ...(isFormData ? {} : { "Content-Type": "application/json" }),
       ...init?.headers,
+      ...locationHeaders,
     },
   });
 

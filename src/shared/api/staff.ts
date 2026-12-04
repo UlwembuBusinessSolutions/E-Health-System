@@ -50,6 +50,7 @@ export interface CreateStaffPayload {
   managerId?: string;
   facilityId: string;
   additionalFacilityIds?: string[];
+  additionalGeozoneCodes?: string[];
   department?: string;
   designation?: string;
   roleId: string;
@@ -195,6 +196,47 @@ export interface StaffDetail {
 
 export async function getStaffDetail(staffId: string): Promise<StaffDetail> {
   return apiClient.get<StaffDetail>(`/api/v1/admin/staff/${staffId}`, { headers: tenantAuthHeaders() });
+}
+
+export interface StaffFacilityAssignments { facilityIds: string[]; geozoneCodes: string[]; }
+export async function getStaffFacilityIds(staffId: string): Promise<StaffFacilityAssignments> {
+  const response = await apiClient.get<StaffFacilityAssignments>(`/api/v1/admin/staff/${staffId}/facilities`, {
+    headers: tenantAuthHeaders(),
+  });
+  return response;
+}
+
+export async function updateStaffFacilities(staffId: string, facilityIds: string[], geozoneCodes: string[] = []): Promise<StaffFacilityAssignments> {
+  return apiClient.put<StaffFacilityAssignments>(`/api/v1/admin/staff/${staffId}/facilities`,
+    { facilityIds, geozoneCodes }, { headers: tenantAuthHeaders() });
+}
+
+export interface FacilityAccessOverride {
+  id: string;
+  staffUserId: string;
+  facilityId: string;
+  grantedBy: string;
+  reason: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export async function getStaffFacilityOverrides(staffId: string): Promise<FacilityAccessOverride[]> {
+  const response = await apiClient.get<{ items: FacilityAccessOverride[] }>(
+    `/api/v1/admin/staff/${staffId}/facility-overrides`, { headers: tenantAuthHeaders() });
+  return response.items;
+}
+
+export function grantStaffFacilityOverride(staffId: string, payload: {
+  facilityId: string; reason: string; durationMinutes: number;
+}): Promise<FacilityAccessOverride> {
+  return apiClient.post(`/api/v1/admin/staff/${staffId}/facility-overrides`, payload,
+    { headers: tenantAuthHeaders() });
+}
+
+export function revokeStaffFacilityOverride(staffId: string, overrideId: string): Promise<void> {
+  return apiClient.delete(`/api/v1/admin/staff/${staffId}/facility-overrides/${overrideId}`,
+    { headers: tenantAuthHeaders() });
 }
 
 export interface UpdateStaffDetailsPayload {

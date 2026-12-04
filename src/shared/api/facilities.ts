@@ -12,6 +12,10 @@ export interface FacilityDetails {
   phone: string | null;
   operatingHours: string | null;
   active: boolean;
+  geofenceLatitude: number | null;
+  geofenceLongitude: number | null;
+  geofenceRadiusMeters: number | null;
+  geozoneCode: string | null;
   /** Where this facility's patients are dispensed: null means here, at its own pharmacy or medicine room. */
   dispensingFacilityId: string | null;
 }
@@ -25,6 +29,10 @@ export function createFacility(payload: FacilityPayload): Promise<FacilityDetail
 }
 export function updateFacility(id: string, payload: FacilityPayload): Promise<FacilityDetails> {
   return apiClient.patch(`/api/v1/admin/facilities/${id}`, payload, { headers: tenantAuthHeaders() });
+}
+
+export function setFacilityActive(id: string, active: boolean): Promise<FacilityDetails> {
+  return apiClient.patch(`/api/v1/admin/facilities/${id}/status`, { active }, { headers: tenantAuthHeaders() });
 }
 
 // Real from here on — was still returning MOCK_FACILITIES with small

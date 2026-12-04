@@ -5,6 +5,7 @@ export interface Facility {
   type?: "CLINIC" | "HOSPITAL" | "STORE" | "PHARMACY";
   /** True for the signed-in person's own facility (GET /api/v1/facilities). */
   home?: boolean;
+  geozoneCode?: string | null;
 }
 
 /** The `{items, page, size, totalItems, hasMore}` envelope paged list endpoints return. */

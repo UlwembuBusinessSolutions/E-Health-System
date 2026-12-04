@@ -1,11 +1,12 @@
 ﻿import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const baseUrl = process.env.BASE_URL || 'http://localhost:5173';
 const browser = await chromium.launch({ headless: true, channel: 'chrome' });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 const token = `test.${Buffer.from(JSON.stringify({ roles: ['ORG_ADMIN'] })).toString('base64url')}.test`;
 await context.addInitScript(token => { sessionStorage.setItem('ulwembu.tenantToken', token); sessionStorage.setItem('ulwembu.tenantSlug', 'test'); }, token);
-let items = [{ id: 'f1', name: 'Sample Clinic', code: 'CL-1', type: 'CLINIC', address: '1 Sample Road', phone: '012345', operatingHours: 'Weekdays', active: true }];
+let items = [{ id: 'f1', name: 'Sample Clinic', code: 'CL-1', type: 'CLINIC', address: '1 Sample Road', phone: '012345', operatingHours: 'Weekdays', active: true, geofenceLatitude: -25.7479, geofenceLongitude: 28.2293, geofenceRadiusMeters: 500 }];
 let fail = false, writes = 0;
 await context.route('**/api/**', async route => {
  const path = new URL(route.request().url()).pathname;
@@ -14,6 +15,11 @@ await context.route('**/api/**', async route => {
  if (path.endsWith('/auth/me')) result = { id:'admin', firstName:'Test', lastName:'Admin', email:'test@example.invalid' };
  else if (path.endsWith('/organization')) result = { displayName:'Sample Organization', slug:'test' };
  else if (path.endsWith('/mail-settings')) result = { host:null, port:null, username:null, passwordSet:false, fromAddress:null };
+ else if (/\/api\/v1\/admin\/facilities\/[^/]+\/status$/.test(path)) {
+  const id = path.split('/').at(-2), body = route.request().postDataJSON();
+  items = items.map(item => item.id === id ? { ...item, active: body.active } : item);
+  result = items.find(item => item.id === id);
+ }
  else if (path.startsWith('/api/v1/admin/facilities')) {
   if (route.request().method() !== 'GET') {
    if (fail) return route.fulfill({ status:409, json:{ message:'A facility with this code already exists.' } });
@@ -27,22 +33,30 @@ await context.route('**/api/**', async route => {
 const page = await context.newPage(); page.setDefaultTimeout(10000);
 const errors = []; page.on('pageerror', error => errors.push(error.message));
 try {
- await page.goto('http://localhost:5173/app/settings?section=facilities');
+ await page.goto(`${baseUrl}/app/settings?section=facilities`);
  await page.getByRole('button', { name:'Add facility', exact:true }).click();
  await page.getByRole('button', { name:'Create facility', exact:true }).click();
  await page.getByText('Facility name is required').waitFor(); assert.equal(writes,0);
  await page.getByLabel('Facility name').fill('New Pharmacy');
  await page.getByLabel('Facility code').fill('PH-1');
  await page.getByLabel('Facility type').selectOption('PHARMACY');
+ await page.getByLabel('Geozone group (optional)').fill('NORTH');
+ await page.getByLabel('Latitude').fill('-25.7479');
+ await page.getByLabel('Longitude').fill('28.2293');
+ await page.getByLabel('Allowed radius (metres)').fill('500');
  await page.getByRole('navigation', { name:'Settings sections' }).getByRole('button', {name:'Email',exact:true}).click();
  await page.getByRole('navigation', { name:'Settings sections' }).getByRole('button', {name:'Facilities',exact:true}).click();
  assert.equal(await page.getByLabel('Facility name').inputValue(),'New Pharmacy');
  await page.getByRole('button', {name:'Create facility',exact:true}).click();
  await page.getByText('New Pharmacy saved.').waitFor(); assert.equal(items.length,2);
+ assert.equal(items.find(item=>item.name==='New Pharmacy').geozoneCode,'NORTH');
  await page.getByRole('button', {name:'Edit Sample Clinic',exact:true}).click();
  assert.equal(await page.getByLabel('Physical address').inputValue(),'1 Sample Road');
  await page.getByLabel('Facility name').fill('Renamed Clinic');
  await page.getByLabel('Physical address').fill('');
+ await page.getByLabel('Latitude').fill('-25.7485');
+ await page.getByLabel('Longitude').fill('28.2293');
+ await page.getByLabel('Allowed radius (metres)').fill('750');
  fail = true;
  await page.getByRole('button', {name:'Save facility',exact:true}).click();
  await page.getByRole('alert').waitFor(); assert.equal(await page.getByLabel('Facility name').inputValue(),'Renamed Clinic');
@@ -50,15 +64,38 @@ try {
  await page.getByRole('button', {name:'Save facility',exact:true}).click();
  await page.getByText('Renamed Clinic saved.').waitFor();
  assert.equal(items.find(item=>item.id==='f1').address,'');
+ assert.equal(items.find(item=>item.id==='f1').geofenceLatitude,-25.7485);
+ assert.equal(items.find(item=>item.id==='f1').geofenceLongitude,28.2293);
+ assert.equal(items.find(item=>item.id==='f1').geofenceRadiusMeters,750);
+ await page.getByText('Geozone · 750 m radius').waitFor();
  await page.getByLabel('Search facilities').fill('PHARMACY');
  assert.equal(await page.getByRole('button',{name:'Edit Renamed Clinic',exact:true}).count(),0);
  await page.getByLabel('Search facilities').fill('');
+ const renamedClinic = page.getByRole('list').locator('li').filter({ hasText:'Renamed Clinic' });
+ await renamedClinic.getByRole('button',{name:'Deactivate',exact:true}).click();
+ await renamedClinic.getByRole('button',{name:'Reactivate',exact:true}).waitFor();
+ assert.equal(items.find(item=>item.id==='f1').active,false);
+ await renamedClinic.getByRole('button',{name:'Reactivate',exact:true}).click();
+ await renamedClinic.getByRole('button',{name:'Deactivate',exact:true}).waitFor();
+ assert.equal(items.find(item=>item.id==='f1').active,true);
  await mkdir('test-results',{recursive:true});
  await page.screenshot({path:'test-results/facilities-desktop.png',fullPage:true});
  await page.setViewportSize({width:390,height:844});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await page.getByRole('button',{name:'Edit Renamed Clinic',exact:true}).click();
  await page.screenshot({path:'test-results/facilities-mobile.png',fullPage:true});
+ await page.getByRole('button', { name:'Cancel', exact:true }).click();
+ await page.getByRole('button', { name:'Add facility', exact:true }).click();
+ await page.getByLabel('Facility name').fill('No GPS Clinic');
+ await page.getByLabel('Facility code').fill('CL-2');
+ await page.getByLabel('Facility type').selectOption('CLINIC');
+ await page.getByRole('button', { name:'Create facility', exact:true }).click();
+ await page.getByText('No GPS Clinic saved.').waitFor();
+ const noGpsClinic = items.find(item=>item.name==='No GPS Clinic');
+ assert.equal(noGpsClinic.geofenceLatitude, null);
+ assert.equal(noGpsClinic.geofenceLongitude, null);
+ assert.equal(noGpsClinic.geofenceRadiusMeters, null);
+ await page.getByText('Geozone not configured').waitFor();
  assert.deepEqual(errors,[]);
- console.log('PASS: create, edit, validation, duplicate error recovery, clearing optional fields, section draft preservation, search and mobile layout.');
+ console.log('PASS: create, edit, activate/deactivate, validation, duplicate error recovery, clearing optional fields, section draft preservation, search and mobile layout.');
 } finally { await browser.close(); }

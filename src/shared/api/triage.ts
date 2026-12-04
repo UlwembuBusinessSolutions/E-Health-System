@@ -13,6 +13,7 @@ export type TriageAssessmentStatus = "ACTIVE" | "SUPERSEDED" | "ENTERED_IN_ERROR
 // carry a TEWS score, colour, AVPU, mobility and oxygen support.
 export type VitalsForm = "SATS_TRIAGE" | "PHC_VITALS";
 export type AllergyStatus = "UNKNOWN" | "NONE_KNOWN" | "KNOWN";
+export type HeadCircumferenceFinding = "NORMAL_SIZE" | "ABNORMAL_SIZE";
 // A urinalysis item ticked on the form: needs intervention.
 export const URINE_ABNORMAL = "ABNORMAL";
 
@@ -51,6 +52,8 @@ export interface AdditionalObservations {
   pregnancyWeeks?: number | null;
   rhesusFactor?: "POSITIVE" | "NEGATIVE" | "NOT_DONE" | null;
   headCircumferenceCm?: number | null;
+  headCircumferenceFinding?: HeadCircumferenceFinding | null;
+  headCircumferenceClinicallyIndicated?: boolean;
   muacCm?: number | null;
   peakFlowLpm?: number | null;
 }
