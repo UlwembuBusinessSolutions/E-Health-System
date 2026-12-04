@@ -42,6 +42,21 @@ class FacilityServiceTest {
         verify(repository, never()).save(any());
     }
 
+    @Test void savesGeofenceCoordinatesAndRadiusWhenFacilityIsUpdated() {
+        UUID id = UUID.randomUUID();
+        Facility facility = new Facility("Demo Pharmacy", "DEMO-PH", FacilityType.PHARMACY);
+        when(repository.findById(id)).thenReturn(Optional.of(facility));
+        when(repository.save(facility)).thenReturn(facility);
+
+        Facility saved = service.update(id, "Demo Pharmacy", "DEMO-PH", FacilityType.PHARMACY,
+                null, null, null, null, -25.7479, 28.2293, 500);
+
+        assertEquals(-25.7479, saved.getGeofenceLatitude());
+        assertEquals(28.2293, saved.getGeofenceLongitude());
+        assertEquals(500, saved.getGeofenceRadiusMeters());
+        verify(repository).save(facility);
+    }
+
     private static Facility saved(String name, FacilityType type) {
         Facility facility = new Facility(name, name.substring(0, 3).toUpperCase(), type);
         org.springframework.test.util.ReflectionTestUtils.setField(facility, "id", UUID.randomUUID());

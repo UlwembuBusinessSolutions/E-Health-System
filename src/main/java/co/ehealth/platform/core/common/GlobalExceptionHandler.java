@@ -703,6 +703,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     // Acting for a clinic the person is not assigned to (FacilityAccess), or
     // doing to an order what only someone else may (a draft another person raised).
     @ExceptionHandler({ co.ehealth.platform.facility.FacilityAccessDeniedException.class,
+            co.ehealth.platform.facility.FacilityGeozoneDeniedException.class,
             co.ehealth.platform.pharmacy.purchasing.PurchaseOrderForbiddenException.class })
     public ResponseEntity<ApiErrorResponse> handleFacilityAccessDenied(RuntimeException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ApiErrorResponse(ex.getMessage(), null));

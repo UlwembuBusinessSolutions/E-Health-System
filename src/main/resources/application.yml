@@ -56,7 +56,7 @@ app:
     # from env in any other environment" pattern as jwt.secret above.
     secrets-key: ${ORG_SECRETS_ENCRYPTION_KEY:WOmNLAhh7uzmPJpau3OVhXehfSoaKprBtkmQEVxRA2U=}
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176,http://localhost:5178}
   platform:
     jwt-secret: ${PLATFORM_JWT_SECRET:7Ipie63gxaJcJf7E9lm5ePF8Tib6MsBxl9K4WU0lMAU=}
     access-token-ttl-minutes: 60
