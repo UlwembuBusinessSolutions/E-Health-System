@@ -77,6 +77,7 @@ interface FormState {
   weight: string;
   height: string;
   headCircumference: string;
+  headCircumferenceClinicallyIndicated: boolean;
   muac: string;
   peakFlow: string;
   urinalysis: string[]; // keys of URINALYSIS_ITEMS ticked
@@ -103,6 +104,7 @@ const EMPTY: FormState = {
   weight: "",
   height: "",
   headCircumference: "",
+  headCircumferenceClinicallyIndicated: false,
   muac: "",
   peakFlow: "",
   urinalysis: [],
@@ -153,7 +155,13 @@ const bpText = (r: TriageAssessment) => (r.systolicBp != null && r.diastolicBp !
 
 // The values a reading has, for the earlier-reading summary.
 export function readingValues(r: TriageAssessment): Array<{ label: string; value: string }> {
-  const values = COMPARED.map(({ label, unit, get }) => ({ label, value: get(r) == null ? null : `${get(r)} ${unit}` }));
+  const values = COMPARED.map(({ label, unit, get }) => {
+    const measured = get(r);
+    const finding = label === "Head circumference" ? r.additionalObservations?.headCircumferenceFinding : null;
+    const findingText = finding === "NORMAL_SIZE" ? " · Normal size"
+      : finding === "ABNORMAL_SIZE" ? " · Abnormal size" : "";
+    return { label, value: measured == null ? null : `${measured} ${unit}${findingText}` };
+  });
   const bp = bpText(r);
   if (bp) values.splice(3, 0, { label: "Blood pressure", value: `${bp} mmHg` });
   return values.filter((v): v is { label: string; value: string } => v.value != null);
@@ -536,6 +544,7 @@ function VitalsForm({
     roomId: visit.consultationRoomId ?? "",
     allergies: previous?.allergyStatus ? ALLERGY_FROM_STATUS[previous.allergyStatus] : "",
     allergyList: previous?.allergyStatus === "KNOWN" ? previous.allergies ?? "" : "",
+    headCircumferenceClinicallyIndicated: previous?.additionalObservations?.headCircumferenceClinicallyIndicated ?? false,
     pregnancyTest: carriedPregnancy ?? "",
     pregnancyWeeks:
       carriedPregnancy === "POSITIVE" && previous?.additionalObservations?.pregnancyWeeks != null
@@ -595,7 +604,8 @@ function VitalsForm({
     glucoseMmolL: optional(form.glucose) ?? null,
     weightKg: optional(form.weight) ?? null,
     heightCm: optional(form.height) ?? null,
-    headCircumferenceCm: show.childGrowth ? optional(form.headCircumference) ?? null : null,
+    headCircumferenceCm: (age.months < 24 || form.headCircumferenceClinicallyIndicated) ? optional(form.headCircumference) ?? null : null,
+    headCircumferenceClinicallyIndicated: age.months >= 24 && form.headCircumferenceClinicallyIndicated && Number.isFinite(optional(form.headCircumference)),
     muacCm: show.childGrowth ? optional(form.muac) ?? null : null,
     peakFlowLpm: show.adultMeasures ? optional(form.peakFlow) ?? null : null,
     pregnancyTest: show.pregnancy && form.pregnancyTest ? form.pregnancyTest : null,
@@ -607,7 +617,7 @@ function VitalsForm({
   };
   const anyMeasurement =
     Number.isFinite(tempC) || Number.isFinite(num(form.respiration)) || Number.isFinite(num(form.pulse)) || !!bp ||
-    Object.entries(observations).some(([, v]) => v != null && v !== "");
+    Object.entries(observations).some(([, v]) => v != null && v !== "" && v !== false);
   const firstError = !anyMeasurement ? "Enter at least one vital sign." : Object.values(errors).find(Boolean);
 
   const save = useMutation({
@@ -729,8 +739,17 @@ function VitalsForm({
             <NumberField id="vt-bmi" label="Body mass index" unit="kg/m²" value={bmi == null ? "" : String(bmi)} readOnly placeholder="From weight and height" finding={findings.bmi} />
           )}
           {show.adultMeasures && <NumberField id="vt-peak-flow" label="Peak flow" unit="L/min" value={form.peakFlow} onChange={set("peakFlow")} earlier={was(previous?.additionalObservations?.peakFlowLpm, num(form.peakFlow), "L/min")} />}
-          {show.childGrowth && (
-            <NumberField id="vt-head" label="Head circumference" unit="cm" value={form.headCircumference} onChange={set("headCircumference")} finding={findings.head} earlier={was(previous?.additionalObservations?.headCircumferenceCm, num(form.headCircumference), "cm")} />
+          {age.months >= 24 && (
+            <label className="flex items-start gap-2 text-[13px] text-text-secondary">
+              <input type="checkbox" checked={form.headCircumferenceClinicallyIndicated} onChange={(e) => set("headCircumferenceClinicallyIndicated")(e.target.checked)} className="mt-0.5 size-4" />
+              Head circumference is clinically indicated
+            </label>
+          )}
+          {(age.months < 24 || form.headCircumferenceClinicallyIndicated) && (
+            <div>
+              <NumberField id="vt-head" label="Head circumference" unit="cm" value={form.headCircumference} onChange={set("headCircumference")} finding={findings.head} earlier={was(previous?.additionalObservations?.headCircumferenceCm, num(form.headCircumference), "cm")} />
+              <p className="mt-1 text-[12px] text-text-secondary">{age.months < 24 ? "Routine measurement for children under 24 months." : "Recorded because it was marked clinically indicated."}</p>
+            </div>
           )}
           {show.childGrowth && (
             <NumberField id="vt-muac" label="MUAC (mid-upper arm)" unit="cm" value={form.muac} onChange={set("muac")} finding={findings.muac} earlier={was(previous?.additionalObservations?.muacCm, num(form.muac), "cm")} />

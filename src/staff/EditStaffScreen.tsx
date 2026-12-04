@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   Camera,
   CheckCircle2,
+  Clock3,
   FileText,
   Loader2,
   Paperclip,
@@ -33,6 +34,9 @@ import { Button } from "@/shared/components/Button";
 import { Card } from "@/shared/components/Card";
 import { FormRow } from "@/shared/components/FormRow";
 import { FingerprintsCard } from "@/shared/fingerprint/FingerprintsCard";
+import { getFacilities, getManagedFacilities } from "@/shared/api/facilities";
+import { getStaffFacilityIds, updateStaffFacilities, getStaffFacilityOverrides, grantStaffFacilityOverride,
+  revokeStaffFacilityOverride } from "@/shared/api/staff";
 
 // Same "bytes -> KB/MB" and "ISO -> relative day" formatting as
 // PatientDetailPage's own document card — kept as its own small copy here
@@ -63,11 +67,53 @@ export function EditStaffScreen() {
   const queryClient = useQueryClient();
   const [formError, setFormError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [facilityIdsDraft, setFacilityIdsDraft] = useState<string[] | null>(null);
+  const [geozoneCodesDraft, setGeozoneCodesDraft] = useState<string[] | null>(null);
+  const [overrideFacilityId, setOverrideFacilityId] = useState("");
+  const [overrideReason, setOverrideReason] = useState("");
+  const [overrideDuration, setOverrideDuration] = useState(120);
 
   const staffQuery = useQuery({
     queryKey: ["staff", staffId],
     queryFn: () => getStaffDetail(staffId ?? ""),
     enabled: !!staffId,
+  });
+  const facilitiesQuery = useQuery({ queryKey: ["facilities"], queryFn: getFacilities });
+  const managedFacilitiesQuery = useQuery({ queryKey: ["staff-assignment-facility-options"], queryFn: getManagedFacilities });
+  const assignmentsQuery = useQuery({
+    queryKey: ["staff", staffId, "facilities"],
+    queryFn: () => getStaffFacilityIds(staffId ?? ""),
+    enabled: !!staffId,
+  });
+  const facilityAssignmentsMutation = useMutation({
+    mutationFn: (assignments: { facilityIds: string[]; geozoneCodes: string[] }) => updateStaffFacilities(staffId ?? "", assignments.facilityIds, assignments.geozoneCodes),
+    onSuccess: (assignments) => {
+      setFacilityIdsDraft(assignments.facilityIds);
+      setGeozoneCodesDraft(assignments.geozoneCodes);
+      void queryClient.invalidateQueries({ queryKey: ["staff", staffId, "facilities"] });
+      void queryClient.invalidateQueries({ queryKey: ["staff"] });
+    },
+    onError: (error) => setFormError(error instanceof ApiError ? error.message : "Couldn't update facility assignments."),
+  });
+  const overridesKey = ["staff", staffId, "facility-overrides"];
+  const overridesQuery = useQuery({
+    queryKey: overridesKey,
+    queryFn: () => getStaffFacilityOverrides(staffId ?? ""),
+    enabled: !!staffId,
+  });
+  const grantOverrideMutation = useMutation({
+    mutationFn: () => grantStaffFacilityOverride(staffId ?? "", {
+      facilityId: overrideFacilityId, reason: overrideReason.trim(), durationMinutes: overrideDuration,
+    }),
+    onSuccess: () => {
+      setOverrideFacilityId("");
+      setOverrideReason("");
+      void queryClient.invalidateQueries({ queryKey: overridesKey });
+    },
+  });
+  const revokeOverrideMutation = useMutation({
+    mutationFn: (overrideId: string) => revokeStaffFacilityOverride(staffId ?? "", overrideId),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: overridesKey }),
   });
 
   const {
@@ -386,6 +432,155 @@ export function EditStaffScreen() {
           </>
         )}
       </Card>
+
+      {staffQuery.data && (
+        <Card className="p-6 sm:p-8">
+          <h2 className="mb-1 text-[16px] font-semibold text-text-primary">Assigned facilities</h2>
+          <p className="mb-4 text-[13.5px] text-text-secondary">
+            This staff member can view and work with facility records only at selected locations. Organization administrators can grant reasoned temporary cover for another clinic.
+          </p>
+          {assignmentsQuery.isLoading || managedFacilitiesQuery.isLoading ? (
+            <p className="text-sm text-text-secondary">Loading facility assignments…</p>
+          ) : (
+            <>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(managedFacilitiesQuery.data ?? []).map((facility) => {
+                  const selected = facilityIdsDraft ?? assignmentsQuery.data?.facilityIds ?? [];
+                  return (
+                    <label key={facility.id} className="flex items-center gap-2 text-sm text-text-primary">
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(facility.id)}
+                        disabled={facility.id === staffQuery.data?.facilityId || (!facility.active && !selected.includes(facility.id))}
+                        onChange={() => {
+                          const current = facilityIdsDraft ?? assignmentsQuery.data?.facilityIds ?? [];
+                          setFacilityIdsDraft(current.includes(facility.id)
+                            ? current.filter((id) => id !== facility.id)
+                            : [...current, facility.id]);
+                        }}
+                      />
+                      {facility.name}{facility.id === staffQuery.data?.facilityId ? " (home facility)" : !facility.active ? " (inactive — remove to end access)" : ""}
+                    </label>
+                  );
+                })}
+              </div>
+              {Array.from(new Set((managedFacilitiesQuery.data ?? []).filter(facility => facility.active).map(facility => facility.geozoneCode).filter((code): code is string => !!code))).length > 0 && (
+                <fieldset className="mt-5 rounded-lg border border-border-subtle p-4">
+                  <legend className="px-1 text-[13px] font-medium text-text-primary">Assigned geozones</legend>
+                  <p className="mb-3 text-xs text-text-secondary">A geozone assignment grants access to every active facility using that group code.</p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {Array.from(new Set((managedFacilitiesQuery.data ?? []).filter(facility => facility.active).map(facility => facility.geozoneCode).filter((code): code is string => !!code))).map(code => {
+                      const selected = geozoneCodesDraft ?? assignmentsQuery.data?.geozoneCodes ?? [];
+                      return <label key={code} className="flex items-center gap-2 text-sm text-text-primary">
+                        <input type="checkbox" checked={selected.includes(code)} onChange={event => {
+                          const checked = event.currentTarget.checked;
+                          setGeozoneCodesDraft(current => {
+                          const currentCodes = current ?? assignmentsQuery.data?.geozoneCodes ?? [];
+                          return checked ? [...currentCodes, code] : currentCodes.filter(item => item !== code);
+                        });
+                        }} />
+                        {code}
+                      </label>;
+                    })}
+                  </div>
+                </fieldset>
+              )}
+              {facilityAssignmentsMutation.isError && (
+                <p role="alert" className="mt-3 text-sm text-danger-600">
+                  {facilityAssignmentsMutation.error instanceof ApiError ? facilityAssignmentsMutation.error.message : "Couldn't save facility assignments."}
+                </p>
+              )}
+              <div className="mt-5 flex items-center gap-3">
+                <Button
+                  loading={facilityAssignmentsMutation.isPending}
+                  disabled={(facilityIdsDraft ?? assignmentsQuery.data?.facilityIds ?? []).slice().sort().join("|") === (assignmentsQuery.data?.facilityIds ?? []).slice().sort().join("|")
+                      && (geozoneCodesDraft ?? assignmentsQuery.data?.geozoneCodes ?? []).slice().sort().join("|") === (assignmentsQuery.data?.geozoneCodes ?? []).slice().sort().join("|")}
+                  onClick={() => facilityAssignmentsMutation.mutate({
+                    facilityIds: facilityIdsDraft ?? assignmentsQuery.data?.facilityIds ?? [],
+                    geozoneCodes: geozoneCodesDraft ?? assignmentsQuery.data?.geozoneCodes ?? [],
+                  })}
+                >Save facility assignments</Button>
+                {facilityAssignmentsMutation.isSuccess && <span className="text-sm text-text-secondary">Assignments saved.</span>}
+              </div>
+            </>
+          )}
+        </Card>
+      )}
+
+      {staffQuery.data && (
+        <Card className="p-6 sm:p-8">
+          <div className="mb-1 flex items-center gap-2">
+            <Clock3 className="size-4 text-text-secondary" aria-hidden />
+            <h2 className="text-[16px] font-semibold text-text-primary">Temporary facility cover</h2>
+          </div>
+          <p className="mb-5 text-[13.5px] text-text-secondary">
+            Grant this staff member access to another clinic for a stated reason. It expires automatically within 8 hours and does not change permanent assignments. Grants, use and revocation are audited.
+          </p>
+          {facilitiesQuery.isLoading || assignmentsQuery.isLoading ? (
+            <p className="text-sm text-text-secondary">Loading facilities…</p>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-text-primary">
+                Cover facility
+                <select value={overrideFacilityId} onChange={event => setOverrideFacilityId(event.target.value)}
+                  className="h-10 rounded-lg border border-border-strong bg-surface-base px-3 text-[13.5px] font-normal">
+                  <option value="">Select a facility</option>
+                  {(facilitiesQuery.data ?? []).filter(facility => {
+                    const facilityIds = facilityIdsDraft ?? assignmentsQuery.data?.facilityIds ?? [];
+                    const geozoneCodes = geozoneCodesDraft ?? assignmentsQuery.data?.geozoneCodes ?? [];
+                    return !facilityIds.includes(facility.id) && !(facility.geozoneCode && geozoneCodes.includes(facility.geozoneCode));
+                  })
+                    .map(facility => <option key={facility.id} value={facility.id}>{facility.name}</option>)}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-text-primary">
+                Duration
+                <select value={overrideDuration} onChange={event => setOverrideDuration(Number(event.target.value))}
+                  className="h-10 rounded-lg border border-border-strong bg-surface-base px-3 text-[13.5px] font-normal">
+                  <option value={30}>30 minutes</option><option value={60}>1 hour</option><option value={120}>2 hours</option>
+                  <option value={240}>4 hours</option><option value={480}>8 hours</option>
+                </select>
+              </label>
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-text-primary sm:col-span-2">
+                Reason (required)
+                <textarea value={overrideReason} onChange={event => setOverrideReason(event.target.value)}
+                  minLength={10} maxLength={500} rows={3} placeholder="For example: covering the evening shift at the neighbouring clinic"
+                  className="rounded-lg border border-border-strong bg-surface-base px-3 py-2 text-[13.5px] font-normal" />
+                <span className="text-[11px] font-normal text-text-secondary">Enter 10–500 characters. {overrideReason.trim().length}/500</span>
+              </label>
+              {grantOverrideMutation.isError && <p role="alert" className="text-sm text-danger-600 sm:col-span-2">
+                {grantOverrideMutation.error instanceof ApiError ? grantOverrideMutation.error.message : "Could not grant temporary facility cover."}
+              </p>}
+              <div className="sm:col-span-2">
+                <Button loading={grantOverrideMutation.isPending}
+                  disabled={!overrideFacilityId || overrideReason.trim().length < 10 || overrideReason.trim().length > 500}
+                  onClick={() => grantOverrideMutation.mutate()}>Grant temporary access</Button>
+              </div>
+            </div>
+          )}
+
+          <div className="mt-6 border-t border-border-subtle pt-5">
+            <h3 className="mb-3 text-[14px] font-semibold text-text-primary">Active temporary access</h3>
+            {overridesQuery.isLoading ? <p className="text-sm text-text-secondary">Loading temporary access…</p>
+              : overridesQuery.isError ? <p role="alert" className="text-sm text-danger-600">Temporary access could not be loaded.</p>
+                : (overridesQuery.data ?? []).length === 0 ? <p className="text-sm text-text-secondary">No active temporary access.</p>
+                  : <ul className="space-y-3">{overridesQuery.data?.map(override => (
+                    <li key={override.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border-subtle p-3">
+                      <div className="min-w-0 text-[13px]">
+                        <p className="font-medium text-text-primary">{facilitiesQuery.data?.find(facility => facility.id === override.facilityId)?.name ?? "Facility"}</p>
+                        <p className="mt-0.5 text-text-secondary">{override.reason}</p>
+                        <p className="mt-0.5 text-[12px] text-text-secondary">Expires {new Date(override.expiresAt).toLocaleString()}</p>
+                      </div>
+                      <Button variant="secondary" loading={revokeOverrideMutation.isPending}
+                        onClick={() => revokeOverrideMutation.mutate(override.id)}>Revoke access</Button>
+                    </li>
+                  ))}</ul>}
+            {revokeOverrideMutation.isError && <p role="alert" className="mt-3 text-sm text-danger-600">
+              {revokeOverrideMutation.error instanceof ApiError ? revokeOverrideMutation.error.message : "Could not revoke temporary access."}
+            </p>}
+          </div>
+        </Card>
+      )}
 
       {staffQuery.data && (
         <Card className="p-6 sm:p-8">

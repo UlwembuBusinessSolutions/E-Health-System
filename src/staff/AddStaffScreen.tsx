@@ -46,6 +46,8 @@ export function AddStaffScreen() {
   const [checkingField, setCheckingField] = useState<UniqueField | null>(null);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [fingerprintDraft, setFingerprintDraft] = useState<FingerprintDraft>(EMPTY_DRAFT);
+  const [additionalFacilityIds, setAdditionalFacilityIds] = useState<string[]>([]);
+  const [additionalGeozoneCodes, setAdditionalGeozoneCodes] = useState<string[]>([]);
   const fingerprints = useFingerprintFollowUp();
 
   const facilitiesQuery = useQuery({ queryKey: ["facilities"], queryFn: getFacilities });
@@ -56,6 +58,7 @@ export function AddStaffScreen() {
     handleSubmit,
     trigger,
     getValues,
+    watch,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<CreateStaffValues>({
@@ -89,6 +92,7 @@ export function AddStaffScreen() {
       confirmTemporaryPassword: "",
     },
   });
+  const homeFacilityId = watch("facilityId");
 
   const mutation = useMutation({
     mutationFn: createStaff,
@@ -138,6 +142,8 @@ export function AddStaffScreen() {
         employmentStartDate: values.employmentStartDate || undefined,
         employmentType: (values.employmentType || undefined) as EmploymentType | undefined,
         facilityId: values.facilityId,
+        additionalFacilityIds: additionalFacilityIds.filter((id) => id !== values.facilityId),
+        additionalGeozoneCodes,
         department: values.department || undefined,
         designation: values.designation || undefined,
         roleId: values.roleId,
@@ -417,6 +423,48 @@ export function AddStaffScreen() {
                   {...register("roleId")}
                 />
               </FormRow>
+
+              {(facilitiesQuery.data?.length ?? 0) > 1 && (
+                <fieldset className="mb-5 rounded-lg border border-border-strong p-4">
+                  <legend className="px-1 text-[13px] font-medium text-text-primary">Additional assigned facilities</legend>
+                  <p className="mb-3 text-xs text-text-muted">The staff member can access records and work only at their home facility and the facilities selected here.</p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {(facilitiesQuery.data ?? []).filter((facility) => facility.id !== homeFacilityId).map((facility) => (
+                      <label key={facility.id} className="flex items-center gap-2 text-sm text-text-primary">
+                        <input
+                          type="checkbox"
+                          checked={additionalFacilityIds.includes(facility.id)}
+                          onChange={(event) => {
+                            const checked = event.currentTarget.checked;
+                            setAdditionalFacilityIds(checked
+                              ? [...additionalFacilityIds, facility.id]
+                              : additionalFacilityIds.filter((id) => id !== facility.id));
+                          }}
+                        />
+                        {facility.name}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+
+              {Array.from(new Set((facilitiesQuery.data ?? []).map(facility => facility.geozoneCode).filter((code): code is string => !!code))).length > 0 && (
+                <fieldset className="mb-5 rounded-lg border border-border-strong p-4">
+                  <legend className="px-1 text-[13px] font-medium text-text-primary">Additional assigned geozones</legend>
+                  <p className="mb-3 text-xs text-text-muted">Assign a whole service area to let this staff member work at every active facility sharing that geozone code.</p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {Array.from(new Set((facilitiesQuery.data ?? []).map(facility => facility.geozoneCode).filter((code): code is string => !!code))).map(code => (
+                      <label key={code} className="flex items-center gap-2 text-sm text-text-primary">
+                        <input type="checkbox" checked={additionalGeozoneCodes.includes(code)} onChange={event => {
+                          const checked = event.currentTarget.checked;
+                          setAdditionalGeozoneCodes(current => checked ? [...current, code] : current.filter(item => item !== code));
+                        }} />
+                        {code}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
 
               <FormRow>
                 <Input label="Department" placeholder="Outpatients" error={errors.department?.message} {...register("department")} />

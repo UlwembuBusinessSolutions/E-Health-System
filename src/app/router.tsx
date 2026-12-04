@@ -1,93 +1,92 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { FindOrganizationScreen } from "@/auth/FindOrganizationScreen";
-import { LoginScreen } from "@/auth/LoginScreen";
-import { ForgotPasswordScreen } from "@/auth/ForgotPasswordScreen";
-import { SsoCallbackPage } from "@/auth/SsoCallbackPage";
-import { RequireAuth } from "@/auth/RequireAuth";
-import { RequireRole } from "@/auth/RequireRole";
-import { AddStaffScreen } from "@/staff/AddStaffScreen";
-import { EditStaffScreen } from "@/staff/EditStaffScreen";
-import { StaffListPage } from "@/staff/StaffListPage";
-import { PatientSearchPage } from "@/patient/PatientSearchPage";
-import { AddNewPatientPage } from "@/patient/AddNewPatientPage";
-import { AddNewVisitPage } from "@/patient/AddNewVisitPage";
-import { PatientsVisitsPage } from "@/patient/PatientsVisitsPage";
-import { PatientDetailPage } from "@/patient/PatientDetailPage";
-import { QueuePage } from "@/queue/QueuePage";
-import { ReceptionLayout } from "@/reception/ReceptionLayout";
-import { ManualTokenPage } from "@/reception/ManualTokenPage";
-import { VitalsPage } from "@/clinical/VitalsPage";
-import { PatientCarePage } from "@/clinical/patient-care/PatientCarePage";
-import { MedicinesAllergiesPage } from "@/clinical/reference/MedicinesAllergiesPage";
-import { GeneratePrescriptionPage } from "@/clinical/prescribe/GeneratePrescriptionPage";
-import { PrescriptionLabelsPrintPage } from "@/clinical/prescribe/MedicineLabel";
-import { VitalsPrintPage } from "@/patient/VitalsPrintPage";
-import { ProgressNotesPrintPage } from "@/clinical/patient-care/ProgressNotes";
-import { OrganizationSettingsPage } from "@/settings/OrganizationSettingsPage";
-import { AuditTrailPage } from "@/audit/AuditTrailPage";
-import { AppointmentsPage } from "@/appointments/AppointmentsPage";
-import { PatientLoginScreen } from "@/patient-portal/PatientLoginScreen";
-import { PatientForgotPasswordScreen } from "@/patient-portal/PatientForgotPasswordScreen";
-import { PatientRegisterScreen } from "@/patient-portal/PatientRegisterScreen";
-import { PatientPortalPage } from "@/patient-portal/PatientPortalPage";
-import { PatientBookingPage } from "@/patient-portal/PatientBookingPage";
-import { RequirePatientPortalAuth } from "@/patient-portal/RequirePatientPortalAuth";
-import { TenantHomePage } from "@/tenant-site/TenantHomePage";
-import { AppShell } from "./AppShell";
-import {
-  AddProductPage,
-  CatalogueListPage,
-  CatalogueListsPage,
-  ProductEditorPage,
-  DispensingQueuePage,
-  DispensingListPage,
-  DispenseOrderPage,
-  LedgerPage,
-  ImportPage,
-  OpeningStockPage,
-  PharmacyLayout,
-  PharmacyOverviewPage,
-  PrescriptionPrintPage,
-  ReceiveStockPage,
-  ReorderPage,
-  ScheduleRegisterPage,
-  StockCountPage,
-  StockPage,
-  SuppliersPage,
-  SupplierFormPage,
-  SupplierViewPage,
-  DemandersPage,
-  DemanderFormPage,
-  DemanderViewPage,
-  CostCentresPage,
-  RequisitionsPage,
-  RequisitionFormPage,
-  RequisitionDetailPage,
-  IssueRequisitionPage,
-  PurchaseOrdersPage,
-  PurchaseOrderFormPage,
-  PurchaseOrderDetailPage,
-  ReceiveOrdersPage,
-  ReceiveDeliveryPage,
-  GrnPage,
-  WithPageLoading,
-} from "./pharmacyPages";
-import { DashboardPage } from "./DashboardPage";
-import { PlatformRoot } from "@/platform/PlatformRoot";
-import { PlatformLoginScreen } from "@/platform/PlatformLoginScreen";
-import { RequirePlatformAuth } from "@/platform/RequirePlatformAuth";
-import { PlatformShell } from "@/platform/components/PlatformShell";
-import { OverviewPage } from "@/platform/OverviewPage";
-import { OrganizationsPage } from "@/platform/OrganizationsPage";
-import { OrganizationDetailPage } from "@/platform/OrganizationDetailPage";
-import { OrganizationRolePermissionsPage } from "@/platform/OrganizationRolePermissionsPage";
-import { ProvisionOrganizationScreen } from "@/platform/ProvisionOrganizationScreen";
-import { AddOrganizationAdminScreen } from "@/platform/AddOrganizationAdminScreen";
-import { AddClinicScreen } from "@/platform/AddClinicScreen";
-import { UsersPage } from "@/platform/UsersPage";
-import { CreateOperatorScreen } from "@/platform/CreateOperatorScreen";
-import { AuditPage } from "@/platform/AuditPage";
-import { ModuleEntitlementMatrixPage } from "@/platform/ModuleEntitlementMatrixPage";
+const FindOrganizationScreen = lazy(() => import("@/auth/FindOrganizationScreen").then((module) => ({ default: module.FindOrganizationScreen })));
+const LoginScreen = lazy(() => import("@/auth/LoginScreen").then((module) => ({ default: module.LoginScreen })));
+const ForgotPasswordScreen = lazy(() => import("@/auth/ForgotPasswordScreen").then((module) => ({ default: module.ForgotPasswordScreen })));
+const SsoCallbackPage = lazy(() => import("@/auth/SsoCallbackPage").then((module) => ({ default: module.SsoCallbackPage })));
+const RequireAuth = lazy(() => import("@/auth/RequireAuth").then((module) => ({ default: module.RequireAuth })));
+const RequireRole = lazy(() => import("@/auth/RequireRole").then((module) => ({ default: module.RequireRole })));
+const AddStaffScreen = lazy(() => import("@/staff/AddStaffScreen").then((module) => ({ default: module.AddStaffScreen })));
+const EditStaffScreen = lazy(() => import("@/staff/EditStaffScreen").then((module) => ({ default: module.EditStaffScreen })));
+const StaffListPage = lazy(() => import("@/staff/StaffListPage").then((module) => ({ default: module.StaffListPage })));
+const PatientSearchPage = lazy(() => import("@/patient/PatientSearchPage").then((module) => ({ default: module.PatientSearchPage })));
+const AddNewPatientPage = lazy(() => import("@/patient/AddNewPatientPage").then((module) => ({ default: module.AddNewPatientPage })));
+const AddNewVisitPage = lazy(() => import("@/patient/AddNewVisitPage").then((module) => ({ default: module.AddNewVisitPage })));
+const PatientsVisitsPage = lazy(() => import("@/patient/PatientsVisitsPage").then((module) => ({ default: module.PatientsVisitsPage })));
+const PatientDetailPage = lazy(() => import("@/patient/PatientDetailPage").then((module) => ({ default: module.PatientDetailPage })));
+const QueuePage = lazy(() => import("@/queue/QueuePage").then((module) => ({ default: module.QueuePage })));
+const ReceptionLayout = lazy(() => import("@/reception/ReceptionLayout").then((module) => ({ default: module.ReceptionLayout })));
+const ManualTokenPage = lazy(() => import("@/reception/ManualTokenPage").then((module) => ({ default: module.ManualTokenPage })));
+const VitalsPage = lazy(() => import("@/clinical/VitalsPage").then((module) => ({ default: module.VitalsPage })));
+const PatientCarePage = lazy(() => import("@/clinical/patient-care/PatientCarePage").then((module) => ({ default: module.PatientCarePage })));
+const MedicinesAllergiesPage = lazy(() => import("@/clinical/reference/MedicinesAllergiesPage").then((module) => ({ default: module.MedicinesAllergiesPage })));
+const GeneratePrescriptionPage = lazy(() => import("@/clinical/prescribe/GeneratePrescriptionPage").then((module) => ({ default: module.GeneratePrescriptionPage })));
+const PrescriptionLabelsPrintPage = lazy(() => import("@/clinical/prescribe/MedicineLabel").then((module) => ({ default: module.PrescriptionLabelsPrintPage })));
+const VitalsPrintPage = lazy(() => import("@/patient/VitalsPrintPage").then((module) => ({ default: module.VitalsPrintPage })));
+const ProgressNotesPrintPage = lazy(() => import("@/clinical/patient-care/ProgressNotes").then((module) => ({ default: module.ProgressNotesPrintPage })));
+const OrganizationSettingsPage = lazy(() => import("@/settings/OrganizationSettingsPage").then((module) => ({ default: module.OrganizationSettingsPage })));
+const AuditTrailPage = lazy(() => import("@/audit/AuditTrailPage").then((module) => ({ default: module.AuditTrailPage })));
+const AppointmentsPage = lazy(() => import("@/appointments/AppointmentsPage").then((module) => ({ default: module.AppointmentsPage })));
+const PatientLoginScreen = lazy(() => import("@/patient-portal/PatientLoginScreen").then((module) => ({ default: module.PatientLoginScreen })));
+const PatientForgotPasswordScreen = lazy(() => import("@/patient-portal/PatientForgotPasswordScreen").then((module) => ({ default: module.PatientForgotPasswordScreen })));
+const PatientRegisterScreen = lazy(() => import("@/patient-portal/PatientRegisterScreen").then((module) => ({ default: module.PatientRegisterScreen })));
+const PatientPortalPage = lazy(() => import("@/patient-portal/PatientPortalPage").then((module) => ({ default: module.PatientPortalPage })));
+const PatientBookingPage = lazy(() => import("@/patient-portal/PatientBookingPage").then((module) => ({ default: module.PatientBookingPage })));
+const RequirePatientPortalAuth = lazy(() => import("@/patient-portal/RequirePatientPortalAuth").then((module) => ({ default: module.RequirePatientPortalAuth })));
+const TenantHomePage = lazy(() => import("@/tenant-site/TenantHomePage").then((module) => ({ default: module.TenantHomePage })));
+const AppShell = lazy(() => import("./AppShell").then((module) => ({ default: module.AppShell })));
+const AddProductPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.AddProductPage })));
+const CatalogueListPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.CatalogueListPage })));
+const CatalogueListsPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.CatalogueListsPage })));
+const ProductEditorPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.ProductEditorPage })));
+const DispensingQueuePage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.DispensingQueuePage })));
+const DispensingListPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.DispensingListPage })));
+const DispenseOrderPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.DispenseOrderPage })));
+const LedgerPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.LedgerPage })));
+const ImportPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.ImportPage })));
+const OpeningStockPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.OpeningStockPage })));
+const PharmacyLayout = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.PharmacyLayout })));
+const PharmacyOverviewPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.PharmacyOverviewPage })));
+const PrescriptionPrintPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.PrescriptionPrintPage })));
+const ReceiveStockPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.ReceiveStockPage })));
+const ReorderPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.ReorderPage })));
+const ScheduleRegisterPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.ScheduleRegisterPage })));
+const StockCountPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.StockCountPage })));
+const StockPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.StockPage })));
+const SuppliersPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.SuppliersPage })));
+const SupplierFormPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.SupplierFormPage })));
+const SupplierViewPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.SupplierViewPage })));
+const DemandersPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.DemandersPage })));
+const DemanderFormPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.DemanderFormPage })));
+const DemanderViewPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.DemanderViewPage })));
+const CostCentresPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.CostCentresPage })));
+const RequisitionsPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.RequisitionsPage })));
+const RequisitionFormPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.RequisitionFormPage })));
+const RequisitionDetailPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.RequisitionDetailPage })));
+const IssueRequisitionPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.IssueRequisitionPage })));
+const PurchaseOrdersPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.PurchaseOrdersPage })));
+const PurchaseOrderFormPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.PurchaseOrderFormPage })));
+const PurchaseOrderDetailPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.PurchaseOrderDetailPage })));
+const ReceiveOrdersPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.ReceiveOrdersPage })));
+const ReceiveDeliveryPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.ReceiveDeliveryPage })));
+const GrnPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.GrnPage })));
+const WithPageLoading = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.WithPageLoading })));
+const DashboardPage = lazy(() => import("./DashboardPage").then((module) => ({ default: module.DashboardPage })));
+const PlatformRoot = lazy(() => import("@/platform/PlatformRoot").then((module) => ({ default: module.PlatformRoot })));
+const PlatformLoginScreen = lazy(() => import("@/platform/PlatformLoginScreen").then((module) => ({ default: module.PlatformLoginScreen })));
+const RequirePlatformAuth = lazy(() => import("@/platform/RequirePlatformAuth").then((module) => ({ default: module.RequirePlatformAuth })));
+const PlatformShell = lazy(() => import("@/platform/components/PlatformShell").then((module) => ({ default: module.PlatformShell })));
+const OverviewPage = lazy(() => import("@/platform/OverviewPage").then((module) => ({ default: module.OverviewPage })));
+const OrganizationsPage = lazy(() => import("@/platform/OrganizationsPage").then((module) => ({ default: module.OrganizationsPage })));
+const OrganizationDetailPage = lazy(() => import("@/platform/OrganizationDetailPage").then((module) => ({ default: module.OrganizationDetailPage })));
+const OrganizationRolePermissionsPage = lazy(() => import("@/platform/OrganizationRolePermissionsPage").then((module) => ({ default: module.OrganizationRolePermissionsPage })));
+const ProvisionOrganizationScreen = lazy(() => import("@/platform/ProvisionOrganizationScreen").then((module) => ({ default: module.ProvisionOrganizationScreen })));
+const AddOrganizationAdminScreen = lazy(() => import("@/platform/AddOrganizationAdminScreen").then((module) => ({ default: module.AddOrganizationAdminScreen })));
+const AddClinicScreen = lazy(() => import("@/platform/AddClinicScreen").then((module) => ({ default: module.AddClinicScreen })));
+const UsersPage = lazy(() => import("@/platform/UsersPage").then((module) => ({ default: module.UsersPage })));
+const CreateOperatorScreen = lazy(() => import("@/platform/CreateOperatorScreen").then((module) => ({ default: module.CreateOperatorScreen })));
+const AuditPage = lazy(() => import("@/platform/AuditPage").then((module) => ({ default: module.AuditPage })));
+const ModuleEntitlementMatrixPage = lazy(() => import("@/platform/ModuleEntitlementMatrixPage").then((module) => ({ default: module.ModuleEntitlementMatrixPage })));
 
 // A moved page's old address: same query string (?fromToken=) and the same
 // navigation state (the Sync page's "correct & resend" values) as the link had.
@@ -98,7 +97,8 @@ function RedirectKeepingState({ to }: { to: string }) {
 
 export function AppRouter() {
   return (
-    <Routes>
+    <Suspense fallback={<div className="p-6 text-sm text-slate-500" role="status">Loading page…</div>}>
+      <Routes>
       {/* No tenant slug here — this is the gate a bare/bookmarked /login
           lands on, which exists only to redirect into /org/:tenantSlug/login
           once someone types their organisation. Real sign-in never happens
@@ -317,5 +317,6 @@ export function AppRouter() {
       <Route path="/" element={<Navigate to="/login" replace />} />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
+    </Suspense>
   );
 }
