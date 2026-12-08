@@ -27,6 +27,7 @@ class PharmacyReceiptLineValidatorTest {
     private final PharmacyProduct amoxicillin = PharmacyTestData.lotTrackedProduct("AMOX500", "Amoxicillin 500mg");
     private final PharmacyProduct insulin = PharmacyTestData.coldChainProduct("INS100", "Insulin 100 IU/ml");
     private final PharmacyProduct glucometer = PharmacyTestData.serialProduct("GLU1", "Glucometer");
+    private final PharmacyProduct quantityOnly = PharmacyTestData.quantityOnlyProduct("GAUZE", "Gauze");
 
     private ReceiveLineCommand line(PharmacyProduct product, LocalDate expiry, ExpiryPrecision precision,
                                     Integer quantity, List<String> serials, BigDecimal temperature,
@@ -61,6 +62,19 @@ class PharmacyReceiptLineValidatorTest {
     @Test
     void expiryDateIsRequiredForExpiryTrackedProducts() {
         assertThrows(MissingExpiryException.class, () -> validator.validate(amoxicillin, plainLine(amoxicillin, null)));
+    }
+
+    @Test
+    void everyNonSerialReceiptRequiresBatchAndExpiryEvenForQuantityOnlyProducts() {
+        var missingBatch = new ReceiveLineCommand(quantityOnly.getId(), null, null, TODAY.plusDays(90),
+                ExpiryPrecision.DAY, null, null, 30, null, null, null, null);
+        var missingExpiry = new ReceiveLineCommand(quantityOnly.getId(), null, "LOT1", null,
+                null, null, null, 30, null, null, null, null);
+
+        var batchError = assertThrows(PharmacyValidationException.class,
+                () -> validator.validate(quantityOnly, missingBatch));
+        assertTrue(batchError.getMessage().contains("batch number"));
+        assertThrows(MissingExpiryException.class, () -> validator.validate(quantityOnly, missingExpiry));
     }
 
     @Test

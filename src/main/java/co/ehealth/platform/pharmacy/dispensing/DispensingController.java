@@ -153,6 +153,13 @@ public class DispensingController {
         return ResponseEntity.ok(Map.of("items", historyService.historyFor(patientId)));
     }
 
+    @GetMapping("/api/v1/pharmacy/batches/{batchId}/dispensing-history")
+    public ResponseEntity<PatientDispensingHistoryService.BatchTracePage> batchDispensingHistory(
+            @PathVariable UUID batchId, @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int size) {
+        return ResponseEntity.ok(historyService.historyForBatch(batchId, page, size));
+    }
+
     public record ProofUploadResponse(String proofRef) {
     }
 

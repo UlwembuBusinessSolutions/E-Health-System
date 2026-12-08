@@ -72,7 +72,7 @@ public class MfaController {
     private static LoginResponse toResponse(MfaFlowService.Completed c) {
         var u = c.user();
         return new LoginResponse(c.token().token(), c.token().expiresAt().toString(),
-                new UserSummary(u.getId(), u.getEmail(), u.getFirstName(), u.getLastName()),
+                new UserSummary(u.getId(), u.getEmail(), u.getFirstName(), u.getLastName(), u.getSapcNumber()),
                 false, false, null, null, c.recoveryCodes(), c.recoveryCodesRemaining());
     }
 
