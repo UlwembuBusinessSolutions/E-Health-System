@@ -42,7 +42,7 @@ export function MobileTopBar() {
       : []),
     { to: "/app/pharmacy", label: "Pharmacy", icon: Pill, end: false },
     ...(user?.role === "ORG_ADMIN" ? [{ to: "/app/staff", label: "Staff", icon: UsersIcon, end: false }] : []),
-    { to: "/app/settings", label: "Settings", icon: Settings, end: false },
+    ...(user?.role === "ORG_ADMIN" ? [{ to: "/app/settings", label: "Settings", icon: Settings, end: false }] : []),
   ];
 
   // navigate() before logout() — see Sidebar.tsx's own why-note on why the

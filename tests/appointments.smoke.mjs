@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ headless: true, channel: 'chrome' });
+const baseUrl = process.env.BASE_URL || 'http://localhost:5173';
 let limit = 1, failBooking = false, failDiary = false;
 let patientEmail = 'sipho@example.invalid';
 const day = '2030-01-10';
@@ -57,7 +58,7 @@ try {
   const admin = await session('ORG_ADMIN');
   const settings = await admin.newPage();
   settings.on('pageerror', e => errors.push(e.message));
-  await settings.goto('http://localhost:5173/app/settings?section=appointments');
+  await settings.goto(`${baseUrl}/app/settings?section=appointments`);
   await settings.getByLabel('Daily visit limit', { exact: true }).fill('2');
   await settings.getByRole('button', { name: 'Save limit' }).click();
   await settings.getByText('Daily visit limit saved.', { exact: true }).waitFor();
@@ -71,7 +72,7 @@ try {
   const page = await reception.newPage();
   page.setDefaultTimeout(10000);
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto('http://localhost:5173/app/appointments');
+  await page.goto(`${baseUrl}/app/appointments`);
   await page.getByText('Thandi Mokoena', { exact: true }).waitFor();
   assert.equal(await page.getByRole('link', { name: 'Settings', exact: true }).count(), 0);
   await page.getByRole('button', { name: 'Book appointment', exact: true }).click();
@@ -165,7 +166,7 @@ try {
   await page.getByRole('button', { name: 'Close booking form', exact: true }).click();
   const doctor = await session('Doctor');
   const view = await doctor.newPage();
-  await view.goto('http://localhost:5173/app/appointments');
+  await view.goto(`${baseUrl}/app/appointments`);
   await view.getByText('No appointments for this date').waitFor();
   assert.equal(await view.getByLabel('Assigned to', { exact: true }).inputValue(), 'Lerato Molefe · Doctor');
   await view.getByRole('button', { name: 'Clear filters' }).click();
