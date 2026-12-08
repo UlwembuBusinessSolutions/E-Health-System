@@ -15,6 +15,13 @@ const AddNewVisitPage = lazy(() => import("@/patient/AddNewVisitPage").then((mod
 const PatientsVisitsPage = lazy(() => import("@/patient/PatientsVisitsPage").then((module) => ({ default: module.PatientsVisitsPage })));
 const PatientDetailPage = lazy(() => import("@/patient/PatientDetailPage").then((module) => ({ default: module.PatientDetailPage })));
 const QueuePage = lazy(() => import("@/queue/QueuePage").then((module) => ({ default: module.QueuePage })));
+const TicketPrintPage = lazy(() => import("@/queue/TicketPrintPage").then((module) => ({ default: module.TicketPrintPage })));
+const VitalsIntakePage = lazy(() => import("@/queue/VitalsIntakePage").then((module) => ({ default: module.VitalsIntakePage })));
+const NotificationsPage = lazy(() => import("@/app/NotificationsPage").then((module) => ({ default: module.NotificationsPage })));
+const ReferralsPage = lazy(() => import("@/app/ReferralsPage").then((module) => ({ default: module.ReferralsPage })));
+const ReceptionPage = lazy(() => import("@/reception/ReceptionPage").then((module) => ({ default: module.ReceptionPage })));
+const SyncCenterPage = lazy(() => import("@/offline/SyncCenterPage").then((module) => ({ default: module.SyncCenterPage })));
+const OfflineRegistrationPage = lazy(() => import("@/patient/OfflineRegistrationPage").then((module) => ({ default: module.OfflineRegistrationPage })));
 const ReceptionLayout = lazy(() => import("@/reception/ReceptionLayout").then((module) => ({ default: module.ReceptionLayout })));
 const ManualTokenPage = lazy(() => import("@/reception/ManualTokenPage").then((module) => ({ default: module.ManualTokenPage })));
 const VitalsPage = lazy(() => import("@/clinical/VitalsPage").then((module) => ({ default: module.VitalsPage })));
@@ -87,6 +94,8 @@ const UsersPage = lazy(() => import("@/platform/UsersPage").then((module) => ({ 
 const CreateOperatorScreen = lazy(() => import("@/platform/CreateOperatorScreen").then((module) => ({ default: module.CreateOperatorScreen })));
 const AuditPage = lazy(() => import("@/platform/AuditPage").then((module) => ({ default: module.AuditPage })));
 const ModuleEntitlementMatrixPage = lazy(() => import("@/platform/ModuleEntitlementMatrixPage").then((module) => ({ default: module.ModuleEntitlementMatrixPage })));
+const CreateOrganizationStaffPage = lazy(() => import("@/platform/CreateOrganizationStaffPage").then((module) => ({ default: module.CreateOrganizationStaffPage })));
+const PurchasingPurchaseOrdersPage = lazy(() => import("./pharmacyPages").then((module) => ({ default: module.PurchasingPurchaseOrdersPage })));
 
 // A moved page's old address: same query string (?fromToken=) and the same
 // navigation state (the Sync page's "correct & resend" values) as the link had.
@@ -125,6 +134,14 @@ export function AppRouter() {
         }
       />
       {/* Deliberately outside AppShell — print targets. */}
+      <Route
+        path="/print/ticket/:tokenId"
+        element={
+          <RequireAuth>
+            <TicketPrintPage />
+          </RequireAuth>
+        }
+      />
       <Route
         path="/print/vitals/:assessmentId"
         element={
@@ -201,6 +218,7 @@ export function AppRouter() {
             (a redirect keeping ?fromToken= and the offline "correct & resend" state). */}
         <Route path="registration" element={<Navigate to="new-patient" replace />} />
         <Route path="registration/new-patient" element={<AddNewPatientPage />} />
+        <Route path="registration/offline-new-patient" element={<OfflineRegistrationPage />} />
         <Route path="registration/new-visit" element={<AddNewVisitPage />} />
         <Route path="registration/visits" element={<PatientsVisitsPage />} />
         <Route path="patients/new" element={<RedirectKeepingState to="/app/registration/new-patient" />} />
@@ -212,6 +230,11 @@ export function AppRouter() {
           <Route path="manual-token" element={<ManualTokenPage />} />
         </Route>
         <Route path="queue" element={<Navigate to="/app/reception/queue" replace />} />
+        <Route path="reception/dashboard" element={<ReceptionPage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="referrals" element={<ReferralsPage />} />
+        <Route path="sync" element={<SyncCenterPage />} />
+        <Route path="vitals-intake" element={<VitalsIntakePage />} />
         <Route path="appointments" element={<AppointmentsPage />} />
         {/* Clinical Services -> Vitals (Tshwane-style PHC vitals). No RequireRole —
             everyone can open it and look a visit up; only clinical staff get the
@@ -265,6 +288,7 @@ export function AppRouter() {
           <Route path="requisitions/:requisitionId/edit" element={<RequisitionFormPage />} />
           <Route path="requisitions/:requisitionId/issue" element={<IssueRequisitionPage />} />
           <Route path="purchase-orders" element={<PurchaseOrdersPage />} />
+          <Route path="purchasing" element={<PurchasingPurchaseOrdersPage />} />
           <Route path="purchase-orders/new" element={<PurchaseOrderFormPage key="new" />} />
           <Route path="purchase-orders/:orderId" element={<PurchaseOrderDetailPage />} />
           <Route path="purchase-orders/:orderId/edit" element={<PurchaseOrderFormPage />} />
@@ -272,6 +296,7 @@ export function AppRouter() {
           <Route path="receive-orders" element={<ReceiveOrdersPage />} />
           <Route path="grns/:receiptId" element={<GrnPage />} />
           <Route path="reorder" element={<ReorderPage />} />
+          <Route path="purchase-orders" element={<PurchaseOrdersPage />} />
           <Route path="ledger" element={<LedgerPage />} />
           <Route path="counts" element={<StockCountPage />} />
           <Route path="register" element={<ScheduleRegisterPage />} />
@@ -308,6 +333,7 @@ export function AppRouter() {
           <Route path="organizations/:id/roles" element={<OrganizationRolePermissionsPage />} />
           <Route path="organizations/:id/admins/new" element={<AddOrganizationAdminScreen />} />
           <Route path="organizations/:id/facilities/new" element={<AddClinicScreen />} />
+          <Route path="staff/new" element={<CreateOrganizationStaffPage />} />
           <Route path="users" element={<UsersPage />} />
           <Route path="users/new" element={<CreateOperatorScreen />} />
           <Route path="audit" element={<AuditPage />} />

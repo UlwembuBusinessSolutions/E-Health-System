@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { AuthenticatedUser } from "@/shared/api/types";
-import { clearTenantAuth, getCurrentUser, getTenantToken } from "@/shared/api/auth";
+import { clearTenantAuth, getCurrentUser, getTenantSlug, getTenantToken } from "@/shared/api/auth";
 // OFFLINE: network failures must not sign a person out; see the rehydration effect below.
 import { ApiError } from "@/shared/api/client";
 import { announceSignOut, askOpenTabsForSession, onSignedOutElsewhere } from "@/shared/api/tabSession";
+import { clearOfflineIdentity, loadOfflineIdentity, saveOfflineIdentity } from "@/offline/identity";
 
 // Auth state is client state — a dedicated context, not React Query — kept
 // separate from the idle-lock timer, which is its own local clock so a
@@ -49,12 +50,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (cancelled) return;
     }
     if (!getTenantToken()) {
+      // OFFLINE: no token. If we're offline and this device has a previous
+      // sign-in, come up with that identity so offline registration still
+      // works. It grants nothing by itself (see offline/identity.ts).
+      const cached = !navigator.onLine ? loadOfflineIdentity() : null;
+      if (cached) setUser(cached.user);
       setIsInitializing(false);
       return;
     }
     getCurrentUser()
       .then((rehydrated) => {
         if (cancelled) return;
+        saveOfflineIdentity(rehydrated, getTenantSlug()); // OFFLINE
         setUser(rehydrated);
       })
       .catch((error) => {
@@ -85,9 +92,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       isInitializing,
-      setUser: (next: AuthenticatedUser | null) => setUser(next),
+      setUser: (next: AuthenticatedUser | null) => {
+        if (next) saveOfflineIdentity(next, getTenantSlug()); // OFFLINE
+        setUser(next);
+      },
       logout: () => {
         clearTenantAuth();
+        clearOfflineIdentity(); // OFFLINE
         setUser(null);
         announceSignOut();
       },

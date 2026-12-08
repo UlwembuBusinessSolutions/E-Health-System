@@ -38,6 +38,18 @@ export const REFERENCE_VIEW_ROLES = new Set([
   "Pharmacist Assistant",
 ]);
 
+const REFERRAL_MANAGEMENT_ROLES = new Set([
+  "ORG_ADMIN",
+  "Professional Nurse",
+  "Doctor",
+  "Clinician",
+  "Occupational Health Practitioner",
+]);
+
+export function canManagePatientReferrals(role: string | undefined): boolean {
+  return role !== undefined && REFERRAL_MANAGEMENT_ROLES.has(role);
+}
+
 export function usesClinicianDashboard(role: string | undefined): boolean {
   return role !== undefined && CLINICIAN_DASHBOARD_ROLES.has(role);
 }
