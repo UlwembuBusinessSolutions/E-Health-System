@@ -244,8 +244,16 @@ public class DispenseOrderService {
 
     // quantity: the qty issued from batchId (null batch = first to expire).
     // notDispensed: ND, with notDispensedReason (and a note for "Other").
+    public record BatchAllocation(UUID batchId, Integer quantity) {
+    }
+
     public record OrderLine(UUID itemId, UUID batchId, Integer quantity, boolean notDispensed,
-                            String notDispensedReason, String note) {
+                            String notDispensedReason, String note, List<BatchAllocation> allocations) {
+        // Keep the original single-batch request shape working for existing clients.
+        public OrderLine(UUID itemId, UUID batchId, Integer quantity, boolean notDispensed,
+                         String notDispensedReason, String note) {
+            this(itemId, batchId, quantity, notDispensed, notDispensedReason, note, null);
+        }
     }
 
     public record OrderInput(List<OrderLine> lines, String notes, String signature, WitnessCredentials witness) {
@@ -285,11 +293,34 @@ public class DispenseOrderService {
                 throw new DispensingConflictException(item.getDrugName() + " has already been dispensed.");
             }
             if (line.notDispensed()) {
+                if (line.allocations() != null && !line.allocations().isEmpty()) {
+                    throw new DispensingValidationException(item.getDrugName()
+                            + ": remove the batch quantities before marking it not dispensed.");
+                }
                 if (line.notDispensedReason() == null || !NOT_DISPENSED_REASONS.contains(line.notDispensedReason())) {
                     throw new DispensingValidationException(item.getDrugName() + ": choose why it is not dispensed.");
                 }
                 if ("Other".equals(line.notDispensedReason()) && !StringUtils.hasText(line.note())) {
                     throw new DispensingValidationException(item.getDrugName() + ": say why it is not dispensed.");
+                }
+            } else if (line.allocations() != null && !line.allocations().isEmpty()) {
+                Set<UUID> allocatedBatches = new HashSet<>();
+                long allocationTotal = 0;
+                for (BatchAllocation allocation : line.allocations()) {
+                    if (allocation == null || allocation.batchId() == null || allocation.quantity() == null
+                            || allocation.quantity() < 1) {
+                        throw new DispensingValidationException(item.getDrugName()
+                                + ": choose a batch and enter a quantity for each allocation.");
+                    }
+                    if (!allocatedBatches.add(allocation.batchId())) {
+                        throw new DispensingValidationException(item.getDrugName()
+                                + ": use each batch only once in the allocation list.");
+                    }
+                    allocationTotal += allocation.quantity();
+                }
+                if (allocationTotal > item.getRemainingQuantity()) {
+                    throw new DispensingValidationException(item.getDrugName() + ": at most "
+                            + item.getRemainingQuantity() + " can be issued across all batches.");
                 }
             } else if (line.quantity() == null || line.quantity() < 1) {
                 throw new DispensingValidationException(item.getDrugName()
@@ -319,10 +350,26 @@ public class DispenseOrderService {
                         reason.length() > 500 ? reason.substring(0, 500) : reason);
                 skipped.add(new SkippedLine(item.getId(), item.getDrugName(), reason));
             } else {
-                DispenseOutcome outcome = allocationService.dispense(prescription, item.getId(),
-                        new DispenseRequest(line.quantity(), line.batchId(), witness), actor);
-                issued.add(new IssuedLine(item.getId(), item.getDrugName(), outcome.dispensedNow(), outcome.draws(),
-                        outcome.item().getRemainingQuantity()));
+                List<BatchAllocation> allocations = line.allocations();
+                if (allocations == null || allocations.isEmpty()) {
+                    DispenseOutcome outcome = allocationService.dispense(prescription, item.getId(),
+                            new DispenseRequest(line.quantity(), line.batchId(), witness), actor);
+                    issued.add(new IssuedLine(item.getId(), item.getDrugName(), outcome.dispensedNow(), outcome.draws(),
+                            outcome.item().getRemainingQuantity()));
+                } else {
+                    List<LotDraw> draws = new ArrayList<>();
+                    int quantity = 0;
+                    PrescriptionItem latestItem = item;
+                    for (BatchAllocation allocation : allocations) {
+                        DispenseOutcome outcome = allocationService.dispense(prescription, item.getId(),
+                                new DispenseRequest(allocation.quantity(), allocation.batchId(), witness), actor);
+                        quantity += outcome.dispensedNow();
+                        draws.addAll(outcome.draws());
+                        latestItem = outcome.item();
+                    }
+                    issued.add(new IssuedLine(item.getId(), item.getDrugName(), quantity, draws,
+                            latestItem.getRemainingQuantity()));
+                }
             }
         }
         UUID collectionId = issued.isEmpty() ? null
