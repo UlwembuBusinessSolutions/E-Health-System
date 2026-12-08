@@ -130,7 +130,8 @@ public class DispenseAllocationService {
         item.recordDispensed(quantity);
         itemRepository.save(item);
         if (item.getStatus() == PrescriptionStatus.DISPENSED) {
-            dispensingRecordRepository.save(new DispensingRecord(item.getId(), actor.userId(), clock.instant()));
+            dispensingRecordRepository.save(new DispensingRecord(item.getId(), actor.userId(), clock.instant(),
+                    actor.name(), actor.role(), actor.sapcNumber()));
         }
         if (schedule != null) {
             recordScheduledDispense(prescription, productId, draws, transaction, actor, witnessStaffId);
@@ -180,7 +181,7 @@ public class DispenseAllocationService {
         Instant now = clock.instant();
         allocationRepository.saveAll(draws.stream()
                 .map(draw -> new DispenseAllocation(item.getId(), draw.lot().batchId(), draw.quantity(),
-                        transaction.getId(), actor.userId(), now))
+                        transaction.getId(), actor.userId(), actor.name(), actor.role(), actor.sapcNumber(), now))
                 .toList());
     }
 
