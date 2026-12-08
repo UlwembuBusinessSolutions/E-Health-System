@@ -4,11 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import {
   BookOpenText,
+  Bell,
   Building2,
   ChevronDown,
   ClipboardList,
   ClipboardPlus,
   Gauge,
+  GitPullRequest,
   HeartPulse,
   LayoutDashboard,
   ListOrdered,
@@ -18,6 +20,7 @@ import {
   PackagePlus,
   Pill,
   ReceiptText,
+  RefreshCw,
   Settings,
   Stethoscope,
   Ticket,
@@ -160,6 +163,7 @@ export function Sidebar() {
 
   const navItems: NavItem[] = [
     { to: "/app", label: "Dashboard", icon: Gauge, end: true },
+    { to: "/app/reception", label: "Reception", icon: UserPlus, end: false },
     { to: "/app/patients", label: "Patients", icon: UserRound, end: false },
     {
       to: "/app/registration",
@@ -168,6 +172,7 @@ export function Sidebar() {
       end: false,
       children: [
         { to: "/app/registration/new-patient", label: "Add New Patient", icon: UserRoundPlus },
+        { to: "/app/registration/offline-new-patient", label: "Offline registration", icon: UserRoundPlus },
         { to: "/app/registration/new-visit", label: "Add New Visit", icon: ClipboardPlus },
         { to: "/app/registration/visits", label: "Patients' Visits", icon: ClipboardList },
       ],
@@ -199,6 +204,9 @@ export function Sidebar() {
     ...(user?.role && APPOINTMENT_ROLES.has(user.role)
       ? [{ to: "/app/appointments", label: "Appointments", icon: CalendarDays, end: false }]
       : []),
+    { to: "/app/notifications", label: "Notifications", icon: Bell, end: false },
+    { to: "/app/referrals", label: "Referrals", icon: GitPullRequest, end: false },
+    { to: "/app/sync", label: "Offline sync", icon: RefreshCw, end: false },
     {
       to: "/app/pharmacy",
       label: "Pharmacy",

@@ -1,4 +1,4 @@
-import { apiClient } from "./client";
+﻿import { apiClient } from "./client";
 import { tenantAuthHeaders } from "./auth";
 
 // RECQ-US-008/009/010. Matches TriageController field-for-field.
@@ -18,7 +18,7 @@ export type HeadCircumferenceFinding = "NORMAL_SIZE" | "ABNORMAL_SIZE";
 export const URINE_ABNORMAL = "ABNORMAL";
 
 // A small, representative starter set, not the exhaustive licensed SATS
-// discriminator list — TriageDiscriminator.java's own why-note.
+// discriminator list â€” TriageDiscriminator.java's own why-note.
 export type TriageDiscriminator =
   | "CHEST_PAIN"
   | "DIFFICULTY_BREATHING"
@@ -37,6 +37,7 @@ export interface AdditionalObservations {
   heightCm?: number | null;
   glucoseMmolL?: number | null;
   haemoglobinGdl?: number | null;
+  peakFlowLpm?: number | null;
   bmi?: number | null;
   urineProtein?: string | null;
   urineGlucose?: string | null;
@@ -55,7 +56,6 @@ export interface AdditionalObservations {
   headCircumferenceFinding?: HeadCircumferenceFinding | null;
   headCircumferenceClinicallyIndicated?: boolean;
   muacCm?: number | null;
-  peakFlowLpm?: number | null;
 }
 
 // Why vitals were taken again later in the same visit (V75). The earlier
@@ -142,7 +142,7 @@ export async function recordVitals(visitId: string, payload: RecordVitalsPayload
   });
 }
 
-// Full history, oldest first — ACTIVE and corrected/superseded entries
+// Full history, oldest first â€” ACTIVE and corrected/superseded entries
 // alike, so the timeline shows both what's current and what changed.
 export async function getTriageHistory(visitId: string): Promise<TriageAssessment[]> {
   const response = await apiClient.get<{ items: TriageAssessment[] }>(`/api/v1/visits/${visitId}/triage`, {
@@ -178,12 +178,12 @@ export interface PatientVitalsHistoryPage {
   totalPages: number;
 }
 
-// The patient-level Vitals tab (PatientDetailPage) — every capture across
+// The patient-level Vitals tab (PatientDetailPage) â€” every capture across
 // every visit this patient has ever had, each one annotated with who
 // captured it. `from`/`to` (yyyy-mm-dd) filter by observed date; either or
 // both may be omitted to leave that side unbounded. `ascending` reverses
 // the default newest-first order. Paginated the same shape listQueue()
-// below already uses — page/pageSize in, items/page/pageSize/totalElements/
+// below already uses â€” page/pageSize in, items/page/pageSize/totalElements/
 // totalPages out.
 export async function getPatientVitalsHistory(
   patientId: string,
@@ -204,10 +204,10 @@ export interface VitalsAssessmentDetail {
   assessment: TriageAssessment;
   capturedByName: string | null;
   patientName: string;
-  patientMpi: string;
+  patientMpi: string | null;
 }
 
-// VitalsPrintPage — one assessment by id. Unlike PatientVitalsEntry above,
+// VitalsPrintPage â€” one assessment by id. Unlike PatientVitalsEntry above,
 // this carries the patient's own name/MPI: the print page opens in a fresh
 // popup with no surrounding page to show whose record it is, so that has to
 // travel with the assessment itself (TriageService.getAssessment()'s own
@@ -223,7 +223,7 @@ export async function getLatestTriage(visitId: string): Promise<TriageAssessment
   return response.item;
 }
 
-// A pure mistake (wrong patient, fat-fingered) with nothing to replace —
+// A pure mistake (wrong patient, fat-fingered) with nothing to replace â€”
 // unlike capturing again with supersedesAssessmentId set, which corrects
 // by replacing.
 export async function markTriageEnteredInError(assessmentId: string, reason: string): Promise<TriageAssessment> {

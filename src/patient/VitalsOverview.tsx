@@ -4,8 +4,8 @@ import type { TriageAssessment } from "@/shared/api/triage";
 /** Consistent, labelled measurements for the history list and latest reading. */
 export function VitalsOverview({ assessment: a }: { assessment: TriageAssessment }) {
   const fields = [
-    { label: "Blood pressure", icon: Gauge, value: a.systolicBp == null ? null : `${a.systolicBp}/${a.diastolicBp ?? "—"}`, unit: "mmHg" },
-    { label: "Pulse", icon: HeartPulse, value: a.heartRate, unit: "bpm" },
+    { label: "Blood pressure", icon: Gauge, value: a.systolicBp == null ? null : `${a.systolicBp}/${a.diastolicBp ?? "â€”"}`, unit: "mmHg" },
+    { label: "Heart rate", icon: HeartPulse, value: a.heartRate, unit: "bpm" },
     { label: "Respirations", icon: Wind, value: a.respiratoryRate, unit: "/min" },
     { label: "Temperature", icon: Thermometer, value: a.temperatureCelsius, unit: "°C" },
     // SpO2 was only taken with the earlier triage form; current vitals show weight.
