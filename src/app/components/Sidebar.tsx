@@ -163,7 +163,6 @@ export function Sidebar() {
 
   const navItems: NavItem[] = [
     { to: "/app", label: "Dashboard", icon: Gauge, end: true },
-    { to: "/app/reception", label: "Reception", icon: UserPlus, end: false },
     { to: "/app/patients", label: "Patients", icon: UserRound, end: false },
     {
       to: "/app/registration",
@@ -225,7 +224,7 @@ export function Sidebar() {
       ],
     },
     ...(user?.role === "ORG_ADMIN" ? [{ to: "/app/staff", label: "Staff", icon: UsersIcon, end: false }] : []),
-    { to: "/app/settings", label: "Settings", icon: Settings, end: false },
+    ...(user?.role === "ORG_ADMIN" ? [{ to: "/app/settings", label: "Settings", icon: Settings, end: false }] : []),
     ...(user?.role === "ORG_ADMIN"
       ? [{ to: "/app/audit", label: "Audit trail", icon: ClipboardList, end: false }]
       : []),

@@ -1787,11 +1787,11 @@ function DemographicsCard({ patient, isOrgAdmin }: { patient: Patient; isOrgAdmi
             <Field label="Sex" value={titleCase(patient.gender)} />
             <Field
               label="Gender"
-              value={optionLabel(GENDER_OPTIONS, profile?.profile.genderIdentity) || titleCase(patient.gender)}
+              value={optionLabel(GENDER_OPTIONS, profile?.profile?.genderIdentity) || titleCase(patient.gender)}
             />
             <Field
               label="Citizenship"
-              value={citizenshipText(patient.citizenshipStatus, profile?.profile.citizenshipCountry)}
+              value={citizenshipText(patient.citizenshipStatus, profile?.profile?.citizenshipCountry)}
             />
             <Field label="SA ID number" value={patient.idNumber ?? "None (not South African)"} />
             <Field label="Passport number" value={patient.passportNumber ?? "—"} />
@@ -1803,14 +1803,14 @@ function DemographicsCard({ patient, isOrgAdmin }: { patient: Patient; isOrgAdmi
           </FieldGroup>
           <FieldGroup title="Contact details">
             <Field label="Contact number" value={patient.contactNumber} />
-            <Field label="Alternative number" value={profile?.profile.alternativeContactNumber || "—"} />
+            <Field label="Alternative number" value={profile?.profile?.alternativeContactNumber || "—"} />
             <Field label="Email" value={patient.email ?? "—"} />
           </FieldGroup>
           <FieldGroup title="Home address">
             <div className="sm:col-span-2">
               <Field label="Address" value={fullAddress(patient.address, profile?.profile) || "—"} />
             </div>
-            <Field label="Ward" value={profile?.profile.ward || "—"} />
+            <Field label="Ward" value={profile?.profile?.ward || "—"} />
           </FieldGroup>
           <FieldGroup title="Medical aid">
             {patient.medicalAidProvider ? (

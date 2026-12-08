@@ -18,6 +18,7 @@ await context.route("**/api/**", async route => {
   let result = { items: [] };
   if (path.endsWith("/auth/me")) result = { id: "admin-1", firstName: "Test", lastName: "Admin", email: "test@example.invalid" };
   else if (path.endsWith("/organization")) result = { displayName: "Preview Clinic", slug: "visits-test" };
+  else if (path.endsWith("/profile")) result = { profile: {}, nextOfKin: [] };
   else if (path === "/api/v1/patients/patient-1") result = patient;
   else if (path.endsWith("/patients/patient-1/visits")) {
     if (fail) return route.fulfill({ status: 400, json: { message: "Unavailable" } });
@@ -31,6 +32,7 @@ const errors = [];
 page.on("pageerror", error => errors.push(error.message));
 async function openVisits() {
   await page.goto(`${process.env.VISITS_UI_URL || "http://localhost:5173"}/app/patients/patient-1`);
+  await page.getByRole("tablist", { name: "Patient record sections" }).waitFor();
   await page.getByRole("tab", { name: "Visits", exact: true }).click();
 }
 try {

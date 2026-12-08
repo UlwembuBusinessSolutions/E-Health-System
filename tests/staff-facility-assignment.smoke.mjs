@@ -11,8 +11,8 @@ await context.addInitScript(token => {
 }, token);
 
 const facilities = [
-  { id: "facility-a", name: "North Clinic", type: "CLINIC", home: true, geozoneCode: "NORTH" },
-  { id: "facility-b", name: "South Clinic", type: "CLINIC", home: false, geozoneCode: "NORTH" },
+  { id: "facility-a", name: "North Clinic", type: "CLINIC", home: true, active: true, geozoneCode: "NORTH" },
+  { id: "facility-b", name: "South Clinic", type: "CLINIC", home: false, active: true, geozoneCode: "NORTH" },
 ];
 let createdStaff;
 let geofenceHeadersSeen;
@@ -21,7 +21,7 @@ await context.route("**/api/**", async route => {
   if (!path.startsWith("/api/")) return route.continue();
   if (path.endsWith("/auth/me")) return route.fulfill({ json: { id: "admin", firstName: "Test", lastName: "Admin", email: "admin@example.invalid" } });
   if (path.endsWith("/organization") || path.endsWith("/public/organization")) return route.fulfill({ json: { displayName: "Test Organization", slug: "test" } });
-  if (path === "/api/v1/facilities") return route.fulfill({ json: { items: facilities } });
+  if (path === "/api/v1/admin/facilities") return route.fulfill({ json: { items: facilities } });
   if (path === "/api/v1/roles") return route.fulfill({ json: { items: [{ id: "role-a", name: "Nurse" }] } });
   if (path === "/api/v1/geofence-probe") {
     geofenceHeadersSeen = route.request().headers();
@@ -35,6 +35,7 @@ await context.route("**/api/**", async route => {
   }
   return route.fulfill({ json: { items: [] } });
 });
+await context.route("**/actuator/health", route => route.fulfill({ json: { status: "UP" } }));
 
 const page = await context.newPage();
 page.setDefaultTimeout(10000);
