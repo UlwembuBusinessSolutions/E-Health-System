@@ -8,8 +8,9 @@ import {
   unitsPerPack,
 } from "./receiptValidation";
 
-// Only fields that apply to the product's tracking are sent: the backend
-// rejects, say, a lot number on a quantity-only product.
+// Serial products retain their unit identities. Every other receipt preserves
+// the supplier lot and full expiry for traceability, including quantity-only
+// catalogue products.
 function toPostLine(line: ReceiptLineDraft): PostReceiptLine {
   const { product } = line;
   const mode = trackingModeOf(product);
@@ -20,11 +21,9 @@ function toPostLine(line: ReceiptLineDraft): PostReceiptLine {
     result.packSizeUsed = unitsPerPack(product);
   }
   if (mode === "LOT") {
-    if (line.lotNumber.trim()) result.lotNumber = line.lotNumber.trim();
-    if (product.expiryTracked) {
-      result.expiryDate = line.expiryDate;
-      result.expiryPrecision = "DAY";
-    }
+    result.lotNumber = line.lotNumber.trim();
+    result.expiryDate = line.expiryDate;
+    result.expiryPrecision = "DAY";
   }
   if (mode === "SERIAL") result.serialNumbers = line.serials;
   if (product.coldChain) {

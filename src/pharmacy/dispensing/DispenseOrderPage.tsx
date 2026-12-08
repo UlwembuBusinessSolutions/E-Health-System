@@ -25,6 +25,7 @@ import { PrescriptionCard } from "./PrescriptionCard";
 interface Line {
   batchId: string;
   quantity: string;
+  additionalAllocations: Array<{ batchId: string; quantity: string }>;
   notDispensed: boolean;
   reason: string;
   note: string;
@@ -32,6 +33,8 @@ interface Line {
 
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 const box = "rounded-xl border border-border-strong bg-surface-raised";
+const lineQuantity = (line: Line) => Number(line.quantity || 0)
+  + line.additionalAllocations.reduce((total, allocation) => total + Number(allocation.quantity || 0), 0);
 
 // Tshwane's Dispensing/order page: the prescription as a grid, each line
 // issued from the batch the pharmacist picks (expiry · batch · qty on the
@@ -62,8 +65,8 @@ function Order() {
     Object.fromEntries(
       open.map((i) => {
         const lot = i.suggestedLot ?? i.usableLots[0];
-        const qty = Math.min(i.remainingQuantity, i.availableQuantity);
-        return [i.id, { batchId: lot?.batchId ?? "", quantity: qty > 0 ? String(qty) : "", notDispensed: !lot, reason: lot ? "" : "Out of stock", note: "" }];
+        const qty = Math.min(i.remainingQuantity, lot?.available ?? 0);
+        return [i.id, { batchId: lot?.batchId ?? "", quantity: qty > 0 ? String(qty) : "", additionalAllocations: [], notDispensed: !lot, reason: lot ? "" : "Out of stock", note: "" }];
       }),
     ),
   );
@@ -98,9 +101,9 @@ function Order() {
     }
     for (const i of open) {
       const l = lines[i.id];
-      if (l && !l.notDispensed && Number(l.quantity) > 0) {
+      if (l && !l.notDispensed && lineQuantity(l) > 0) {
         count++;
-        cost += Number(l.quantity) * price(i.id);
+        cost += lineQuantity(l) * price(i.id);
       }
     }
     return { cost, count };
@@ -112,9 +115,17 @@ function Order() {
       submitDispenseOrder(prescriptionId, {
         lines: open.map((i) => {
           const l = lines[i.id];
-          return l.notDispensed
-            ? { itemId: i.id, notDispensed: true, notDispensedReason: l.reason || null, note: l.note.trim() || null }
-            : { itemId: i.id, batchId: l.batchId || null, quantity: Number(l.quantity) || null };
+          if (l.notDispensed) return { itemId: i.id, notDispensed: true, notDispensedReason: l.reason || null, note: l.note.trim() || null };
+          if (l.additionalAllocations.length > 0) {
+            return {
+              itemId: i.id,
+              allocations: [
+                { batchId: l.batchId, quantity: Number(l.quantity) },
+                ...l.additionalAllocations.map((allocation) => ({ batchId: allocation.batchId, quantity: Number(allocation.quantity) })),
+              ],
+            };
+          }
+          return { itemId: i.id, batchId: l.batchId || null, quantity: Number(l.quantity) || null };
         }),
         notes: notes.trim() || null,
         signature: signature ? await blobToDataUrl(signature) : null,
@@ -158,8 +169,15 @@ function Order() {
     if (l.notDispensed) {
       if (!l.reason) problems.push(`${i.drugName}: choose why it is not dispensed.`);
       else if (l.reason === "Other" && !l.note.trim()) problems.push(`${i.drugName}: say why it is not dispensed.`);
-    } else if (!(Number(l.quantity) > 0)) problems.push(`${i.drugName}: enter the qty issued, or tick ND.`);
-    else if (Number(l.quantity) > i.remainingQuantity) problems.push(`${i.drugName}: at most ${i.remainingQuantity}.`);
+    } else {
+      const allocations = [{ batchId: l.batchId, quantity: Number(l.quantity) }, ...l.additionalAllocations.map((allocation) => ({ batchId: allocation.batchId, quantity: Number(allocation.quantity) }))];
+      const quantity = allocations.reduce((total, allocation) => total + (Number.isFinite(allocation.quantity) ? allocation.quantity : 0), 0);
+      if (!(quantity > 0)) problems.push(`${i.drugName}: enter the qty issued, or tick ND.`);
+      else if (quantity > i.remainingQuantity) problems.push(`${i.drugName}: at most ${i.remainingQuantity} across all batches.`);
+      else if (allocations.some((allocation) => !allocation.batchId || !(allocation.quantity > 0))) problems.push(`${i.drugName}: enter a batch and quantity for each allocation.`);
+      else if (new Set(allocations.map((allocation) => allocation.batchId)).size !== allocations.length) problems.push(`${i.drugName}: choose each batch only once.`);
+      else if (allocations.some((allocation) => allocation.quantity > (i.usableLots.find((lot) => lot.batchId === allocation.batchId)?.available ?? 0))) problems.push(`${i.drugName}: an allocation exceeds that batch's available stock.`);
+    }
   }
   const locked = !!h.returned || !!returned || open.length === 0;
   const v = d.vitals;
@@ -335,6 +353,12 @@ function Order() {
                 reasons={h.notDispensedReasons}
                 locked={locked || !!done}
                 onChange={(c) => set(i.id, c)}
+                onAddAllocation={() => {
+                  const line = lines[i.id];
+                  const used = new Set([line.batchId, ...line.additionalAllocations.map((allocation) => allocation.batchId)]);
+                  const nextLot = i.usableLots.find((lot) => !used.has(lot.batchId));
+                  if (nextLot) set(i.id, { additionalAllocations: [...line.additionalAllocations, { batchId: nextLot.batchId, quantity: "" }] });
+                }}
                 onLabel={() => printLabels(prescriptionId, i.id)}
               />
             ))}
@@ -451,6 +475,7 @@ function ItemLine({
   reasons,
   locked,
   onChange,
+  onAddAllocation,
   onLabel,
 }: {
   n: number;
@@ -461,11 +486,12 @@ function ItemLine({
   reasons: string[];
   locked: boolean;
   onChange: (c: Partial<Line>) => void;
+  onAddAllocation: () => void;
   onLabel: () => void;
 }) {
   const dir = i.directions;
   const finished = i.status === "DISPENSED" || !line;
-  const qty = Number(line?.quantity) || 0;
+  const qty = line ? lineQuantity(line) : 0;
   const status = finished
     ? { text: "Dispensed", cls: "text-success-600" }
     : line.notDispensed
@@ -495,13 +521,35 @@ function ItemLine({
         ) : i.usableLots.length === 0 ? (
           <span className="text-critical-600">No stock</span>
         ) : (
-          <select aria-label={`Batch for ${i.drugName}`} className={input} disabled={locked || line.notDispensed} value={line.batchId} onChange={(e) => onChange({ batchId: e.target.value })}>
-            {i.usableLots.map((l) => (
-              <option key={l.batchId} value={l.batchId}>
-                {l.expiryDate ?? "no expiry"} - {l.lot} ({l.available} Qty)
-              </option>
-            ))}
-          </select>
+          <div className="flex min-w-52 flex-col gap-1.5">
+            <select aria-label={`Batch for ${i.drugName}`} className={input} disabled={locked || line.notDispensed} value={line.batchId} onChange={(e) => onChange({ batchId: e.target.value })}>
+              {i.usableLots.map((l) => (
+                <option key={l.batchId} value={l.batchId}>
+                  {l.expiryDate ?? "no expiry"} - {l.lot} ({l.available} Qty)
+                </option>
+              ))}
+            </select>
+            {line.additionalAllocations.map((allocation, index) => {
+              const used = new Set([line.batchId, ...line.additionalAllocations.filter((_, otherIndex) => otherIndex !== index).map((other) => other.batchId)]);
+              return (
+                <div key={`${allocation.batchId}-${index}`} className="grid grid-cols-[minmax(0,1fr)_4.5rem_auto] gap-1">
+                  <select aria-label={`Batch allocation ${index + 2} for ${i.drugName}`} className={input} disabled={locked || line.notDispensed} value={allocation.batchId} onChange={(e) => onChange({ additionalAllocations: line.additionalAllocations.map((entry, entryIndex) => entryIndex === index ? { ...entry, batchId: e.target.value } : entry) })}>
+                    {i.usableLots.filter((lot) => !used.has(lot.batchId)).map((lot) => (
+                      <option key={lot.batchId} value={lot.batchId}>{lot.expiryDate ?? "no expiry"} - {lot.lot} ({lot.available} Qty)</option>
+                    ))}
+                    {i.usableLots.filter((lot) => lot.batchId === allocation.batchId).map((lot) => (
+                      <option key={lot.batchId} value={lot.batchId}>{lot.expiryDate ?? "no expiry"} - {lot.lot} ({lot.available} Qty)</option>
+                    ))}
+                  </select>
+                  <input aria-label={`Qty from batch ${index + 2} for ${i.drugName}`} type="number" min={1} max={i.usableLots.find((lot) => lot.batchId === allocation.batchId)?.available ?? i.remainingQuantity} className={input} disabled={locked || line.notDispensed} value={allocation.quantity} onChange={(e) => onChange({ additionalAllocations: line.additionalAllocations.map((entry, entryIndex) => entryIndex === index ? { ...entry, quantity: e.target.value } : entry) })} />
+                  <button type="button" aria-label={`Remove batch allocation ${index + 2} for ${i.drugName}`} disabled={locked} className="px-1 text-critical-600 disabled:opacity-50" onClick={() => onChange({ additionalAllocations: line.additionalAllocations.filter((_, entryIndex) => entryIndex !== index) })}>Remove</button>
+                </div>
+              );
+            })}
+            {!line.notDispensed && i.usableLots.some((lot) => lot.batchId !== line.batchId && !line.additionalAllocations.some((allocation) => allocation.batchId === lot.batchId)) && (
+              <button type="button" className="self-start text-[11.5px] font-medium text-brand-600 hover:underline" disabled={locked} onClick={onAddAllocation}>Add another batch</button>
+            )}
+          </div>
         )}
       </td>
       <td className={`${cell} max-w-[160px]`}>{dir?.instructions ?? ""}</td>
@@ -520,6 +568,7 @@ function ItemLine({
             onChange={(e) => onChange({ quantity: e.target.value })}
           />
         )}
+        {!finished && line.additionalAllocations.length > 0 && <p className="mt-1 text-[11px] text-text-secondary">Total: {qty}</p>}
       </td>
       <td className={`${cell} min-w-[150px]`}>
         {!finished && (

@@ -459,7 +459,18 @@ function PatientPrescriptionsTab({ patientId }: { patientId: string }) {
                     </div>
                     {item.status === "DISPENSED" && item.dispensedAt && (
                       <p className="mt-1 text-[12px] text-success-600">
-                        Dispensed by {item.dispensedByName ?? "unknown"} on {formatDateTime(item.dispensedAt)}
+                        Dispensed by {item.dispensedByName ?? "unknown"}
+                        {item.dispensedByRole ? ` · ${item.dispensedByRole}` : ""}
+                        {item.dispensedBySapcNumber ? ` · SAPC ${item.dispensedBySapcNumber}` : ""}
+                        {` on ${formatDateTime(item.dispensedAt)}`}
+                      </p>
+                    )}
+                    {(item.dispensedLots?.length ?? 0) > 0 && (
+                      <p className="mt-1 text-[12px] text-text-secondary">
+                        Lots: {item.dispensedLots!.map((lot) => {
+                          const dispenser = [lot.dispensedByName, lot.dispensedByRole, lot.dispensedBySapcNumber && `SAPC ${lot.dispensedBySapcNumber}`].filter(Boolean).join(" · ");
+                          return `${lot.lot} × ${lot.quantity}${lot.expiryDate ? ` (exp. ${lot.expiryDate})` : ""}${dispenser ? ` · ${dispenser}` : ""}`;
+                        }).join("; ")}
                       </p>
                     )}
                     {item.status === "OUT_OF_STOCK" && item.markedOutOfStockAt && (

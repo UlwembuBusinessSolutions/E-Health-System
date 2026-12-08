@@ -108,6 +108,7 @@ interface UserSummary {
   email: string;
   firstName: string;
   lastName: string;
+  sapcNumber?: string | null;
 }
 
 export type LoginOutcome =
@@ -125,6 +126,7 @@ function buildAuthenticatedUser(summary: UserSummary, token: string): Authentica
     email: summary.email,
     firstName: summary.firstName,
     lastName: summary.lastName,
+    sapcNumber: summary.sapcNumber ?? null,
     role: roles.includes("ORG_ADMIN") ? "ORG_ADMIN" : (roles[0] ?? "STAFF"),
   };
 }

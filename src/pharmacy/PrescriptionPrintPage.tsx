@@ -141,7 +141,16 @@ export function PrescriptionPrintPage() {
           {p.items.map((item, index) => (
             <p key={index}>
               <strong>{item.drugName}:</strong> {statusLabels[item.status]}
-              {item.status === "DISPENSED" && ` — ${[item.dispensedByName && `Dispensed by ${item.dispensedByName}`, item.dispensedAt && formatDate(item.dispensedAt)].filter(Boolean).join(" · ")}`}
+              {item.status === "DISPENSED" && ` — ${[
+                item.dispensedByName && `Dispensed by ${item.dispensedByName}`,
+                item.dispensedByRole,
+                item.dispensedBySapcNumber && `SAPC ${item.dispensedBySapcNumber}`,
+                item.dispensedAt && formatDate(item.dispensedAt),
+              ].filter(Boolean).join(" · ")}`}
+              {item.dispensedLots && item.dispensedLots.length > 0 && ` — Lots: ${item.dispensedLots.map((lot) => {
+                const dispenser = [lot.dispensedByName, lot.dispensedByRole, lot.dispensedBySapcNumber && `SAPC ${lot.dispensedBySapcNumber}`].filter(Boolean).join(" · ");
+                return `${lot.lot} × ${lot.quantity}${lot.expiryDate ? ` (exp. ${lot.expiryDate})` : ""}${dispenser ? ` · ${dispenser}` : ""}`;
+              }).join("; ")}`}
               {item.status === "OUT_OF_STOCK" && item.outOfStockNote && ` — ${item.outOfStockNote}`}
             </p>
           ))}

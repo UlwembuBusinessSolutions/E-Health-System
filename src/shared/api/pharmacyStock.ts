@@ -217,6 +217,29 @@ export async function listBatches(productId: string): Promise<BatchRow[]> {
   return response.items;
 }
 
+export interface BatchDispensingTraceRow {
+  allocationId: string;
+  patientId: string;
+  patientName: string;
+  patientMpi: string;
+  prescriptionId: string;
+  prescriptionSerial: string;
+  itemId: string;
+  drugName: string;
+  quantity: number;
+  dispensedAt: string;
+  dispensedByName: string | null;
+  dispensedByRole: string | null;
+  dispensedBySapcNumber: string | null;
+}
+
+export async function getBatchDispensingHistory(batchId: string, page = 0, size = 25): Promise<PagedResult<BatchDispensingTraceRow>> {
+  return apiClient.get<PagedResult<BatchDispensingTraceRow>>(
+    `${BASE}/batches/${batchId}/dispensing-history?${queryString({ page, size })}`,
+    { headers: tenantAuthHeaders() },
+  );
+}
+
 export type AdjustmentMode = "ADD" | "REMOVE";
 export type RemoveReason = "EXPIRED" | "DAMAGED" | "RECALLED" | "LOST_OR_STOLEN" | "WRONG_ENTRY" | "OTHER";
 export type AddReason = "FOUND_IN_COUNT" | "RETURNED_BY_PATIENT" | "RETURNED_FROM_WARD" | "WRONG_ENTRY" | "OTHER";
