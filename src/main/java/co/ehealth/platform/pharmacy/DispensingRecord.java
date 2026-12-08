@@ -29,13 +29,30 @@ public class DispensingRecord {
     @Column(name = "dispensed_at", nullable = false)
     private Instant dispensedAt;
 
+    @Column(name = "dispensed_by_name", nullable = false, length = 200)
+    private String dispensedByName;
+
+    @Column(name = "dispensed_by_role", length = 100)
+    private String dispensedByRole;
+
+    @Column(name = "dispensed_by_sapc_number", length = 30)
+    private String dispensedBySapcNumber;
+
     protected DispensingRecord() {
     }
 
     public DispensingRecord(UUID prescriptionItemId, UUID dispensedByUserId, Instant dispensedAt) {
+        this(prescriptionItemId, dispensedByUserId, dispensedAt, "Unknown", null, null);
+    }
+
+    public DispensingRecord(UUID prescriptionItemId, UUID dispensedByUserId, Instant dispensedAt,
+                            String dispensedByName, String dispensedByRole, String dispensedBySapcNumber) {
         this.prescriptionItemId = prescriptionItemId;
         this.dispensedByUserId = dispensedByUserId;
         this.dispensedAt = dispensedAt;
+        this.dispensedByName = dispensedByName;
+        this.dispensedByRole = dispensedByRole;
+        this.dispensedBySapcNumber = dispensedBySapcNumber;
     }
 
     public UUID getId() {
@@ -53,4 +70,8 @@ public class DispensingRecord {
     public Instant getDispensedAt() {
         return dispensedAt;
     }
+
+    public String getDispensedByName() { return dispensedByName; }
+    public String getDispensedByRole() { return dispensedByRole; }
+    public String getDispensedBySapcNumber() { return dispensedBySapcNumber; }
 }

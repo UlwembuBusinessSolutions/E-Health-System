@@ -12,6 +12,7 @@ import co.ehealth.platform.pharmacy.PrescriptionNotFoundException;
 import co.ehealth.platform.pharmacy.PrescriptionRepository;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.UUID;
 
 // The checks every stock-moving pharmacy action starts with, in one place so
@@ -57,6 +58,14 @@ public class DispensingGuard {
     private DispensingActor actorFor(UUID userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalStateException("Authenticated staff member no longer exists"));
-        return new DispensingActor(userId, user.getFirstName() + " " + user.getLastName());
+        String role = user.getDesignation();
+        if (role == null || role.isBlank()) {
+            List<String> roles = userRepository.findRoleNames(userId);
+            role = roles.stream().filter(candidate -> candidate.toLowerCase(java.util.Locale.ROOT)
+                    .contains("pharmacist")).sorted().findFirst()
+                    .orElseGet(() -> roles.stream().sorted().findFirst().orElse(null));
+        }
+        return new DispensingActor(userId, user.getFirstName() + " " + user.getLastName(), role,
+                user.getSapcNumber());
     }
 }

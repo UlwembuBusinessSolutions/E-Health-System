@@ -35,6 +35,15 @@ public class DispenseAllocation {
     @Column(name = "dispensed_by", nullable = false, updatable = false)
     private UUID dispensedBy;
 
+    @Column(name = "dispensed_by_name", nullable = false, updatable = false, length = 200)
+    private String dispensedByName;
+
+    @Column(name = "dispensed_by_role", updatable = false, length = 100)
+    private String dispensedByRole;
+
+    @Column(name = "dispensed_by_sapc_number", updatable = false, length = 30)
+    private String dispensedBySapcNumber;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -43,11 +52,21 @@ public class DispenseAllocation {
 
     public DispenseAllocation(UUID prescriptionItemId, UUID batchId, int quantity, UUID stockTransactionId,
                                UUID dispensedBy, Instant createdAt) {
+        this(prescriptionItemId, batchId, quantity, stockTransactionId, dispensedBy,
+                "Unknown", null, null, createdAt);
+    }
+
+    public DispenseAllocation(UUID prescriptionItemId, UUID batchId, int quantity, UUID stockTransactionId,
+                              UUID dispensedBy, String dispensedByName, String dispensedByRole,
+                              String dispensedBySapcNumber, Instant createdAt) {
         this.prescriptionItemId = prescriptionItemId;
         this.batchId = batchId;
         this.quantity = quantity;
         this.stockTransactionId = stockTransactionId;
         this.dispensedBy = dispensedBy;
+        this.dispensedByName = dispensedByName;
+        this.dispensedByRole = dispensedByRole;
+        this.dispensedBySapcNumber = dispensedBySapcNumber;
         this.createdAt = createdAt;
     }
 
@@ -78,4 +97,8 @@ public class DispenseAllocation {
     public Instant getCreatedAt() {
         return createdAt;
     }
+
+    public String getDispensedByName() { return dispensedByName; }
+    public String getDispensedByRole() { return dispensedByRole; }
+    public String getDispensedBySapcNumber() { return dispensedBySapcNumber; }
 }

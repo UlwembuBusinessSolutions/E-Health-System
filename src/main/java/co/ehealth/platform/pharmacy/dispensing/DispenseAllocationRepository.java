@@ -12,6 +12,8 @@ public interface DispenseAllocationRepository extends JpaRepository<DispenseAllo
 
     List<DispenseAllocation> findByPrescriptionItemIdOrderByCreatedAtAsc(UUID prescriptionItemId);
 
+    List<DispenseAllocation> findByPrescriptionItemIdInOrderByCreatedAtAsc(List<UUID> prescriptionItemIds);
+
     // Every lot ever dispensed to this patient, newest first — the
     // patient-linked dispensing history. Capped by the caller's Pageable.
     @Query("SELECT a FROM DispenseAllocation a, co.ehealth.platform.pharmacy.PrescriptionItem i, "

@@ -13,10 +13,13 @@ import co.ehealth.platform.pharmacy.PrescriptionOutOfStockRecord;
 import co.ehealth.platform.pharmacy.PrescriptionPurchaseItem;
 import co.ehealth.platform.pharmacy.PrescriptionPurchaseItemRepository;
 import co.ehealth.platform.pharmacy.PrescriptionStatus;
+import co.ehealth.platform.pharmacy.stock.PharmacyBatch;
+import co.ehealth.platform.pharmacy.stock.PharmacyBatchRepository;
 import co.ehealth.platform.pharmacy.dispensing.PrescriptionItemResponse.LotView;
 import org.springframework.stereotype.Component;
 
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -34,13 +37,19 @@ public class PrescriptionViewAssembler {
     private final PartyDirectory partyDirectory;
     private final PrescriptionPurchaseItemRepository purchaseItemRepository;
     private final PharmacyProductRepository productRepository;
+    private final DispenseAllocationRepository allocationRepository;
+    private final PharmacyBatchRepository batchRepository;
 
     public PrescriptionViewAssembler(PrescriptionItemRepository itemRepository, ItemFactsLoader factsLoader,
                                       PartyDirectory partyDirectory,
                                       PrescriptionPurchaseItemRepository purchaseItemRepository,
-                                      PharmacyProductRepository productRepository) {
+                                      PharmacyProductRepository productRepository,
+                                      DispenseAllocationRepository allocationRepository,
+                                      PharmacyBatchRepository batchRepository) {
         this.purchaseItemRepository = purchaseItemRepository;
         this.productRepository = productRepository;
+        this.allocationRepository = allocationRepository;
+        this.batchRepository = batchRepository;
         this.itemRepository = itemRepository;
         this.factsLoader = factsLoader;
         this.partyDirectory = partyDirectory;
@@ -61,6 +70,7 @@ public class PrescriptionViewAssembler {
         List<PrescriptionItem> allItems = itemsByPrescription.values().stream().flatMap(List::stream).toList();
 
         ItemFacts facts = factsLoader.load(prescriptions, allItems);
+        Map<UUID, List<PrescriptionItemResponse.DispensedLotView>> dispensedLots = dispensedLots(allItems);
         Map<UUID, Patient> patients = partyDirectory
                 .patients(prescriptions.stream().map(Prescription::getPatientId).collect(Collectors.toSet()));
         Map<UUID, User> users = partyDirectory.users(staffIdsOn(prescriptions, facts));
@@ -72,7 +82,8 @@ public class PrescriptionViewAssembler {
         return prescriptions.stream().map(prescription -> toResponse(prescription,
                 itemsByPrescription.getOrDefault(prescription.getId(), List.of()), facts,
                 patients.get(prescription.getPatientId()), users,
-                purchasesByPrescription.getOrDefault(prescription.getId(), List.of()), purchaseProductNames))
+                purchasesByPrescription.getOrDefault(prescription.getId(), List.of()), purchaseProductNames,
+                dispensedLots))
                 .toList();
     }
 
@@ -97,10 +108,11 @@ public class PrescriptionViewAssembler {
     private PrescriptionResponse toResponse(Prescription prescription, List<PrescriptionItem> items,
                                             ItemFacts facts, Patient patient, Map<UUID, User> users,
                                             List<PrescriptionPurchaseItem> purchases,
-                                            Map<UUID, String> purchaseProductNames) {
+                                            Map<UUID, String> purchaseProductNames,
+                                            Map<UUID, List<PrescriptionItemResponse.DispensedLotView>> dispensedLots) {
         User prescriber = users.get(prescription.getPrescriberId());
         List<PrescriptionItemResponse> itemResponses = items.stream()
-                .map(item -> toItemResponse(prescription, item, facts, users)).toList();
+                .map(item -> toItemResponse(prescription, item, facts, users, dispensedLots)).toList();
         return new PrescriptionResponse(prescription.getId(), prescription.getSerialNumber(),
                 prescription.getVisitId(), prescription.getPatientId(), PartyDirectory.fullName(patient),
                 patient.getMpiNumber(), prescription.getFacilityId(), prescription.getPrescriberId(),
@@ -117,7 +129,8 @@ public class PrescriptionViewAssembler {
     }
 
     private PrescriptionItemResponse toItemResponse(Prescription prescription, PrescriptionItem item,
-                                                    ItemFacts facts, Map<UUID, User> users) {
+                                                    ItemFacts facts, Map<UUID, User> users,
+                                                    Map<UUID, List<PrescriptionItemResponse.DispensedLotView>> dispensedLots) {
         DispensingRecord dispensing = facts.dispensingRecords().get(item.getId());
         PrescriptionOutOfStockRecord outOfStock = facts.outOfStockRecords().get(item.getId());
         PrescriptionSubstitution substitution = facts.latestSubstitutions().get(item.getId());
@@ -127,7 +140,9 @@ public class PrescriptionViewAssembler {
         DrugSchedule schedule = dispensingProductId == null ? null : facts.schedules().get(dispensingProductId);
 
         return new PrescriptionItemResponse(item.getId(), item.getDrugName(), item.getDosage(), item.getQuantity(),
-                item.getStatus(), dispensing == null ? null : nameOf(users, dispensing.getDispensedByUserId()),
+                item.getStatus(), dispensing == null ? null : dispensing.getDispensedByName(),
+                dispensing == null ? null : dispensing.getDispensedByRole(),
+                dispensing == null ? null : dispensing.getDispensedBySapcNumber(),
                 dispensing == null ? null : dispensing.getDispensedAt(),
                 outOfStock == null ? null : nameOf(users, outOfStock.getMarkedByUserId()),
                 outOfStock == null ? null : outOfStock.getMarkedAt(),
@@ -135,11 +150,47 @@ public class PrescriptionViewAssembler {
                 facts.productName(productId), dispensingProductId, facts.productName(dispensingProductId),
                 item.getDispensedQuantity(), item.getRemainingQuantity(),
                 facts.returnedByItem().getOrDefault(item.getId(), 0), stock.available(), stock.status(),
-                stock.suggestedLot(), stock.usableLots(), stock.expiredLots(), schedule != null, schedule,
+                stock.suggestedLot(), stock.usableLots(), stock.expiredLots(),
+                dispensedLots.getOrDefault(item.getId(), List.of()), schedule != null, schedule,
                 substitution == null ? null : substitution.getStatus(),
                 substitution == null ? null : substitution.getSubstituteProductId(),
                 substitution == null ? null : facts.productName(substitution.getSubstituteProductId()),
                 item.directions());
+    }
+
+    private Map<UUID, List<PrescriptionItemResponse.DispensedLotView>> dispensedLots(List<PrescriptionItem> items) {
+        if (items.isEmpty()) {
+            return Map.of();
+        }
+        List<DispenseAllocation> allocations = allocationRepository.findByPrescriptionItemIdInOrderByCreatedAtAsc(
+                items.stream().map(PrescriptionItem::getId).toList());
+        if (allocations.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, PharmacyBatch> batches = batchRepository.findAllById(
+                        allocations.stream().map(DispenseAllocation::getBatchId).distinct().toList()).stream()
+                .collect(Collectors.toMap(PharmacyBatch::getId, java.util.function.Function.identity()));
+        Map<UUID, Map<DispensedLotKey, Integer>> quantities = new LinkedHashMap<>();
+        for (DispenseAllocation allocation : allocations) {
+            DispensedLotKey key = new DispensedLotKey(allocation.getBatchId(), allocation.getDispensedByName(),
+                    allocation.getDispensedByRole(), allocation.getDispensedBySapcNumber());
+            quantities.computeIfAbsent(allocation.getPrescriptionItemId(), ignored -> new LinkedHashMap<>())
+                    .merge(key, allocation.getQuantity(), Integer::sum);
+        }
+        Map<UUID, List<PrescriptionItemResponse.DispensedLotView>> result = new LinkedHashMap<>();
+        quantities.forEach((itemId, allocationsByTrace) -> result.put(itemId, allocationsByTrace.entrySet().stream()
+                .map(entry -> {
+                    DispensedLotKey trace = entry.getKey();
+                    PharmacyBatch batch = batches.get(trace.batchId());
+                    return new PrescriptionItemResponse.DispensedLotView(batch.getId(), batch.getLotNumber(),
+                            batch.getExpiryDate(), entry.getValue(), trace.dispensedByName(), trace.dispensedByRole(),
+                            trace.dispensedBySapcNumber());
+                }).toList()));
+        return result;
+    }
+
+    private record DispensedLotKey(UUID batchId, String dispensedByName, String dispensedByRole,
+                                   String dispensedBySapcNumber) {
     }
 
     private String nameOf(Map<UUID, User> users, UUID userId) {
