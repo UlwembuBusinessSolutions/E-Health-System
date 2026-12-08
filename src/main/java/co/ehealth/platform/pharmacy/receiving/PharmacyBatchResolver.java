@@ -34,7 +34,23 @@ public class PharmacyBatchResolver {
     public PharmacyBatch resolve(PharmacyProduct product, String manufacturer, String lotNumber,
                                  LocalDate expiryDate, ExpiryPrecision expiryPrecision, UUID actorUserId,
                                  String actorName) {
-        if (!product.isBatchTracked()) {
+        return resolve(product, manufacturer, lotNumber, expiryDate, expiryPrecision, actorUserId, actorName,
+                product.isBatchTracked());
+    }
+
+    // A received line must retain its printed supplier batch even when the
+    // catalogue product was previously configured as quantity-only.
+    public PharmacyBatch resolveReceipt(PharmacyProduct product, String manufacturer, String lotNumber,
+                                        LocalDate expiryDate, ExpiryPrecision expiryPrecision, UUID actorUserId,
+                                        String actorName) {
+        return resolve(product, manufacturer, lotNumber, expiryDate, expiryPrecision, actorUserId, actorName,
+                !product.isSerialTracked() || product.isBatchTracked());
+    }
+
+    private PharmacyBatch resolve(PharmacyProduct product, String manufacturer, String lotNumber,
+                                  LocalDate expiryDate, ExpiryPrecision expiryPrecision, UUID actorUserId,
+                                  String actorName, boolean batchTracked) {
+        if (!batchTracked) {
             return batchRepository.findMatching(product.getId(), null, "N/A")
                     .orElseGet(() -> batchRepository.save(new PharmacyBatch(product.getId(), null, "N/A", null, null,
                             null, actorUserId, actorName, clock.instant())));

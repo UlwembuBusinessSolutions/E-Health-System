@@ -29,10 +29,20 @@ public class ReceiptLineValidator {
 
     public void validate(PharmacyProduct product, ReceiveLineCommand line) {
         requirePositiveQuantity(product, line);
+        if (!product.isSerialTracked()) {
+            requireBatchNumber(product, line);
+        }
         requireUsableExpiry(product, line);
         requireConsistentFlag(product, line);
         requireColdChainCompliance(product, line);
         requireMatchingSerials(product, line);
+    }
+
+    private void requireBatchNumber(PharmacyProduct product, ReceiveLineCommand line) {
+        if (line.lotNumber() == null || line.lotNumber().isBlank()) {
+            throw new PharmacyValidationException("Enter the lot or batch number for \""
+                    + product.getDisplayName() + "\".");
+        }
     }
 
     private void requirePositiveQuantity(PharmacyProduct product, ReceiveLineCommand line) {
@@ -48,7 +58,8 @@ public class ReceiptLineValidator {
     // be refused rather than put on the shelf. The expiry day itself is
     // still usable (PharmacyBatch.isExpiredAsOf: "usable through the recorded date").
     private void requireUsableExpiry(PharmacyProduct product, ReceiveLineCommand line) {
-        if (!product.isExpiryTracked()) {
+        // Serial-tracked units keep their own identities instead of a shared batch.
+        if (product.isSerialTracked()) {
             return;
         }
         if (line.expiryDate() == null) {

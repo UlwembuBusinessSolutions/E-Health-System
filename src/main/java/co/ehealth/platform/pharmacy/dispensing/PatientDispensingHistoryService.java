@@ -4,6 +4,7 @@ import co.ehealth.platform.core.tenant.ModuleCode;
 import co.ehealth.platform.identity.PermissionLevel;
 import co.ehealth.platform.identity.PermissionService;
 import co.ehealth.platform.identity.User;
+import co.ehealth.platform.patient.Patient;
 import co.ehealth.platform.pharmacy.Prescription;
 import co.ehealth.platform.pharmacy.PrescriptionItem;
 import co.ehealth.platform.pharmacy.PrescriptionItemRepository;
@@ -13,6 +14,7 @@ import co.ehealth.platform.pharmacy.stock.PharmacyBatchRepository;
 import co.ehealth.platform.pharmacy.stock.PharmacyProduct;
 import co.ehealth.platform.pharmacy.stock.PharmacyProductRepository;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -58,7 +60,52 @@ public class PatientDispensingHistoryService {
     public record DispensingHistoryRow(UUID allocationId, UUID prescriptionId, String prescriptionSerial,
                                        UUID itemId, String drugName, UUID productId, String productName,
                                        UUID batchId, String lotNumber, LocalDate expiryDate, int quantity,
-                                       Instant dispensedAt, String dispensedByName) {
+                                       Instant dispensedAt, String dispensedByName, String dispensedByRole,
+                                       String dispensedBySapcNumber) {
+    }
+
+    public record BatchTraceRow(UUID allocationId, UUID patientId, String patientName, String patientMpi,
+                                UUID prescriptionId, String prescriptionSerial, UUID itemId, String drugName,
+                                int quantity, Instant dispensedAt, String dispensedByName, String dispensedByRole,
+                                String dispensedBySapcNumber) {
+    }
+
+    public record BatchTracePage(List<BatchTraceRow> items, int page, int size, long totalItems, boolean hasMore) {
+    }
+
+    public BatchTracePage historyForBatch(UUID batchId, int page, int size) {
+        permissionService.requireAccess(ModuleCode.PHRM, PermissionLevel.VIEW);
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(100, Math.max(1, size));
+        Page<DispenseAllocation> allocations = allocationRepository.findByBatchIdOrderByCreatedAtDesc(batchId,
+                PageRequest.of(safePage, safeSize));
+        if (allocations.isEmpty()) {
+            return new BatchTracePage(List.of(), allocations.getNumber(), allocations.getSize(),
+                    allocations.getTotalElements(), false);
+        }
+        Map<UUID, PrescriptionItem> items = indexById(itemRepository.findAllById(
+                allocations.getContent().stream().map(DispenseAllocation::getPrescriptionItemId).distinct().toList()),
+                PrescriptionItem::getId);
+        Map<UUID, Prescription> prescriptions = indexById(prescriptionRepository.findAllById(
+                items.values().stream().map(PrescriptionItem::getPrescriptionId).distinct().toList()),
+                Prescription::getId);
+        Map<UUID, Patient> patients = partyDirectory.patients(
+                prescriptions.values().stream().map(Prescription::getPatientId).collect(Collectors.toSet()));
+        Map<UUID, User> staff = partyDirectory.users(allocations.getContent().stream()
+                .map(DispenseAllocation::getDispensedBy).collect(Collectors.toSet()));
+        List<BatchTraceRow> rows = allocations.getContent().stream().map(allocation -> {
+            PrescriptionItem item = items.get(allocation.getPrescriptionItemId());
+            Prescription prescription = prescriptions.get(item.getPrescriptionId());
+            Patient patient = patients.get(prescription.getPatientId());
+            User dispenser = staff.get(allocation.getDispensedBy());
+            return new BatchTraceRow(allocation.getId(), patient.getId(), PartyDirectory.fullName(patient),
+                    patient.getMpiNumber(), prescription.getId(), prescription.getSerialNumber(), item.getId(),
+                    item.getDrugName(), allocation.getQuantity(), allocation.getCreatedAt(),
+                    staffName(allocation, dispenser), allocation.getDispensedByRole(),
+                    allocation.getDispensedBySapcNumber());
+        }).toList();
+        return new BatchTracePage(rows, allocations.getNumber(), allocations.getSize(), allocations.getTotalElements(),
+                allocations.hasNext());
     }
 
     public List<DispensingHistoryRow> historyFor(UUID patientId) {
@@ -91,8 +138,14 @@ public class PatientDispensingHistoryService {
                     prescriptions.get(item.getPrescriptionId()).getSerialNumber(), item.getId(), item.getDrugName(),
                     product.getId(), product.getDisplayName(), batch.getId(), batch.getLotNumber(),
                     batch.getExpiryDate(), allocation.getQuantity(), allocation.getCreatedAt(),
-                    dispenser == null ? null : PartyDirectory.fullName(dispenser));
+                    staffName(allocation, dispenser), allocation.getDispensedByRole(),
+                    allocation.getDispensedBySapcNumber());
         }).toList();
+    }
+
+    private String staffName(DispenseAllocation allocation, User dispenser) {
+        return allocation.getDispensedByName() != null ? allocation.getDispensedByName()
+                : dispenser == null ? null : PartyDirectory.fullName(dispenser);
     }
 
     private static <T> Map<UUID, T> indexById(List<T> rows, Function<T, UUID> id) {

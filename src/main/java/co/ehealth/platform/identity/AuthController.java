@@ -208,7 +208,8 @@ public class AuthController {
         JwtService.IssuedToken issued = result.token();
         User user = userRepository.findByEmail(request.email()).orElseThrow();
         return ResponseEntity.ok(new LoginResponse(issued.token(), issued.expiresAt().toString(),
-                new UserSummary(user.getId(), user.getEmail(), user.getFirstName(), user.getLastName())));
+                new UserSummary(user.getId(), user.getEmail(), user.getFirstName(), user.getLastName(),
+                        user.getSapcNumber())));
     }
 
     // The frontend's own AuthContext (AuthProvider) starts every fresh page
@@ -224,7 +225,7 @@ public class AuthController {
     public ResponseEntity<UserSummary> me(@AuthenticationPrincipal AuthenticatedPrincipal principal) {
         User user = userRepository.findById(principal.userId()).orElseThrow();
         return ResponseEntity.ok(new UserSummary(user.getId(), user.getEmail(), user.getFirstName(),
-                user.getLastName()));
+                user.getLastName(), user.getSapcNumber()));
     }
 
     @PostMapping("/logout")
@@ -293,7 +294,7 @@ public class AuthController {
         }
     }
 
-    public record UserSummary(UUID id, String email, String firstName, String lastName) {
+    public record UserSummary(UUID id, String email, String firstName, String lastName, String sapcNumber) {
     }
 
     public record UnlockRequest(@NotBlank String password) {

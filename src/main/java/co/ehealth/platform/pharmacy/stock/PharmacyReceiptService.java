@@ -225,7 +225,7 @@ public class PharmacyReceiptService {
             requireReceivable(product, facility);
             lineValidator.validate(product, line);
             // A fully refused line stocks nothing, so it gets no lot either.
-            UUID batchId = line.stockedQuantity() == 0 ? null : batchResolver.resolve(product, line.manufacturer(),
+            UUID batchId = line.stockedQuantity() == 0 ? null : batchResolver.resolveReceipt(product, line.manufacturer(),
                     line.lotNumber(), line.expiryDate(), line.expiryPrecision(), actorUserId, actorName).getId();
             resolvedLines.add(new ResolvedLine(line, product, batchId));
         }

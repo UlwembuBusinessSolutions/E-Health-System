@@ -1,6 +1,7 @@
 package co.ehealth.platform.pharmacy.dispensing;
 
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Page;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -13,6 +14,8 @@ public interface DispenseAllocationRepository extends JpaRepository<DispenseAllo
     List<DispenseAllocation> findByPrescriptionItemIdOrderByCreatedAtAsc(UUID prescriptionItemId);
 
     List<DispenseAllocation> findByPrescriptionItemIdInOrderByCreatedAtAsc(List<UUID> prescriptionItemIds);
+
+    Page<DispenseAllocation> findByBatchIdOrderByCreatedAtDesc(UUID batchId, Pageable pageable);
 
     // Every lot ever dispensed to this patient, newest first — the
     // patient-linked dispensing history. Capped by the caller's Pageable.
