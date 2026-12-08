@@ -6,6 +6,7 @@ import { ExpiryText } from "../components/ExpiryText";
 import { SkeletonRows } from "../components/SkeletonRows";
 import { describeError } from "../lib/problem";
 import { formatQuantity } from "../lib/units";
+import { BatchDispensingHistory } from "./BatchDispensingHistory";
 import { useProductLots } from "./stockQueries";
 
 interface LotsTabProps {
@@ -48,6 +49,7 @@ export function LotsTab({ product, onRemoveFromLot }: LotsTabProps) {
           >
             <Trash2 className="size-4" aria-hidden />
           </button>
+          <BatchDispensingHistory batchId={lot.batchId} lotNumber={lot.lotNumber} />
         </li>
       ))}
     </ul>

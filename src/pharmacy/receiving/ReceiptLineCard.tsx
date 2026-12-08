@@ -116,23 +116,21 @@ function ReceivedAmountFields({ line, showLotFields, onChange }: ReceivedAmountF
         <>
           <Input
             label="Lot / batch number"
-            required={product.batchTracked}
+            required
             autoComplete="off"
             maxLength={100}
             placeholder="Printed on the box"
             value={line.lotNumber}
             onChange={(event) => onChange({ lotNumber: event.target.value })}
           />
-          {product.expiryTracked && (
-            <Input
-              label="Expiry date"
-              required
-              type="date"
-              min={isoToday()}
-              value={line.expiryDate}
-              onChange={(event) => onChange({ expiryDate: event.target.value })}
-            />
-          )}
+          <Input
+            label="Expiry date"
+            required
+            type="date"
+            min={isoToday()}
+            value={line.expiryDate}
+            onChange={(event) => onChange({ expiryDate: event.target.value })}
+          />
         </>
       )}
     </div>

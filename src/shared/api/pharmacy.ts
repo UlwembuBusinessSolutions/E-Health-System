@@ -26,6 +26,16 @@ export interface DispenseLot {
   available: number;
 }
 
+export interface DispensedLot {
+  batchId: string;
+  lot: string;
+  expiryDate: string | null;
+  quantity: number;
+  dispensedByName: string | null;
+  dispensedByRole: string | null;
+  dispensedBySapcNumber: string | null;
+}
+
 export interface ProductRef {
   id: string;
   name: string;
@@ -42,6 +52,8 @@ export interface PrescriptionItem {
   quantity: number;
   status: PrescriptionStatus;
   dispensedByName: string | null;
+  dispensedByRole?: string | null;
+  dispensedBySapcNumber?: string | null;
   dispensedAt: string | null;
   markedOutOfStockByName: string | null;
   markedOutOfStockAt: string | null;
@@ -64,6 +76,7 @@ export interface PrescriptionItem {
   suggestedLot: DispenseLot | null;
   usableLots: DispenseLot[];
   skippedExpiredLots: DispenseLot[];
+  dispensedLots?: DispensedLot[] | null;
   schedule: DrugSchedule | null;
   substitutionStatus: SubstitutionStatus | null;
   substituteProductId: string | null;

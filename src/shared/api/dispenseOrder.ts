@@ -60,6 +60,7 @@ export interface OrderLine {
   itemId: string;
   batchId?: string | null;
   quantity?: number | null;
+  allocations?: Array<{ batchId: string; quantity: number }> | null;
   notDispensed?: boolean;
   notDispensedReason?: string | null;
   note?: string | null;
