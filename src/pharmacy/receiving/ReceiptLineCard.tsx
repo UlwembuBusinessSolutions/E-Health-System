@@ -22,7 +22,7 @@ interface ReceiptLineCardProps {
   onRemove: () => void;
 }
 
-const TRACKING_LABELS = { LOT: "Lot + expiry", SERIAL: "Serial number", QUANTITY: "Quantity only" } as const;
+const TRACKING_LABELS = { LOT: "Lot + expiry", SERIAL: "Serial number", QUANTITY: "Quantity + lot + expiry" } as const;
 
 // Stacks vertically on phones and spreads into a grid from `sm` up.
 export function ReceiptLineCard({ line, issues, onChange, onRemove }: ReceiptLineCardProps) {
@@ -64,8 +64,10 @@ export function ReceiptLineCard({ line, issues, onChange, onRemove }: ReceiptLin
       {mode === "SERIAL" ? (
         <SerialEntry serials={line.serials} onChange={(serials) => onChange({ serials })} />
       ) : (
-        <ReceivedAmountFields line={line} onChange={onChange} showLotFields={mode === "LOT"} />
+        <ReceivedAmountFields line={line} onChange={onChange} />
       )}
+
+      {mode !== "SERIAL" && <BatchExpiryFields line={line} onChange={onChange} />}
 
       {product.coldChain && <ColdChainFields line={line} onChange={onChange} />}
 
@@ -82,11 +84,34 @@ export function ReceiptLineCard({ line, issues, onChange, onRemove }: ReceiptLin
 
 interface ReceivedAmountFieldsProps {
   line: ReceiptLineDraft;
-  showLotFields: boolean;
   onChange: (patch: Partial<ReceiptLineDraft>) => void;
 }
 
-function ReceivedAmountFields({ line, showLotFields, onChange }: ReceivedAmountFieldsProps) {
+function BatchExpiryFields({ line, onChange }: { line: ReceiptLineDraft; onChange: (patch: Partial<ReceiptLineDraft>) => void }) {
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <Input
+        label="Lot / batch number"
+        required
+        autoComplete="off"
+        maxLength={100}
+        placeholder="Printed on the box"
+        value={line.lotNumber}
+        onChange={(event) => onChange({ lotNumber: event.target.value })}
+      />
+      <Input
+        label="Expiry date"
+        required
+        type="date"
+        min={isoToday()}
+        value={line.expiryDate}
+        onChange={(event) => onChange({ expiryDate: event.target.value })}
+      />
+    </div>
+  );
+}
+
+function ReceivedAmountFields({ line, onChange }: ReceivedAmountFieldsProps) {
   const { product } = line;
   const perPack = unitsPerPack(product);
   const quantityLabel = perPack > 1 ? "Packs received" : "Quantity received";
@@ -112,27 +137,6 @@ function ReceivedAmountFields({ line, showLotFields, onChange }: ReceivedAmountF
         />
       </div>
 
-      {showLotFields && (
-        <>
-          <Input
-            label="Lot / batch number"
-            required
-            autoComplete="off"
-            maxLength={100}
-            placeholder="Printed on the box"
-            value={line.lotNumber}
-            onChange={(event) => onChange({ lotNumber: event.target.value })}
-          />
-          <Input
-            label="Expiry date"
-            required
-            type="date"
-            min={isoToday()}
-            value={line.expiryDate}
-            onChange={(event) => onChange({ expiryDate: event.target.value })}
-          />
-        </>
-      )}
     </div>
   );
 }

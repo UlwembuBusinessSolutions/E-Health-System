@@ -8,9 +8,8 @@ import {
   unitsPerPack,
 } from "./receiptValidation";
 
-// Serial products retain their unit identities. Every other receipt preserves
-// the supplier lot and full expiry for traceability, including quantity-only
-// catalogue products.
+// Lot and expiry details are required for every non-serial receipt line.
+// Serial-tracked products retain their per-unit serial identity instead.
 function toPostLine(line: ReceiptLineDraft): PostReceiptLine {
   const { product } = line;
   const mode = trackingModeOf(product);
@@ -20,7 +19,7 @@ function toPostLine(line: ReceiptLineDraft): PostReceiptLine {
     result.packs = line.packs;
     result.packSizeUsed = unitsPerPack(product);
   }
-  if (mode === "LOT") {
+  if (mode !== "SERIAL") {
     result.lotNumber = line.lotNumber.trim();
     result.expiryDate = line.expiryDate;
     result.expiryPrecision = "DAY";

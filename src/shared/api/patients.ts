@@ -51,8 +51,9 @@ export interface RegisterPatientPayload {
   passportExpiry?: string; // "yyyy-MM-dd"
 }
 
-// gender/citizenshipStatus are derived from idNumber when one is provided.
-// dateOfBirth is supplied explicitly on registration.
+// dateOfBirth/gender/citizenshipStatus are never supplied by the caller —
+// the backend derives all three from idNumber alone (SouthAfricanIdNumber.parse()'s
+// own why-note) — this is the response shape, not the request shape.
 export interface Patient {
   id: string;
   mpiNumber: string;
@@ -65,8 +66,6 @@ export interface Patient {
   idNumber: string | null;
   address: string;
   contactNumber: string;
-  whatsappOptIn: boolean;
-  whatsappOptedInAt: string | null;
   email: string | null;
   medicalAidProvider: string | null;
   medicalAidNumber: string | null;

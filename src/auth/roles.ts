@@ -8,6 +8,11 @@ export const VITALS_ROLES = new Set([
   "Occupational Health Practitioner",
 ]);
 
+// Queue Marshals work at the entrance desk. Their home screen is the live
+// queue, and they do not receive patient, clinical, appointment, or pharmacy
+// navigation.
+export const QUEUE_MARSHAL_ROLE = "Queue Marshall";
+
 export function canTakeVitals(role: string | undefined): boolean {
   return role !== undefined && VITALS_ROLES.has(role);
 }
@@ -37,18 +42,6 @@ export const REFERENCE_VIEW_ROLES = new Set([
   "Occupational Health Practitioner",
   "Pharmacist Assistant",
 ]);
-
-const REFERRAL_MANAGEMENT_ROLES = new Set([
-  "ORG_ADMIN",
-  "Professional Nurse",
-  "Doctor",
-  "Clinician",
-  "Occupational Health Practitioner",
-]);
-
-export function canManagePatientReferrals(role: string | undefined): boolean {
-  return role !== undefined && REFERRAL_MANAGEMENT_ROLES.has(role);
-}
 
 export function usesClinicianDashboard(role: string | undefined): boolean {
   return role !== undefined && CLINICIAN_DASHBOARD_ROLES.has(role);

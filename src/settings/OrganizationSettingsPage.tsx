@@ -1,6 +1,6 @@
 import { SecurityPage } from "@/auth/SecurityPage";
 import { useAuth } from "@/auth/AuthContext";
-import { Blocks, Building2, Fingerprint, Mail, MessageSquare, MapPin, Search, Settings2, ChevronRight, DoorOpen, Palette, Rows3, ShieldCheck, ListChecks, type LucideIcon } from "lucide-react";
+import { Blocks, Building2, Fingerprint, Mail, MessageSquare, MapPin, Search, Settings2, ChevronRight, DoorOpen, Palette, Rows3, ShieldCheck, type LucideIcon } from "lucide-react";
 import { useState, type ComponentType } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FacilitiesSettingsSection } from "./FacilitiesSettingsSection";
@@ -18,7 +18,6 @@ import { MfaPolicySettingsSection } from "./MfaPolicySettingsSection";
 import { Icd10ConditionsSection } from "./Icd10ConditionsSection";
 import { Icd10LinkMedicineSection } from "./Icd10LinkMedicineSection";
 import { AllergiesSettingsSection } from "./AllergiesSettingsSection";
-import { ClassificationReasonsSettingsSection } from "./ClassificationReasonsSettingsSection";
 import { FolderTree, KeyRound, Pill, ShieldAlert } from "lucide-react";
 
 type OrganizationSettingsSection = {
@@ -55,11 +54,6 @@ const sections: OrganizationSettingsSection[] = [{
   id: "appointments", title: "Appointments", group: "Organization",
   description: "Set daily appointment limits for each facility.",
   keywords: "appointments booking daily visit count capacity limit reception", icon: CalendarDays, component: AppointmentsSettingsSection,
-}, {
-  id: "classification-reasons", title: "Classification reasons", group: "Clinical",
-  description: "Maintain the consultation reasons clinicians can select for each care stream.",
-  keywords: "patient care classification reasons care stream consultation chronic acute ART diabetes hypertension", icon: ListChecks,
-  component: ClassificationReasonsSettingsSection,
 }, { id: "facilities", title: "Facilities", group: "Organization", description: "Add and maintain your organization's clinics, hospitals, stores and pharmacies.", keywords: "clinic hospital pharmacy store location address create edit", icon: Building2, component: FacilitiesSettingsSection }, {
   id: "streams", title: "Streams", group: "Organization",
   description: "The queue streams and sub-streams reception sends patients to, each with its own ticket letter, and the consultation forms each one opens.",

@@ -22,7 +22,7 @@ export interface ReceiptLineFlag {
 export interface PostReceiptLine {
   productId: string;
   lotNumber?: string;
-  /** Always a full calendar day (`YYYY-MM-DD`). Required for expiry-tracked products. */
+  /** Always a full calendar day (`YYYY-MM-DD`). Required on non-serial lines. */
   expiryDate?: string;
   expiryPrecision?: "DAY";
   packs?: number;

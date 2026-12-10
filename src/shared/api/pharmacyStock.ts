@@ -174,27 +174,23 @@ export async function getStockDashboard(facilityId: string): Promise<StockDashbo
   });
 }
 
-export interface ExpiryLot {
-  productId: string;
-  productName: string;
-  productCode: string;
-  batchId: string;
-  lotNumber: string;
-  expiryDate: string;
+export interface BatchDispensingTraceRow {
+  allocationId: string;
+  patientId: string;
+  patientName: string;
+  patientMpi: string;
+  prescriptionId: string;
+  prescriptionSerial: string;
+  itemId: string;
+  drugName: string;
   quantity: number;
-  daysToExpiry: number;
-  expired: boolean;
+  dispensedAt: string;
+  dispensedByName: string | null;
 }
 
-export async function listExpiryLots(
-  facilityId: string,
-  days: number,
-  includeExpired = true,
-  page = 0,
-  size = 50,
-): Promise<PagedResult<ExpiryLot>> {
-  return apiClient.get<PagedResult<ExpiryLot>>(
-    `${BASE}/expiry?${queryString({ facilityId, days, includeExpired, page, size })}`,
+export async function getBatchDispensingTrace(batchId: string, page = 0, size = 25): Promise<PagedResult<BatchDispensingTraceRow>> {
+  return apiClient.get<PagedResult<BatchDispensingTraceRow>>(
+    BASE + "/batches/" + encodeURIComponent(batchId) + "/dispensing-history?" + queryString({ page, size }),
     { headers: tenantAuthHeaders() },
   );
 }
@@ -215,29 +211,6 @@ export async function listBatches(productId: string): Promise<BatchRow[]> {
     headers: tenantAuthHeaders(),
   });
   return response.items;
-}
-
-export interface BatchDispensingTraceRow {
-  allocationId: string;
-  patientId: string;
-  patientName: string;
-  patientMpi: string;
-  prescriptionId: string;
-  prescriptionSerial: string;
-  itemId: string;
-  drugName: string;
-  quantity: number;
-  dispensedAt: string;
-  dispensedByName: string | null;
-  dispensedByRole: string | null;
-  dispensedBySapcNumber: string | null;
-}
-
-export async function getBatchDispensingHistory(batchId: string, page = 0, size = 25): Promise<PagedResult<BatchDispensingTraceRow>> {
-  return apiClient.get<PagedResult<BatchDispensingTraceRow>>(
-    `${BASE}/batches/${batchId}/dispensing-history?${queryString({ page, size })}`,
-    { headers: tenantAuthHeaders() },
-  );
 }
 
 export type AdjustmentMode = "ADD" | "REMOVE";

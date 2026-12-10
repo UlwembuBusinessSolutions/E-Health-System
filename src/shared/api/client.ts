@@ -23,7 +23,11 @@ function hasOrganizationAdminRole(authorization: string | null): boolean {
   }
 }
 
-async function geofenceHeaders(init?: RequestInit): Promise<Record<string, string>> {
+async function geofenceHeaders(path: string, init?: RequestInit): Promise<Record<string, string>> {
+  // Session restoration must not wait for a browser location-permission
+  // prompt: /auth/me is not a facility-scoped clinical action, and blocking
+  // it leaves every protected route stuck before it can render.
+  if (path.startsWith("/api/v1/auth/")) return {};
   const headers = new Headers(init?.headers);
   const authorization = headers.get("Authorization");
   if (!authorization || !headers.has("X-Tenant-ID") || hasOrganizationAdminRole(authorization)) return {};
@@ -102,7 +106,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   // if left alone. Forcing application/json here would silently corrupt
   // every upload.
   const isFormData = init?.body instanceof FormData;
-  const locationHeaders = await geofenceHeaders(init);
+  const locationHeaders = await geofenceHeaders(path, init);
   const res = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {

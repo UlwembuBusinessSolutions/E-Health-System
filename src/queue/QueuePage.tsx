@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthContext";
 import { canTakeVitals } from "@/auth/roles";
 import {
@@ -11,6 +11,7 @@ import {
   HeartPulse,
   PhoneCall,
   PhoneMissed,
+  Plus,
   Printer,
   Repeat,
   Search,
@@ -23,8 +24,11 @@ import {
 } from "lucide-react";
 import {
   callNext,
+  assignQueueCounter,
   cancelToken,
   completeToken,
+  createQueueCounter,
+  listQueueCounters,
   listQueue,
   markMissed,
   reactivateToken,
@@ -161,11 +165,12 @@ function playChime() {
 // wired to the waiting-room PA. No Station entity exists yet
 // (RECQ-US-012), so the announcement names reception rather than a
 // specific counter.
-function announce(tokenCode: string) {
+function announce(tokenCode: string, counterName?: string) {
   playChime();
   if (!("speechSynthesis" in window)) return;
   window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(`Token ${spokenTokenCode(tokenCode)}. Please proceed to reception.`);
+  const destination = counterName ? `Please proceed to ${counterName}.` : "Please proceed to reception.";
+  const utterance = new SpeechSynthesisUtterance(`Token ${spokenTokenCode(tokenCode)}. ${destination}`);
   utterance.rate = 0.95;
   window.speechSynthesis.speak(utterance);
 }
@@ -196,8 +201,42 @@ function buildRowActions(params: {
   missedLoading: boolean;
   onReactivate: () => void;
   onCancel: () => void;
+  onAssignCounter: () => void;
+  assignCounterLoading: boolean;
+  counterName: string | null;
+  queueMarshal: boolean;
 }): RowActionItem[] {
   const { entry, status, canTransfer } = params;
+  if (params.queueMarshal) {
+    const marshalActions: RowActionItem[] = [];
+    if (status === "ISSUED" && params.counterName) {
+      marshalActions.push({
+        key: "counter",
+        label: entry.token.counterId ? `Route to ${params.counterName}` : `Send to ${params.counterName}`,
+        icon: <ArrowRightLeft className="size-4" aria-hidden />,
+        loading: params.assignCounterLoading,
+        onClick: params.onAssignCounter,
+      });
+    }
+    if (status === "CALLED") {
+      marshalActions.push({
+        key: "missed",
+        label: "Mark missed",
+        icon: <PhoneMissed className="size-4" aria-hidden />,
+        loading: params.missedLoading,
+        onClick: params.onMissed,
+      });
+    }
+    if (status === "MISSED") {
+      marshalActions.push({
+        key: "reactivate",
+        label: "Recall returned patient",
+        icon: <Repeat className="size-4" aria-hidden />,
+        onClick: params.onReactivate,
+      });
+    }
+    return marshalActions;
+  }
   // A walk-in has no patient record yet: register them (same ticket), and
   // nothing that needs a visit (transfer, vitals) until then.
   const walkIn = entry.token.awaitingRegistration;
@@ -295,6 +334,11 @@ export function QueuePage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [facilityId, setFacilityId] = useState("");
+  const [selectedCounterId, setSelectedCounterId] = useState("");
+  const [showUnassignedOnly, setShowUnassignedOnly] = useState(false);
+  const queueListRef = useRef<HTMLDivElement>(null);
+  const [newCounterName, setNewCounterName] = useState("");
+  const [counterError, setCounterError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [justCalled, setJustCalled] = useState<QueueEntry | null>(null);
   const [searchInput, setSearchInput] = useState("");
@@ -354,19 +398,54 @@ export function QueuePage() {
     }
   }, [speakerEnabled]);
 
+  const countersQuery = useQuery({
+    queryKey: ["queue-counters", facilityId],
+    queryFn: () => listQueueCounters(facilityId),
+    enabled: !!facilityId,
+    refetchInterval: 5000,
+  });
+  const counters = countersQuery.data?.items ?? [];
+  const unassignedWaitingCount = countersQuery.data?.unassignedWaitingCount ?? 0;
+  const nextUnassignedQuery = useQuery({
+    queryKey: ["queue", facilityId, "unassigned-next"],
+    queryFn: () => listQueue(facilityId, { statuses: ["ISSUED"], unassignedOnly: true, page: 0, pageSize: 1 }),
+    enabled: !!facilityId && unassignedWaitingCount > 0,
+    refetchInterval: 5000,
+  });
+  useEffect(() => {
+    if (!counters.some((counter) => counter.id === selectedCounterId)) {
+      setSelectedCounterId(counters[0]?.id ?? "");
+    }
+  }, [counters, selectedCounterId]);
+  const selectedCounter = counters.find((counter) => counter.id === selectedCounterId) ?? null;
+
   const queueQuery = useQuery({
-    queryKey: ["queue", facilityId, search, statuses, priority, lane, date, page, pageSize],
+    queryKey: ["queue", facilityId, search, statuses, priority, lane, date, page, pageSize, showUnassignedOnly],
     queryFn: () => listQueue(facilityId, {
       search: search || undefined,
       statuses,
       priority: priority || undefined,
       lane: lane || undefined,
       date: date || undefined,
+      unassignedOnly: showUnassignedOnly,
       page,
       pageSize,
     }),
     enabled: !!facilityId,
     refetchInterval: 5000,
+  });
+
+  const marshalSummaryQueries = useQueries({
+    queries: user?.role === "Queue Marshall"
+      ? LANES.map((queueLane) => ({
+          queryKey: ["queue-marshal-summary", facilityId, queueLane.value],
+          queryFn: () => listQueue(facilityId, {
+            statuses: ["ISSUED"], lane: queueLane.value, page: 0, pageSize: 1,
+          }),
+          enabled: !!facilityId,
+          refetchInterval: 5000,
+        }))
+      : [],
   });
 
   // Guards against a dead end: this page polls every 5s, and other staff
@@ -381,16 +460,66 @@ export function QueuePage() {
     }
   }, [queueQuery.data, page]);
 
+  function showUnassignedTickets() {
+    const next = !showUnassignedOnly;
+    setShowUnassignedOnly(next);
+    setSearchInput("");
+    setSearch("");
+    setPriority("");
+    setLane("");
+    setDate("");
+    setStatuses(next ? ["ISSUED"] : ["ISSUED", "CALLED", "MISSED"]);
+    setPage(0);
+    setActionError(null);
+    if (next) {
+      window.setTimeout(() => queueListRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+    }
+  }
+
   function invalidateQueue() {
     queryClient.invalidateQueries({ queryKey: ["queue", facilityId] });
+    queryClient.invalidateQueries({ queryKey: ["queue-counters", facilityId] });
+  }
+
+  const createCounterMutation = useMutation({
+    mutationFn: () => createQueueCounter(facilityId, newCounterName.trim()),
+    onSuccess: (counter) => {
+      setSelectedCounterId(counter.id);
+      setNewCounterName("");
+      setCounterError(null);
+      void queryClient.invalidateQueries({ queryKey: ["queue-counters", facilityId] });
+    },
+    onError: (error) => setCounterError(
+      error instanceof ApiError && error.status === 409
+        ? "A counter with that name already exists. Choose a different name."
+        : error instanceof ApiError ? error.message : "Couldn't add that counter.",
+    ),
+  });
+
+  const assignCounterMutation = useMutation({
+    mutationFn: ({ tokenId, counterId }: { tokenId: string; counterId: string }) => assignQueueCounter(tokenId, counterId),
+    onMutate: () => setActionError(null),
+    onSuccess: invalidateQueue,
+    onError: (error) => setActionError(error instanceof ApiError ? error.message : "Couldn't route that patient to the counter."),
+  });
+
+  function assignNextUnassignedToCounter(counterId: string) {
+    const nextTicket = nextUnassignedQuery.data?.items[0];
+    if (!nextTicket) {
+      setActionError("No unassigned waiting tickets remain. The queue is refreshing.");
+      void queryClient.invalidateQueries({ queryKey: ["queue-counters", facilityId] });
+      return;
+    }
+    assignCounterMutation.mutate({ tokenId: nextTicket.token.id, counterId });
   }
 
   const callNextMutation = useMutation({
-    mutationFn: () => callNext(facilityId, lane || undefined),
+    mutationFn: () => callNext(facilityId, lane || undefined, selectedCounterId || undefined),
     onMutate: () => setActionError(null),
     onSuccess: (entry) => {
       setJustCalled(entry);
-      if (speakerEnabled) announce(entry.token.tokenCode);
+      const counterName = counters.find((counter) => counter.id === entry.token.counterId)?.name;
+      if (speakerEnabled) announce(entry.token.tokenCode, counterName);
       invalidateQueue();
     },
     onError: (error) => {
@@ -531,8 +660,10 @@ export function QueuePage() {
   return (
     <div>
       <PageHeader
-        title="Queue management"
-        description="Live queues include patients still waiting or being seen from previous days."
+        title={user?.role === "Queue Marshall" ? "Queue Marshal desk" : "Queue management"}
+        description={user?.role === "Queue Marshall"
+          ? "See waiting numbers by service line, issue a ticket, call the next patient, or recall someone who returned."
+          : "Live queues include patients still waiting or being seen from previous days."}
         action={
           <div className="flex items-center gap-4">
             <Button
@@ -572,6 +703,126 @@ export function QueuePage() {
         }
       />
 
+      {user?.role === "Queue Marshall" && (
+        <section className="mb-6" aria-label="Waiting numbers by service line">
+          <h2 className="mb-3 text-[15px] font-semibold text-text-primary">Waiting by service line</h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+            {LANES.map((queueLane, index) => {
+              const count = marshalSummaryQueries[index]?.data?.totalElements;
+              const selected = lane === queueLane.value;
+              return (
+                <button
+                  key={queueLane.value}
+                  type="button"
+                  onClick={() => { setLane(selected ? "" : queueLane.value); setPage(0); }}
+                  aria-pressed={selected}
+                  className={`rounded-xl border p-4 text-left shadow-sm transition-colors ${selected ? "border-brand-500 bg-brand-50" : "border-border-subtle bg-surface-raised hover:border-brand-300"}`}
+                >
+                  <span className="block truncate text-[12px] font-medium text-text-secondary">{queueLane.label}</span>
+                  <span className="mt-1 block font-mono text-2xl font-semibold text-text-primary">
+                    {count === undefined ? "—" : count}
+                  </span>
+                  <span className="text-[11px] text-text-secondary">waiting</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <section className="mb-6" aria-label="Patients called by counter today">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-[15px] font-semibold text-text-primary">Called by counter today</h2>
+            <p className="text-[12.5px] text-text-secondary">Patients called from the service lines today, grouped by counter.</p>
+          </div>
+          {user?.role === "Queue Marshall" && (
+            <div className="flex w-full flex-wrap items-center gap-3 rounded-lg border border-brand-500/20 bg-brand-50 px-3 py-2.5" role="status">
+              <p className="m-0 flex-1 text-[13px] text-text-primary">
+                {showUnassignedOnly
+                  ? "Showing waiting tickets that still need a counter."
+                  : `${unassignedWaitingCount} waiting ${unassignedWaitingCount === 1 ? "ticket needs" : "tickets need"} a counter assignment.`}
+              </p>
+              <Button variant={showUnassignedOnly ? "secondary" : "primary"} size="md" onClick={showUnassignedTickets}>
+                {showUnassignedOnly ? "Show full queue" : "View unassigned tickets"}
+              </Button>
+            </div>
+          )}
+          <form
+            className="flex items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const name = newCounterName.trim();
+              if (!name) return;
+              if (counters.some((counter) => counter.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase())) {
+                setCounterError("A counter with that name already exists. Choose a different name.");
+                return;
+              }
+              setCounterError(null);
+              setActionError(null);
+              createCounterMutation.mutate();
+            }}
+          >
+            <input
+              value={newCounterName}
+              onChange={(event) => {
+                setNewCounterName(event.target.value);
+                setCounterError(null);
+              }}
+              maxLength={80}
+              aria-label="New counter name"
+              aria-invalid={!!counterError}
+              aria-describedby={counterError ? "queue-counter-error" : undefined}
+              placeholder="Add counter"
+              className="h-10 w-36 rounded-lg border border-border-strong bg-surface-raised px-3 text-[13px] text-text-primary"
+            />
+            <Button type="submit" variant="secondary" size="md" disabled={!newCounterName.trim()} loading={createCounterMutation.isPending} icon={<Plus className="size-4" aria-hidden />}>
+              Add
+            </Button>
+          </form>
+          {counterError && (
+            <p id="queue-counter-error" role="alert" className="w-full text-[12.5px] text-danger-600">
+              {counterError}
+            </p>
+          )}
+        </div>
+        {counters.length === 0 ? (
+          <Card className="p-4 text-[13px] text-text-secondary">No counters yet. Add a counter for this facility to route patients.</Card>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+            {counters.map((counter) => (
+              <div key={counter.id} className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedCounterId(counter.id)}
+                  aria-pressed={selectedCounterId === counter.id}
+                  className={`rounded-xl border p-4 text-left shadow-sm transition-colors ${selectedCounterId === counter.id ? "border-brand-500 bg-brand-50" : "border-border-subtle bg-surface-raised hover:border-brand-300"}`}
+                >
+                  <span className="block truncate text-[12px] font-medium text-text-secondary">{counter.name}</span>
+                  <span className="mt-1 block font-mono text-2xl font-semibold text-text-primary">{counter.calledTodayCount}</span>
+                  <span className="text-[11px] text-text-secondary">patients called today</span>
+                  <span className="mt-2 block border-t border-border-subtle pt-2 text-[12px] text-text-secondary">
+                    {counter.calledTokenCode ? `Serving ${counter.calledTokenCode}` : "Available"}
+                  </span>
+                </button>
+                {user?.role === "Queue Marshall" && unassignedWaitingCount > 0 && (
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    disabled={!nextUnassignedQuery.data?.items[0] || assignCounterMutation.isPending}
+                    loading={assignCounterMutation.isPending}
+                    onClick={() => assignNextUnassignedToCounter(counter.id)}
+                    title="Assign the oldest unassigned waiting ticket to this counter"
+                  >
+                    Assign next here
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-stretch">
         <Card className="flex flex-1 items-center justify-between gap-4 p-5">
           <div>
@@ -582,6 +833,16 @@ export function QueuePage() {
                   {justCalled.token.tokenCode}
                 </p>
                 <p className="text-[13.5px] text-text-secondary">{justCalled.patientName}</p>
+                <p className="text-[12px] text-text-accent">
+                  {counters.find((counter) => counter.id === justCalled.token.counterId)?.name ?? "No counter selected"}
+                </p>
+              </>
+            ) : selectedCounter?.calledTokenCode ? (
+              <>
+                <p className="mt-1 font-mono text-[22px] font-semibold text-text-primary">
+                  {selectedCounter.calledTokenCode}
+                </p>
+                <p className="text-[13.5px] text-text-secondary">{selectedCounter.name}</p>
               </>
             ) : (
               <p className="mt-1 text-[14px] text-text-secondary">No one called yet.</p>
@@ -593,7 +854,8 @@ export function QueuePage() {
                 variant="secondary"
                 size="lg"
                 icon={<Repeat className="size-4" aria-hidden />}
-                onClick={() => announce(justCalled.token.tokenCode)}
+                onClick={() => announce(justCalled.token.tokenCode,
+                  counters.find((counter) => counter.id === justCalled.token.counterId)?.name)}
                 title="Replay the speaker announcement"
               >
                 Replay
@@ -604,10 +866,12 @@ export function QueuePage() {
                 size="lg"
                 icon={<PhoneCall className="size-4" aria-hidden />}
                 loading={callNextMutation.isPending}
-                disabled={!facilityId || !isLive}
+                disabled={!facilityId || !isLive || !selectedCounter}
                 onClick={() => callNextMutation.mutate()}
               >
-                {lane ? `Call next · ${LANES.find((l) => l.value === lane)?.label ?? ""}` : "Call next patient"}
+                {lane
+                  ? `Call next · ${LANES.find((item) => item.value === lane)?.label ?? "line"} → ${selectedCounter?.name ?? "counter"}`
+                  : `Call next → ${selectedCounter?.name ?? "counter"}`}
               </Button>
               {/* A stream's list shows its walk-ins too, but they can't be seen there until registered. */}
               {lane && lane !== "REGISTRATION" && lane !== "PHARMACY" && (
@@ -715,7 +979,7 @@ export function QueuePage() {
         </div>
       </div>
 
-      <Card className="overflow-hidden p-0">
+      <Card ref={queueListRef} className="scroll-mt-4 overflow-hidden p-0">
         {!isLive && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-100 bg-brand-50 px-5 py-2.5 text-[13.5px] text-brand-700">
             <span>
@@ -739,7 +1003,9 @@ export function QueuePage() {
           <div className="flex flex-col items-center gap-2 px-5 py-14 text-center">
             <Ticket className="size-6 text-text-secondary" aria-hidden />
             <p className="text-[14px] text-text-secondary">
-              {search ? "No tickets match the current search and filters." : "No tickets match the current filters."}
+              {showUnassignedOnly
+                ? "No waiting tickets currently need a counter. The queue refreshes automatically."
+                : search ? "No tickets match the current search and filters." : "No tickets match the current filters."}
             </p>
           </div>
         ) : (
@@ -783,6 +1049,11 @@ export function QueuePage() {
                         <p className="text-[11.5px] text-text-secondary">
                           {entry.token.tokenType === "PHARMACY" ? "Pharmacy" : streams.label(entry.token.serviceStream)}
                         </p>
+                        {entry.token.counterId && (
+                          <p className="text-[11.5px] font-medium text-text-accent">
+                            {counters.find((counter) => counter.id === entry.token.counterId)?.name ?? "Counter assigned"}
+                          </p>
+                        )}
                       </td>
                       <td className="px-5 py-3.5">
                         <p className="text-[13.5px] font-medium text-text-primary">{entry.patientName}</p>
@@ -928,7 +1199,8 @@ export function QueuePage() {
                               onBoost: () => openReasonAction(entry.token.id, "boost"),
                               onVitals: () =>
                                 navigate(`/app/patients/${entry.patientId}?visitId=${entry.token.visitId}`),
-                              onReplayCall: () => announce(entry.token.tokenCode),
+                              onReplayCall: () => announce(entry.token.tokenCode,
+                                counters.find((counter) => counter.id === entry.token.counterId)?.name),
                               onComplete: () => completeMutation.mutate(entry.token.id),
                               completeLoading:
                                 completeMutation.isPending && completeMutation.variables === entry.token.id,
@@ -937,6 +1209,12 @@ export function QueuePage() {
                                 missedMutation.isPending && missedMutation.variables === entry.token.id,
                               onReactivate: () => openReasonAction(entry.token.id, "reactivate"),
                               onCancel: () => openReasonAction(entry.token.id, "cancel"),
+                              onAssignCounter: () => {
+                                if (selectedCounterId) assignCounterMutation.mutate({ tokenId: entry.token.id, counterId: selectedCounterId });
+                              },
+                              assignCounterLoading: assignCounterMutation.isPending && assignCounterMutation.variables?.tokenId === entry.token.id,
+                              counterName: selectedCounter?.name ?? null,
+                              queueMarshal: user?.role === "Queue Marshall",
                             })}
                           />
                         )}

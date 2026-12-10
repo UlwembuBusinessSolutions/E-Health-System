@@ -20,8 +20,8 @@ import {
   UserRoundPlus,
   X,
 } from "lucide-react";
-import { createManualToken, type ManualTokenKind, type QueueEntry, type VisitReason } from "@/shared/api/queue";
-import { getPatient, searchPatients, type Patient } from "@/shared/api/patients";
+import { createManualToken, getQueuePatient, searchQueuePatients, type ManualTokenKind, type QueueEntry, type QueuePatientMatch, type VisitReason } from "@/shared/api/queue";
+import type { Patient } from "@/shared/api/patients";
 import { defaultFacilityId, getFacilities } from "@/shared/api/facilities";
 import type { ServiceStream } from "@/shared/api/visits";
 import { ApiError } from "@/shared/api/client";
@@ -40,6 +40,14 @@ import {
 } from "@/shared/lib/queueStreams";
 
 type Registered = "yes" | "no";
+type ManualTokenPatient = Pick<Patient, "id" | "mpiNumber" | "firstName" | "lastName" | "dateOfBirth" | "gender" | "idNumber"> & {
+  contactNumber?: string | null;
+  archived?: boolean;
+};
+
+function patientContactNumber(patient: ManualTokenPatient | QueuePatientMatch): string | null {
+  return "contactNumber" in patient ? patient.contactNumber ?? null : null;
+}
 
 const KIND_OPTIONS: Array<{ value: ManualTokenKind; label: string; hint: string; icon: ReactNode }> = [
   { value: "STANDARD", label: "Standard", hint: "Joins the stream's queue", icon: <Ticket className="size-4" aria-hidden /> },
@@ -135,7 +143,7 @@ function ChoiceButton({
   );
 }
 
-function PatientCard({ patient, onClear }: { patient: Patient; onClear?: () => void }) {
+function PatientCard({ patient, onClear }: { patient: ManualTokenPatient; onClear?: () => void }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-xl border border-brand-500/40 bg-brand-500/10 px-4 py-3">
       <div className="flex items-center gap-3">
@@ -170,7 +178,7 @@ export function ManualTokenPage() {
   // Registered patient lookup
   const [mpiInput, setMpiInput] = useState("");
   const [mpiQuery, setMpiQuery] = useState("");
-  const [patient, setPatient] = useState<Patient | null>(null);
+  const [patient, setPatient] = useState<ManualTokenPatient | null>(null);
   // Walk-in
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -210,8 +218,8 @@ export function ManualTokenPage() {
   const [searchParams] = useSearchParams();
   const presetPatientId = searchParams.get("patientId");
   const presetQuery = useQuery({
-    queryKey: ["patient", presetPatientId],
-    queryFn: () => getPatient(presetPatientId as string),
+    queryKey: ["queue-patient", presetPatientId],
+    queryFn: () => getQueuePatient(presetPatientId as string),
     enabled: !!presetPatientId,
   });
   const presetApplied = useRef(false);
@@ -231,7 +239,7 @@ export function ManualTokenPage() {
   }, [mpiInput]);
   const lookupQuery = useQuery({
     queryKey: ["manual-token-lookup", mpiQuery],
-    queryFn: () => searchPatients(mpiQuery),
+    queryFn: () => searchQueuePatients(mpiQuery),
     enabled: registered === "yes" && !patient && mpiQuery.length >= 3,
   });
   const matches = (lookupQuery.data ?? []).filter((p) => !p.archived).slice(0, 5);
@@ -253,7 +261,7 @@ export function ManualTokenPage() {
   const idInvalid = cleanId.length > 0 && (cleanId.length !== 13 || !idDetails);
   const existingQuery = useQuery({
     queryKey: ["manual-token-id-owner", cleanId],
-    queryFn: () => searchPatients(cleanId),
+    queryFn: () => searchQueuePatients(cleanId),
     enabled: registered === "no" && !noSaId && !!idDetails,
   });
   const existingOwner = (existingQuery.data ?? []).find((p) => p.idNumber === cleanId) ?? null;
@@ -261,10 +269,11 @@ export function ManualTokenPage() {
   // The SMS number is pre-filled from the chosen patient's record. It must never
   // follow the desk to a different person, so it is cleared whenever that
   // patient is no longer the one the token is for (unless staff typed their own).
-  function selectPatient(found: Patient) {
+  function selectPatient(found: ManualTokenPatient | QueuePatientMatch) {
     setPatient(found);
     setMpiInput(found.mpiNumber);
-    if ((!mobile || mobile === patient?.contactNumber) && found.contactNumber) setMobile(found.contactNumber);
+    const contactNumber = patientContactNumber(found);
+    if ((!mobile || mobile === patient?.contactNumber) && contactNumber) setMobile(contactNumber);
   }
 
   function clearPatient() {
@@ -274,7 +283,7 @@ export function ManualTokenPage() {
     setMpiQuery("");
   }
 
-  function switchToRegistered(found: Patient) {
+  function switchToRegistered(found: ManualTokenPatient | QueuePatientMatch) {
     setRegistered("yes");
     selectPatient(found);
   }

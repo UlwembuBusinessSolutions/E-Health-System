@@ -109,6 +109,7 @@ export function AddNewPatientPage() {
         : "";
   const [prefill, setPrefill] = useState<Partial<RegisterPatientValues>>({});
   const [lookupStart, setLookupStart] = useState<{ by: LookupBy; value: string } | null>(null);
+  const [registrationFormKey, setRegistrationFormKey] = useState(0);
   // Both read the address as it is now (not as of the last render), so picking a
   // token and answering the question in quick succession keeps both.
   function chooseOrigin(next: Origin) {
@@ -141,6 +142,16 @@ export function AddNewPatientPage() {
     if (entry) next.set("fromToken", entry.token.id);
     else next.delete("fromToken");
     setSearchParams(next, { replace: true });
+  }
+
+  function startNextRegistration() {
+    setPrefill({});
+    setLookupStart(null);
+    const next = new URLSearchParams(window.location.search);
+    next.set("from", "new");
+    next.delete("fromToken");
+    setSearchParams(next, { replace: true });
+    setRegistrationFormKey((key) => key + 1);
   }
 
   return (
@@ -216,11 +227,12 @@ export function AddNewPatientPage() {
 
       {origin === "NEW" && (
         <RegisterPatientScreen
-          key={fromToken ?? "no-token"}
+          key={`${fromToken ?? "no-token"}-${registrationFormKey}`}
           facilityId={facilityId || undefined}
           facilityName={facility?.name}
           prefill={prefill}
           onBackToSearch={resend ? undefined : () => chooseOrigin("")}
+          onBackToRegistration={startNextRegistration}
           onUseExisting={(by, value) => {
             setLookupStart({ by, value });
             chooseOrigin("OTHER_CLINIC");

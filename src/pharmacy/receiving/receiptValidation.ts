@@ -19,9 +19,8 @@ export function isoToday(now: Date = new Date()): string {
 
 export function trackingModeOf(product: ReceivableProduct): TrackingMode {
   if (product.serialTracked) return "SERIAL";
-  // The backend preserves the supplier lot and full expiry for every
-  // non-serial receipt, even when the catalogue product was quantity-only.
-  return "LOT";
+  if (product.batchTracked || product.expiryTracked) return "LOT";
+  return "QUANTITY";
 }
 
 /** Units in one pack; 1 when the product is counted loose. */
@@ -96,7 +95,7 @@ export function validateLine(line: ReceiptLineDraft, today: string): LineIssues 
   if (receivedQuantity(line) < 1) {
     issues.quantity = trackingModeOf(product) === "SERIAL" ? "Scan at least one serial number" : "Enter a quantity of at least 1";
   }
-  if (trackingModeOf(product) === "LOT") {
+  if (trackingModeOf(product) !== "SERIAL") {
     if (line.lotNumber.trim() === "") issues.lot = "Enter the lot number";
     issues.expiry = expiryIssue(line, today);
   }

@@ -126,8 +126,8 @@ function buildAuthenticatedUser(summary: UserSummary, token: string): Authentica
     email: summary.email,
     firstName: summary.firstName,
     lastName: summary.lastName,
-    sapcNumber: summary.sapcNumber ?? null,
     role: roles.includes("ORG_ADMIN") ? "ORG_ADMIN" : (roles[0] ?? "STAFF"),
+    sapcNumber: summary.sapcNumber ?? null,
   };
 }
 

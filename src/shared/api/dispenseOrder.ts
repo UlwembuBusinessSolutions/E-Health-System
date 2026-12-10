@@ -58,9 +58,10 @@ export const getDispenseOrder = (id: string) => apiClient.get<DispenseOrderHeade
 
 export interface OrderLine {
   itemId: string;
+  allocations?: Array<{ batchId: string; quantity: number }>;
+  /** Legacy single-batch fields remain accepted by the backend. */
   batchId?: string | null;
   quantity?: number | null;
-  allocations?: Array<{ batchId: string; quantity: number }> | null;
   notDispensed?: boolean;
   notDispensedReason?: string | null;
   note?: string | null;

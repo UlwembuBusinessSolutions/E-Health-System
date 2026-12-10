@@ -4,13 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import {
   BookOpenText,
-  Bell,
   Building2,
   ChevronDown,
   ClipboardList,
   ClipboardPlus,
   Gauge,
-  GitPullRequest,
   HeartPulse,
   LayoutDashboard,
   ListOrdered,
@@ -20,7 +18,6 @@ import {
   PackagePlus,
   Pill,
   ReceiptText,
-  RefreshCw,
   Settings,
   Stethoscope,
   Ticket,
@@ -171,7 +168,6 @@ export function Sidebar() {
       end: false,
       children: [
         { to: "/app/registration/new-patient", label: "Add New Patient", icon: UserRoundPlus },
-        { to: "/app/registration/offline-new-patient", label: "Offline registration", icon: UserRoundPlus },
         { to: "/app/registration/new-visit", label: "Add New Visit", icon: ClipboardPlus },
         { to: "/app/registration/visits", label: "Patients' Visits", icon: ClipboardList },
       ],
@@ -203,9 +199,6 @@ export function Sidebar() {
     ...(user?.role && APPOINTMENT_ROLES.has(user.role)
       ? [{ to: "/app/appointments", label: "Appointments", icon: CalendarDays, end: false }]
       : []),
-    { to: "/app/notifications", label: "Notifications", icon: Bell, end: false },
-    { to: "/app/referrals", label: "Referrals", icon: GitPullRequest, end: false },
-    { to: "/app/sync", label: "Offline sync", icon: RefreshCw, end: false },
     {
       to: "/app/pharmacy",
       label: "Pharmacy",
@@ -224,11 +217,19 @@ export function Sidebar() {
       ],
     },
     ...(user?.role === "ORG_ADMIN" ? [{ to: "/app/staff", label: "Staff", icon: UsersIcon, end: false }] : []),
-    ...(user?.role === "ORG_ADMIN" ? [{ to: "/app/settings", label: "Settings", icon: Settings, end: false }] : []),
+    { to: "/app/settings", label: "Settings", icon: Settings, end: false },
     ...(user?.role === "ORG_ADMIN"
       ? [{ to: "/app/audit", label: "Audit trail", icon: ClipboardList, end: false }]
       : []),
   ];
+  const visibleNavItems: NavItem[] = user?.role === "Queue Marshall"
+    ? navItems
+        .filter((item) => item.to === "/app/reception")
+        .map((item) => ({
+          ...item,
+          children: item.children?.filter((child) => child.to === "/app/reception/queue"),
+        }))
+    : navItems;
 
   // navigate() before logout(), deliberately — RequireAuth's own redirect
   // reads getTenantSlug() too, and clearTenantAuth() (inside logout())
@@ -262,7 +263,7 @@ export function Sidebar() {
       </div>
 
       <nav className="mt-6 flex flex-1 flex-col gap-0.5 px-3">
-        {navItems.map((item) => {
+        {visibleNavItems.map((item) => {
           const { to, label, icon: Icon, end, children } = item;
           if (children) return <NavSection key={to} item={{ ...item, children }} />;
           return (

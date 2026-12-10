@@ -1,7 +1,9 @@
 import { useState } from "react";
 import clsx from "clsx";
-import { ScrollText } from "lucide-react";
+import { Search, ScrollText } from "lucide-react";
 import type { LedgerMovement } from "@/shared/api/pharmacyLedger";
+import { Button } from "@/shared/components/Button";
+import { BatchTraceDialog } from "./BatchTraceDialog";
 import { EmptyState } from "../components/EmptyState";
 import { ResponsiveTable, type TableColumn } from "../components/ResponsiveTable";
 import { formatDateTime } from "../lib/format";
@@ -65,6 +67,17 @@ interface HistoryTabProps {
 // Fetched only when this tab is opened: most expanded rows never need it.
 export function HistoryTab({ productId, facilityId }: HistoryTabProps) {
   const [page, setPage] = useState(0);
+  const [trace, setTrace] = useState<LedgerMovement | null>(null);
+  const columns: TableColumn<LedgerMovement>[] = [
+    ...COLUMNS,
+    {
+      key: "batch-trace",
+      header: "Recall trace",
+      cell: (entry) => entry.lotNumber === "N/A" ? "—" : (
+        <Button variant="secondary" icon={<Search className="size-3.5" aria-hidden />} onClick={() => setTrace(entry)}>Trace patients</Button>
+      ),
+    },
+  ];
   const history = useProductHistory(productId, facilityId, page);
   const data = history.data;
 
@@ -72,7 +85,7 @@ export function HistoryTab({ productId, facilityId }: HistoryTabProps) {
     <div>
       <ResponsiveTable
         label="Product movement history"
-        columns={COLUMNS}
+        columns={columns}
         rows={data?.items ?? []}
         getRowKey={(entry) => entry.id}
         loading={history.isLoading}
@@ -84,6 +97,7 @@ export function HistoryTab({ productId, facilityId }: HistoryTabProps) {
           data && { page: data.page, size: data.size, totalItems: data.totalItems, hasMore: data.hasMore, onPageChange: setPage }
         }
       />
+      {trace && <BatchTraceDialog productName={trace.productName} batchId={trace.batchId} lotNumber={trace.lotNumber} expiryDate={trace.expiryDate} onClose={() => setTrace(null)} />}
       <p className="mt-2 text-[12.5px] text-text-secondary">
         Entries are permanent. A correction adds a new entry that points back to the one it fixes.
       </p>

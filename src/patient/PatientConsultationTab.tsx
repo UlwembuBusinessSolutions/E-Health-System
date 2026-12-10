@@ -716,7 +716,6 @@ function DraftView({
 
   // Everything the doctor has written, notes and prescription together, so one save keeps it all.
   const draftPayload = () => ({
-    classificationReasonIds: consultation.classificationReasonIds ?? [],
     relevantHistory: fields.relevantHistory || undefined,
     currentMedications: fields.currentMedications || undefined,
     allergyStatus: fields.allergyStatus,
@@ -775,7 +774,6 @@ function DraftView({
         });
       }
       return signConsultation(consultation.id, {
-        classificationReasonIds: consultation.classificationReasonIds ?? [],
         outcome,
         outcomeNotes: outcomeNotes.trim() || undefined,
         pharmacyItems: medicines?.pharmacyItems,
@@ -1116,7 +1114,6 @@ function AmendForm({
       destinationFacilityId?: string;
     }) =>
       amendConsultation(consultation.id, {
-        classificationReasonIds: consultation.classificationReasonIds ?? [],
         relevantHistory: fields.relevantHistory || undefined,
         currentMedications: fields.currentMedications || undefined,
         allergyStatus: fields.allergyStatus,

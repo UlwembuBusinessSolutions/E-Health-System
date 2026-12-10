@@ -21,7 +21,19 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   // session gets a chance to prove itself before this decides they're
   // signed out (AuthContext.tsx's own why-note on why every fresh page
   // load starts with user === null regardless of session validity).
-  if (isInitializing) return null;
+  if (isInitializing) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-surface-sunken px-4">
+        <div role="status" aria-live="polite" className="flex items-center gap-3 text-[14px] text-text-secondary">
+          <span
+            aria-hidden="true"
+            className="size-5 animate-spin rounded-full border-2 border-border-strong border-t-brand-500 motion-reduce:animate-none"
+          />
+          Checking your sign-in session…
+        </div>
+      </main>
+    );
+  }
   if (!user) {
     const slug = getTenantSlug();
     return <Navigate to={slug ? `/org/${slug}/login` : "/login"} replace />;

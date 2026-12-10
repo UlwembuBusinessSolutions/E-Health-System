@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import clsx from "clsx";
 import {
@@ -528,6 +528,7 @@ interface RegisterPatientScreenProps {
   facilityName?: string;
   prefill?: Partial<RegisterPatientValues>;
   onBackToSearch?: () => void;
+  onBackToRegistration?: () => void;
   // The ID / passport number typed belongs to an existing patient: find them
   // and add them to this clinic instead of registering them again.
   onUseExisting?: (by: LookupBy, value: string) => void;
@@ -605,9 +606,11 @@ export function RegisterPatientScreen({
   facilityName,
   prefill,
   onBackToSearch,
+  onBackToRegistration,
   onUseExisting,
 }: RegisterPatientScreenProps = {}) {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [formError, setFormError] = useState<string | null>(null);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -658,7 +661,7 @@ export function RegisterPatientScreen({
     getValues,
     setValue,
     watch,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<RegisterPatientValues>({
     resolver: zodResolver(registerPatientSchema),
     defaultValues: {
@@ -697,6 +700,8 @@ export function RegisterPatientScreen({
     "dateOfBirth",
   ]);
   const southAfrican = nationality === "SOUTH_AFRICAN";
+  const leaveWarning = "This registration is only partially complete. Leave and discard the information entered?";
+
   const foreign = nationality === "NON_SOUTH_AFRICAN";
   const [checkParams, setCheckParams] = useState({
     idNumber: "",
@@ -923,6 +928,57 @@ export function RegisterPatientScreen({
       setFormError(error instanceof ApiError ? error.message : "The patient wasn't registered. Check the connection and try again."),
   });
 
+  const hasUnsavedChanges = !mutation.isSuccess && (
+    isDirty ||
+    !!photoFile ||
+    !!idCopyFile ||
+    !!birthCertificateFile ||
+    !!medicalAidCardFile ||
+    guardiansEnabled ||
+    guardians.length > 0 ||
+    JSON.stringify(fingerprintDraft) !== JSON.stringify(EMPTY_DRAFT)
+  );
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+
+    const currentUrl = window.location.href;
+    const currentState = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
+    const guardEntry = { ...currentState, registrationUnsavedGuard: true };
+    if (window.history.state?.registrationUnsavedGuard !== true) {
+      window.history.pushState(guardEntry, "", currentUrl);
+    }
+
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = leaveWarning;
+    };
+    const onPopState = () => {
+      if (!window.confirm(leaveWarning)) {
+        window.history.pushState(guardEntry, "", currentUrl);
+      }
+    };
+    const onLinkClick = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      const link = target?.closest?.("a[href]");
+      if (!link || link.getAttribute("target") === "_blank" || event.defaultPrevented) return;
+      const destination = new URL((link as HTMLAnchorElement).href, window.location.href);
+      if (destination.origin === window.location.origin && destination.href !== currentUrl && !window.confirm(leaveWarning)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+
+    window.addEventListener("beforeunload", onBeforeUnload);
+    window.addEventListener("popstate", onPopState, true);
+    document.addEventListener("click", onLinkClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      window.removeEventListener("popstate", onPopState, true);
+      document.removeEventListener("click", onLinkClick, true);
+    };
+  }, [hasUnsavedChanges, location.pathname, location.search, location.hash]);
+
   const onSubmit = async (values: RegisterPatientValues) => {
     setFormError(null);
     if (guardiansEnabled) {
@@ -948,7 +1004,10 @@ export function RegisterPatientScreen({
         {onBackToSearch && !mutation.isSuccess ? (
           <button
             type="button"
-            onClick={onBackToSearch}
+            onClick={() => {
+              if (hasUnsavedChanges && !window.confirm(leaveWarning)) return;
+              onBackToSearch();
+            }}
             className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-text-secondary hover:text-text-primary"
           >
             <ArrowLeft className="size-4" aria-hidden />
@@ -1053,25 +1112,15 @@ export function RegisterPatientScreen({
                 size="lg"
                 className="w-full"
                 onClick={() => {
-                  // The next patient isn't the walk-in on this token.
-                  if (fromToken) navigate("/app/registration/new-patient", { replace: true });
-                  linkTokenMutation.reset();
-                  mutation.reset();
-                  setPhotoFile(null);
-                  setIdCopyFile(null);
-                  setBirthCertificateFile(null);
-                  setMedicalAidCardFile(null);
-                  setDocumentUploadStatus("idle");
-                  setDocumentUploadError(null);
-                  setGuardiansEnabled(false);
-                  setGuardians([]);
-                  setGuardianUploadStatus("idle");
-                  setGuardianUploadError(null);
-                  fingerprints.mutation.reset();
-                  setFingerprintDraft(EMPTY_DRAFT);
+                  if (onBackToRegistration) {
+                    onBackToRegistration();
+                    return;
+                  }
+                  // Standalone usage still returns to a clean registration route.
+                  navigate("/app/registration/new-patient?from=new", { replace: true });
                 }}
               >
-                Register another patient
+                Back to Registration
               </Button>
             </div>
           </motion.div>
