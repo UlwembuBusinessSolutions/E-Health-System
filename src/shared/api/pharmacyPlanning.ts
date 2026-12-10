@@ -71,37 +71,6 @@ export function unlinkProductFromSupplier(supplierId: string, productId: string)
   });
 }
 
-export interface PurchaseOrderLine {
-  productId: string;
-  productName: string;
-  packs: number;
-  packSize: number;
-  quantity: number;
-}
-
-export interface PurchaseOrder {
-  id: string;
-  poNumber: string;
-  supplierId: string;
-  supplierName: string;
-  createdAt: string;
-  expectedDelivery: string | null;
-  createdByName: string;
-  totalUnits: number;
-  lines: PurchaseOrderLine[];
-}
-
-
-export function listPurchaseOrders(
-  facilityId: string,
-  page = 0,
-  size = 50,
-): Promise<PagedResult<PurchaseOrder>> {
-  return apiClient.get<PagedResult<PurchaseOrder>>(
-    `${BASE}/purchase-orders?${queryString({ facilityId, page, size })}`,
-    { headers: tenantAuthHeaders() },
-  );
-}
 
 /* ------------------------------------------------------------------ */
 /* Opening stock                                                       */

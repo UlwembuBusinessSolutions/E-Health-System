@@ -38,13 +38,6 @@ export type PatientCategory = "UNDER_5" | "AGE_5_TO_9" | "AGE_10_TO_19" | "AGE_2
 
 export type VisitSmsStatus = "PENDING" | "SENT" | "NOT_CONFIGURED" | "NO_MOBILE_NUMBER" | "INVALID_MOBILE_NUMBER" | "FAILED";
 
-export const SERVICE_STREAM_DETAILS: Record<ServiceStream, { label: string; code: string }> = {
-  GENERAL: { label: "Acute Episodic Care", code: "A" },
-  CHRONIC_CARE: { label: "Chronic Care", code: "C" },
-  OCCUPATIONAL_HEALTH: { label: "Occupational Health", code: "O" },
-  MATERNAL_CHILD: { label: "Maternal & Child Health", code: "N" },
-};
-
 export interface Visit {
   id: string;
   // VST261117-03: VST, the date (YYMMDD) and the day's sequence in the organisation.
@@ -71,12 +64,6 @@ export interface CreateVisitPayload {
   serviceStream: ServiceStream;
 }
 
-export interface CreateWalkInVisitPayload {
-  facilityId: string;
-  visitType: VisitType;
-  serviceStream: ServiceStream;
-}
-
 // Creates the visit and, in the same call, issues its queue token —
 // VisitService.createVisit()'s own why-note on why this is one atomic
 // hand-off rather than two separate requests.
@@ -88,13 +75,6 @@ export interface VisitWithToken {
 export async function createVisit(payload: CreateVisitPayload): Promise<VisitWithToken> {
   return apiClient.post<VisitWithToken>("/api/v1/visits", payload, { headers: tenantAuthHeaders() });
 }
-
-// Creates a walk-in visit and queue token without creating an unverified
-// patient record.
-export async function createWalkInVisit(payload: CreateWalkInVisitPayload): Promise<VisitWithToken> {
-  return apiClient.post<VisitWithToken>("/api/v1/visits/walk-in", payload, { headers: tenantAuthHeaders() });
-}
-
 
 // The patient record's Visits tab — every visit this patient has ever had,
 // across every facility, newest first. facilityName travels with each row

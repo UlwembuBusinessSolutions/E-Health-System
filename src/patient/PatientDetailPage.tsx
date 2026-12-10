@@ -459,18 +459,7 @@ function PatientPrescriptionsTab({ patientId }: { patientId: string }) {
                     </div>
                     {item.status === "DISPENSED" && item.dispensedAt && (
                       <p className="mt-1 text-[12px] text-success-600">
-                        Dispensed by {item.dispensedByName ?? "unknown"}
-                        {item.dispensedByRole ? ` · ${item.dispensedByRole}` : ""}
-                        {item.dispensedBySapcNumber ? ` · SAPC ${item.dispensedBySapcNumber}` : ""}
-                        {` on ${formatDateTime(item.dispensedAt)}`}
-                      </p>
-                    )}
-                    {(item.dispensedLots?.length ?? 0) > 0 && (
-                      <p className="mt-1 text-[12px] text-text-secondary">
-                        Lots: {item.dispensedLots!.map((lot) => {
-                          const dispenser = [lot.dispensedByName, lot.dispensedByRole, lot.dispensedBySapcNumber && `SAPC ${lot.dispensedBySapcNumber}`].filter(Boolean).join(" · ");
-                          return `${lot.lot} × ${lot.quantity}${lot.expiryDate ? ` (exp. ${lot.expiryDate})` : ""}${dispenser ? ` · ${dispenser}` : ""}`;
-                        }).join("; ")}
+                        Dispensed by {item.dispensedByName ?? "unknown"} on {formatDateTime(item.dispensedAt)}
                       </p>
                     )}
                     {item.status === "OUT_OF_STOCK" && item.markedOutOfStockAt && (
@@ -1018,13 +1007,22 @@ export function PatientDetailPage() {
 
   return (
     <div>
-      <Link
-        to="/app/patients"
-        className="mb-5 inline-flex items-center gap-1.5 text-[13.5px] font-medium text-text-secondary hover:text-text-primary"
-      >
-        <ArrowLeft className="size-4" aria-hidden />
-        Back to patients
-      </Link>
+      <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <Link
+          to="/app/patients"
+          className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-text-secondary hover:text-text-primary"
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+          Back to patients
+        </Link>
+        <Link
+          to="/app/registration/new-patient?from=new"
+          className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-text-secondary hover:text-text-primary"
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+          Back to Registration
+        </Link>
+      </div>
 
       {patientQuery.isLoading ? (
         <p className="text-[14px] text-text-secondary">Loading…</p>
@@ -1798,11 +1796,11 @@ function DemographicsCard({ patient, isOrgAdmin }: { patient: Patient; isOrgAdmi
             <Field label="Sex" value={titleCase(patient.gender)} />
             <Field
               label="Gender"
-              value={optionLabel(GENDER_OPTIONS, profile?.profile?.genderIdentity) || titleCase(patient.gender)}
+              value={optionLabel(GENDER_OPTIONS, profile?.profile.genderIdentity) || titleCase(patient.gender)}
             />
             <Field
               label="Citizenship"
-              value={citizenshipText(patient.citizenshipStatus, profile?.profile?.citizenshipCountry)}
+              value={citizenshipText(patient.citizenshipStatus, profile?.profile.citizenshipCountry)}
             />
             <Field label="SA ID number" value={patient.idNumber ?? "None (not South African)"} />
             <Field label="Passport number" value={patient.passportNumber ?? "—"} />
@@ -1814,14 +1812,14 @@ function DemographicsCard({ patient, isOrgAdmin }: { patient: Patient; isOrgAdmi
           </FieldGroup>
           <FieldGroup title="Contact details">
             <Field label="Contact number" value={patient.contactNumber} />
-            <Field label="Alternative number" value={profile?.profile?.alternativeContactNumber || "—"} />
+            <Field label="Alternative number" value={profile?.profile.alternativeContactNumber || "—"} />
             <Field label="Email" value={patient.email ?? "—"} />
           </FieldGroup>
           <FieldGroup title="Home address">
             <div className="sm:col-span-2">
               <Field label="Address" value={fullAddress(patient.address, profile?.profile) || "—"} />
             </div>
-            <Field label="Ward" value={profile?.profile?.ward || "—"} />
+            <Field label="Ward" value={profile?.profile.ward || "—"} />
           </FieldGroup>
           <FieldGroup title="Medical aid">
             {patient.medicalAidProvider ? (

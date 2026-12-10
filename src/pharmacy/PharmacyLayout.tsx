@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from "react-router-dom";
 import clsx from "clsx";
 import {
+  ArrowLeftRight,
   BookOpenText,
   Building2,
   ClipboardCheck,
@@ -48,6 +49,7 @@ const TABS: PharmacyTab[] = [
 ];
 
 const MORE_LINKS: MoreMenuLink[] = [
+  { to: "/app/pharmacy/transfers", label: "Inter-facility transfers", icon: ArrowLeftRight },
   { to: "/app/pharmacy/counts", label: "Count stock", icon: ClipboardCheck },
   { to: "/app/pharmacy/suppliers", label: "Suppliers", icon: Truck },
   { to: "/app/pharmacy/demanders", label: "Demanders", icon: Building2 },

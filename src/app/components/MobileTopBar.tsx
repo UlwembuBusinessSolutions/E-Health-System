@@ -31,7 +31,7 @@ export function MobileTopBar() {
   const orgQuery = useQuery({ queryKey: ["organization", "self"], queryFn: getOrganizationSelf });
   const org = orgQuery.data;
 
-  const navItems = [
+  const allNavItems = [
     { to: "/app", label: "Dashboard", icon: Gauge, end: true },
     { to: "/app/patients", label: "Patients", icon: UserRound, end: false },
     { to: "/app/registration", label: "Patient Registration", icon: UserPlus, end: false },
@@ -42,8 +42,11 @@ export function MobileTopBar() {
       : []),
     { to: "/app/pharmacy", label: "Pharmacy", icon: Pill, end: false },
     ...(user?.role === "ORG_ADMIN" ? [{ to: "/app/staff", label: "Staff", icon: UsersIcon, end: false }] : []),
-    ...(user?.role === "ORG_ADMIN" ? [{ to: "/app/settings", label: "Settings", icon: Settings, end: false }] : []),
+    { to: "/app/settings", label: "Settings", icon: Settings, end: false },
   ];
+  const navItems = user?.role === "Queue Marshall"
+    ? [{ to: "/app/reception/queue", label: "Queue", icon: Ticket, end: false }]
+    : allNavItems;
 
   // navigate() before logout() — see Sidebar.tsx's own why-note on why the
   // order matters here.

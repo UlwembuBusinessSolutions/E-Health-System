@@ -17,6 +17,18 @@ export interface LabelFacts {
   date: string;
   reference: string | null;
   prescriber?: string | null;
+  dispensedLots?: Array<{
+    batchId: string;
+    lot: string;
+    expiryDate: string | null;
+    quantity: number;
+    dispensedByName?: string | null;
+    dispensedByRole?: string | null;
+    dispensedBySapcNumber?: string | null;
+  }>;
+  dispensedByName?: string | null;
+  dispensedByRole?: string | null;
+  dispensedBySapcNumber?: string | null;
 }
 
 // The label stuck on the medicine (Tshwane's "Medicine Label"): who it is
@@ -43,6 +55,24 @@ export function MedicineLabel({ label }: { label: LabelFacts }) {
       <div className="mt-0.5 flex flex-wrap justify-between gap-x-3 text-[11px]">
         {label.reference && <span>Ref: {label.reference}</span>}
         {label.prescriber && <span>Dr/Sr: {label.prescriber}</span>}
+      {label.dispensedLots?.map((lot) => {
+        const expiry = lot.expiryDate?.split("-");
+        const printedExpiry = expiry?.length === 3 ? `${expiry[2]}/${expiry[1]}/${expiry[0]}` : lot.expiryDate;
+        const initials = lot.dispensedByName?.split(/\s+/).filter(Boolean).map((part) => part[0]).join("").toUpperCase();
+        return (
+          <span key={`${lot.batchId}:${lot.dispensedByName ?? ""}:${lot.quantity}`}>
+            Batch: {lot.lot}{printedExpiry ? ` · Exp: ${printedExpiry}` : ""}{lot.quantity > 0 ? ` · Qty: ${lot.quantity}` : ""}
+            {initials ? ` · Dispensed by ${initials}` : ""}
+            {lot.dispensedByRole ? ` · ${lot.dispensedByRole}` : ""}
+            {lot.dispensedBySapcNumber ? ` · SAPC ${lot.dispensedBySapcNumber}` : ""}
+          </span>
+        );
+      })}
+        {!label.dispensedLots?.some((lot) => lot.dispensedByName) && label.dispensedByName && <span className="w-full">
+          Dispensed by: {label.dispensedByName.split(/\s+/).filter(Boolean).map((part) => part[0]).join("").toUpperCase()}
+          {label.dispensedByRole ? ` · ${label.dispensedByRole}` : ""}
+          {label.dispensedBySapcNumber ? ` · SAPC ${label.dispensedBySapcNumber}` : ""}
+        </span>}
       </div>
       <p className="mt-1 border-t border-[#1c2430]/40 pt-1 text-center text-[10.5px] font-semibold uppercase tracking-wide">
         Keep out of reach of children
@@ -68,23 +98,32 @@ export function PrescriptionLabelsPrintPage() {
     enabled: !!prescriptionId,
   });
   const ready = !!rx.data && !!details.data;
+  const printItems = rx.data?.items.filter((item) => (!only || item.id === only) && item.dispensedLots.length > 0) ?? [];
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || printItems.length === 0) return;
     const t = setTimeout(() => window.print(), 300);
     return () => clearTimeout(t);
-  }, [ready]);
+  }, [ready, printItems.length]);
 
   if (rx.isError || details.isError) return <p className="p-6 text-center text-[14px] text-critical-600">Couldn&apos;t load the labels.</p>;
   if (!ready) return <p className="p-6 text-center text-[14px] text-text-secondary">Loading the labels…</p>;
   const p = rx.data!;
   const d = details.data!;
   const date = new Date(p.createdAt).toLocaleDateString("en-GB");
-  const items = p.items.filter((i) => !only || i.id === only);
+  const items = printItems;
+  if (items.length === 0) {
+    return (
+      <p role="status" className="p-6 text-center text-[14px] text-text-secondary">
+        No batch is assigned yet. Dispense this medicine before printing its label.
+      </p>
+    );
+  }
   return (
     <div className="flex min-h-screen flex-col items-center gap-4 bg-surface-sunken p-6 print:min-h-0 print:bg-white print:p-0">
       <style>{`@media print { .medicine-label { page-break-after: always; } }`}</style>
       {items.map((item) => {
         const extra = d.items.find((e) => e.itemId === item.id);
+        const dispensedQuantity = item.dispensedLots.reduce((total, lot) => total + lot.quantity, 0);
         return (
           <MedicineLabel
             key={item.id}
@@ -95,11 +134,15 @@ export function PrescriptionLabelsPrintPage() {
               medicine: item.drugName,
               directions: item.dosage,
               instructions: item.directions?.instructions ?? null,
-              quantity: `${item.quantity}${item.directions?.quantityUnit ? ` ${item.directions.quantityUnit}${item.quantity === 1 ? "" : "s"}` : ""}`,
+              quantity: `${dispensedQuantity}${item.directions?.quantityUnit ? ` ${item.directions.quantityUnit}${dispensedQuantity === 1 ? "" : "s"}` : ""}`,
               repeats: extra?.repeats ?? 0,
               date,
               reference: `${p.serialNumber}${d.prescribedOnVisitNumber ? ` · ${d.prescribedOnVisitNumber}` : ""}`,
               prescriber: p.prescriberName,
+              dispensedLots: item.dispensedLots,
+              dispensedByName: item.dispensedByName,
+              dispensedByRole: item.dispensedByRole,
+              dispensedBySapcNumber: item.dispensedBySapcNumber,
             }}
           />
         );

@@ -35,7 +35,6 @@ export const ReceiveOrdersPage = lazyPage(() => import("@/pharmacy/receiving-ord
 export const ReceiveDeliveryPage = lazyPage(() => import("@/pharmacy/receiving-orders/ReceiveDeliveryPage"), "ReceiveDeliveryPage");
 export const GrnPage = lazyPage(() => import("@/pharmacy/receiving-orders/GrnPage"), "GrnPage");
 export const ReorderPage = lazyPage(() => import("@/pharmacy/reorder/ReorderPage"), "ReorderPage");
-export const PurchasingPurchaseOrdersPage = lazyPage(() => import("@/pharmacy/purchasing/PurchaseOrdersPage"), "PurchaseOrdersPage");
 export const LedgerPage = lazyPage(() => import("@/pharmacy/ledger/LedgerPage"), "LedgerPage");
 export const StockCountPage = lazyPage(() => import("@/pharmacy/counts/StockCountPage"), "StockCountPage");
 export const ScheduleRegisterPage = lazyPage(() => import("@/pharmacy/register/ScheduleRegisterPage"), "ScheduleRegisterPage");
@@ -44,6 +43,7 @@ export const CatalogueListPage = lazyPage(() => import("@/pharmacy/catalogue/Cat
 export const ProductEditorPage = lazyPage(() => import("@/pharmacy/catalogue/ProductEditorPage"), "ProductEditorPage");
 export const CatalogueListsPage = lazyPage(() => import("@/pharmacy/catalogue/CatalogueListsPage"), "CatalogueListsPage");
 export const OpeningStockPage = lazyPage(() => import("@/pharmacy/opening-stock/OpeningStockPage"), "OpeningStockPage");
+export const InterFacilityTransfersPage = lazyPage(() => import("@/pharmacy/transfers/InterFacilityTransfersPage"), "InterFacilityTransfersPage");
 
 /** Shown while a page's chunk loads; announced to screen readers, and quiet for people who avoid motion. */
 export function PageLoading() {

@@ -1,4 +1,5 @@
-import { Layers, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Layers, Search, Trash2 } from "lucide-react";
 import type { BatchRow, StockRow } from "@/shared/api/pharmacyStock";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
@@ -6,8 +7,9 @@ import { ExpiryText } from "../components/ExpiryText";
 import { SkeletonRows } from "../components/SkeletonRows";
 import { describeError } from "../lib/problem";
 import { formatQuantity } from "../lib/units";
-import { BatchDispensingHistory } from "./BatchDispensingHistory";
 import { useProductLots } from "./stockQueries";
+import { Button } from "@/shared/components/Button";
+import { BatchTraceDialog } from "./BatchTraceDialog";
 
 interface LotsTabProps {
   product: StockRow;
@@ -16,6 +18,7 @@ interface LotsTabProps {
 }
 
 export function LotsTab({ product, onRemoveFromLot }: LotsTabProps) {
+  const [traceBatch, setTraceBatch] = useState<BatchRow | null>(null);
   const lots = useProductLots(product.productId);
 
   if (lots.isLoading) return <SkeletonRows rows={2} />;
@@ -33,6 +36,7 @@ export function LotsTab({ product, onRemoveFromLot }: LotsTabProps) {
   }
 
   return (
+    <>
     <ul aria-label={`Lots of ${product.displayName}`} className="divide-y divide-border-subtle">
       {lots.data.map((lot) => (
         <li key={lot.batchId} className="flex min-h-11 flex-wrap items-center gap-x-6 gap-y-1 py-2">
@@ -41,6 +45,14 @@ export function LotsTab({ product, onRemoveFromLot }: LotsTabProps) {
           <span className="ml-auto text-[13.5px] font-semibold tabular-nums text-text-primary">
             {formatQuantity(lot.quantity, product.baseUnit)}
           </span>
+          <Button
+            type="button"
+            variant="secondary"
+            icon={<Search className="size-3.5" aria-hidden />}
+            onClick={() => setTraceBatch(lot)}
+          >
+            Trace patients
+          </Button>
           <button
             type="button"
             aria-label={`Remove stock from lot ${lot.lotNumber}`}
@@ -49,10 +61,11 @@ export function LotsTab({ product, onRemoveFromLot }: LotsTabProps) {
           >
             <Trash2 className="size-4" aria-hidden />
           </button>
-          <BatchDispensingHistory batchId={lot.batchId} lotNumber={lot.lotNumber} />
         </li>
       ))}
     </ul>
+    {traceBatch && <BatchTraceDialog productName={product.displayName} batchId={traceBatch.batchId} lotNumber={traceBatch.lotNumber} expiryDate={traceBatch.expiryDate} onClose={() => setTraceBatch(null)} />}
+    </>
   );
 }
 

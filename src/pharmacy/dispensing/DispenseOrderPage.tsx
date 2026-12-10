@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, Megaphone, Printer, ShieldAlert, Tag, Undo2 } from "lucide-react";
+import { useAuth } from "@/auth/AuthContext";
+import { ArrowLeft, CheckCircle2, Megaphone, Plus, Printer, ShieldAlert, Tag, Trash2, Undo2 } from "lucide-react";
 import { Card } from "@/shared/components/Card";
 import { Button } from "@/shared/components/Button";
 import { SignaturePad } from "@/shared/components/SignaturePad";
@@ -22,19 +23,36 @@ import { blobToDataUrl } from "../lib/blobToDataUrl";
 import { WitnessDialog } from "./WitnessDialog";
 import { PrescriptionCard } from "./PrescriptionCard";
 
-interface Line {
+interface BatchAllocationDraft {
   batchId: string;
   quantity: string;
-  additionalAllocations: Array<{ batchId: string; quantity: string }>;
+}
+
+interface Line {
+  allocations: BatchAllocationDraft[];
   notDispensed: boolean;
   reason: string;
   note: string;
 }
 
+function suggestedAllocations(item: PrescriptionItem): BatchAllocationDraft[] {
+  let remaining = Math.min(item.remainingQuantity, item.availableQuantity);
+  const allocations: BatchAllocationDraft[] = [];
+  for (const lot of item.usableLots) {
+    if (remaining <= 0) break;
+    const quantity = Math.min(remaining, lot.available);
+    if (quantity > 0) allocations.push({ batchId: lot.batchId, quantity: String(quantity) });
+    remaining -= quantity;
+  }
+  return allocations;
+}
+
+function allocatedQuantity(line: Line | undefined): number {
+  return (line?.allocations ?? []).reduce((sum, allocation) => sum + (Number(allocation.quantity) || 0), 0);
+}
+
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 const box = "rounded-xl border border-border-strong bg-surface-raised";
-const lineQuantity = (line: Line) => Number(line.quantity || 0)
-  + line.additionalAllocations.reduce((total, allocation) => total + Number(allocation.quantity || 0), 0);
 
 // Tshwane's Dispensing/order page: the prescription as a grid, each line
 // issued from the batch the pharmacist picks (expiry · batch · qty on the
@@ -54,6 +72,7 @@ export function DispenseOrderPage() {
 }
 
 function Order() {
+  const { user } = useAuth();
   const { prescriptionId = "" } = useParams<{ prescriptionId: string }>();
   const queryClient = useQueryClient();
   const p = useQuery({ queryKey: ["prescription", prescriptionId], queryFn: () => getPrescription(prescriptionId) }).data!;
@@ -64,9 +83,9 @@ function Order() {
   const [lines, setLines] = useState<Record<string, Line>>(() =>
     Object.fromEntries(
       open.map((i) => {
-        const lot = i.suggestedLot ?? i.usableLots[0];
-        const qty = Math.min(i.remainingQuantity, lot?.available ?? 0);
-        return [i.id, { batchId: lot?.batchId ?? "", quantity: qty > 0 ? String(qty) : "", additionalAllocations: [], notDispensed: !lot, reason: lot ? "" : "Out of stock", note: "" }];
+        const allocations = suggestedAllocations(i);
+        const hasStock = allocations.length > 0;
+        return [i.id, { allocations, notDispensed: !hasStock, reason: hasStock ? "" : "Out of stock", note: "" }];
       }),
     ),
   );
@@ -82,6 +101,35 @@ function Order() {
   const [called, setCalled] = useState<string | null>(null);
 
   const set = (id: string, change: Partial<Line>) => setLines((all) => ({ ...all, [id]: { ...all[id], ...change } }));
+  const setAllocation = (id: string, index: number, change: Partial<BatchAllocationDraft>) =>
+    setLines((all) => ({
+      ...all,
+      [id]: {
+        ...all[id],
+        allocations: all[id].allocations.map((allocation, current) => {
+          if (current !== index) return allocation;
+          if (change.batchId === undefined) return { ...allocation, ...change };
+          const nextLot = p.items.find((item) => item.id === id)?.usableLots.find((lot) => lot.batchId === change.batchId);
+          const quantity = Number(allocation.quantity) || 0;
+          return { ...allocation, ...change, quantity: String(Math.min(quantity, nextLot?.available ?? 0)) };
+        }),
+      },
+    }));
+  const addAllocation = (id: string) => {
+    const item = p.items.find((candidate) => candidate.id === id);
+    if (!item) return;
+    setLines((all) => {
+      const line = all[id];
+      const used = new Set(line.allocations.map((allocation) => allocation.batchId));
+      const nextLot = item.usableLots.find((lot) => !used.has(lot.batchId));
+      return nextLot ? { ...all, [id]: { ...line, allocations: [...line.allocations, { batchId: nextLot.batchId, quantity: "" }] } } : all;
+    });
+  };
+  const removeAllocation = (id: string, index: number) =>
+    setLines((all) => ({
+      ...all,
+      [id]: { ...all[id], allocations: all[id].allocations.filter((_, current) => current !== index) },
+    }));
   const price = (itemId: string) => d.items.find((x) => x.itemId === itemId)?.unitPrice ?? 0;
   const refresh = () => {
     for (const key of [["prescription", prescriptionId], prescriptionDetailsKey(prescriptionId), dispenseOrderKey(prescriptionId), ["dispensing-list"]])
@@ -101,9 +149,9 @@ function Order() {
     }
     for (const i of open) {
       const l = lines[i.id];
-      if (l && !l.notDispensed && lineQuantity(l) > 0) {
+      if (l && !l.notDispensed && allocatedQuantity(l) > 0) {
         count++;
-        cost += lineQuantity(l) * price(i.id);
+        cost += allocatedQuantity(l) * price(i.id);
       }
     }
     return { cost, count };
@@ -115,17 +163,15 @@ function Order() {
       submitDispenseOrder(prescriptionId, {
         lines: open.map((i) => {
           const l = lines[i.id];
-          if (l.notDispensed) return { itemId: i.id, notDispensed: true, notDispensedReason: l.reason || null, note: l.note.trim() || null };
-          if (l.additionalAllocations.length > 0) {
-            return {
-              itemId: i.id,
-              allocations: [
-                { batchId: l.batchId, quantity: Number(l.quantity) },
-                ...l.additionalAllocations.map((allocation) => ({ batchId: allocation.batchId, quantity: Number(allocation.quantity) })),
-              ],
-            };
-          }
-          return { itemId: i.id, batchId: l.batchId || null, quantity: Number(l.quantity) || null };
+          return l.notDispensed
+            ? { itemId: i.id, notDispensed: true, notDispensedReason: l.reason || null, note: l.note.trim() || null }
+            : {
+                itemId: i.id,
+                allocations: l.allocations.map((allocation) => ({
+                  batchId: allocation.batchId,
+                  quantity: Number(allocation.quantity) || 0,
+                })),
+              };
         }),
         notes: notes.trim() || null,
         signature: signature ? await blobToDataUrl(signature) : null,
@@ -169,15 +215,15 @@ function Order() {
     if (l.notDispensed) {
       if (!l.reason) problems.push(`${i.drugName}: choose why it is not dispensed.`);
       else if (l.reason === "Other" && !l.note.trim()) problems.push(`${i.drugName}: say why it is not dispensed.`);
-    } else {
-      const allocations = [{ batchId: l.batchId, quantity: Number(l.quantity) }, ...l.additionalAllocations.map((allocation) => ({ batchId: allocation.batchId, quantity: Number(allocation.quantity) }))];
-      const quantity = allocations.reduce((total, allocation) => total + (Number.isFinite(allocation.quantity) ? allocation.quantity : 0), 0);
-      if (!(quantity > 0)) problems.push(`${i.drugName}: enter the qty issued, or tick ND.`);
-      else if (quantity > i.remainingQuantity) problems.push(`${i.drugName}: at most ${i.remainingQuantity} across all batches.`);
-      else if (allocations.some((allocation) => !allocation.batchId || !(allocation.quantity > 0))) problems.push(`${i.drugName}: enter a batch and quantity for each allocation.`);
-      else if (new Set(allocations.map((allocation) => allocation.batchId)).size !== allocations.length) problems.push(`${i.drugName}: choose each batch only once.`);
-      else if (allocations.some((allocation) => allocation.quantity > (i.usableLots.find((lot) => lot.batchId === allocation.batchId)?.available ?? 0))) problems.push(`${i.drugName}: an allocation exceeds that batch's available stock.`);
-    }
+    } else if (l.allocations.length === 0) problems.push(`${i.drugName}: add at least one batch allocation, or tick ND.`);
+    else if (allocatedQuantity(l) > i.remainingQuantity) problems.push(`${i.drugName}: at most ${i.remainingQuantity} across all batches.`);
+    else if (l.allocations.some((allocation) => {
+      const lot = i.usableLots.find((candidate) => candidate.batchId === allocation.batchId);
+      const quantity = Number(allocation.quantity);
+      return !lot || !(quantity > 0) || quantity > lot.available;
+    })) problems.push(`${i.drugName}: each batch quantity must be between 1 and that batch's available stock.`);
+    else if (new Set(l.allocations.map((allocation) => allocation.batchId)).size !== l.allocations.length)
+      problems.push(`${i.drugName}: choose each batch only once.`);
   }
   const locked = !!h.returned || !!returned || open.length === 0;
   const v = d.vitals;
@@ -204,6 +250,10 @@ function Order() {
         </div>
       </div>
       {called && <p role="status" className="text-[13px] text-text-primary">{called}</p>}
+      <p className={`${box} px-4 py-2 text-[13px] text-text-secondary`} aria-label="Signed-in dispensing staff">
+        Signed in as <strong className="text-text-primary">{user?.firstName} {user?.lastName}</strong>
+        {user?.role && <> · {user.role}</>}{user?.sapcNumber && <> · SAPC {user.sapcNumber}</>}
+      </p>
 
       {/* Header, as Tshwane prints it */}
       <section className={`${box} grid gap-x-6 gap-y-2 p-4 text-[13px] md:grid-cols-3`} aria-label="Prescription">
@@ -352,13 +402,10 @@ function Order() {
                 line={lines[i.id]}
                 reasons={h.notDispensedReasons}
                 locked={locked || !!done}
+                onAddAllocation={() => addAllocation(i.id)}
+                onAllocationChange={(index, change) => setAllocation(i.id, index, change)}
+                onRemoveAllocation={(index) => removeAllocation(i.id, index)}
                 onChange={(c) => set(i.id, c)}
-                onAddAllocation={() => {
-                  const line = lines[i.id];
-                  const used = new Set([line.batchId, ...line.additionalAllocations.map((allocation) => allocation.batchId)]);
-                  const nextLot = i.usableLots.find((lot) => !used.has(lot.batchId));
-                  if (nextLot) set(i.id, { additionalAllocations: [...line.additionalAllocations, { batchId: nextLot.batchId, quantity: "" }] });
-                }}
                 onLabel={() => printLabels(prescriptionId, i.id)}
               />
             ))}
@@ -474,8 +521,10 @@ function ItemLine({
   line,
   reasons,
   locked,
-  onChange,
   onAddAllocation,
+  onAllocationChange,
+  onRemoveAllocation,
+  onChange,
   onLabel,
 }: {
   n: number;
@@ -485,18 +534,27 @@ function ItemLine({
   line: Line | undefined;
   reasons: string[];
   locked: boolean;
-  onChange: (c: Partial<Line>) => void;
   onAddAllocation: () => void;
+  onAllocationChange: (index: number, change: Partial<BatchAllocationDraft>) => void;
+  onRemoveAllocation: (index: number) => void;
+  onChange: (c: Partial<Line>) => void;
   onLabel: () => void;
 }) {
   const dir = i.directions;
   const finished = i.status === "DISPENSED" || !line;
-  const qty = line ? lineQuantity(line) : 0;
+  const qty = allocatedQuantity(line);
+  const selectedBatches = new Set(line?.allocations.map((allocation) => allocation.batchId) ?? []);
+  const canAddAllocation = i.usableLots.some((lot) => !selectedBatches.has(lot.batchId));
+  const allocationInvalid = !!line && line.allocations.some((allocation) => {
+    const lot = i.usableLots.find((candidate) => candidate.batchId === allocation.batchId);
+    const quantity = Number(allocation.quantity);
+    return !lot || !(quantity > 0) || quantity > lot.available;
+  });
   const status = finished
     ? { text: "Dispensed", cls: "text-success-600" }
     : line.notDispensed
       ? { text: i.availableQuantity > 0 ? "Not dispensed" : "Not available", cls: "text-critical-600" }
-      : { text: i.availableQuantity >= qty && qty > 0 ? "Available" : "Not available", cls: i.availableQuantity >= qty && qty > 0 ? "text-success-600" : "text-critical-600" };
+      : { text: qty > 0 && qty <= i.remainingQuantity && !allocationInvalid ? "Available" : "Check allocations", cls: qty > 0 && qty <= i.remainingQuantity && !allocationInvalid ? "text-success-600" : "text-critical-600" };
   const cell = "px-2 py-2 align-top";
   const input = "w-full rounded border border-border-strong bg-surface-raised px-1.5 py-1 text-[12.5px] disabled:opacity-60";
   return (
@@ -505,6 +563,21 @@ function ItemLine({
       <td className={`${cell} min-w-[150px]`}>
         <div className="font-medium text-text-primary">{i.drugName}</div>
         {i.dispensingProductName && i.dispensingProductName !== i.drugName && <div className="text-[11.5px] text-text-secondary">as {i.dispensingProductName}</div>}
+        {i.dispensedLots.some((lot) => lot.dispensedByName) ? (
+          <div className="mt-0.5 text-[11.5px] text-text-secondary">
+            {i.dispensedLots.filter((lot) => lot.dispensedByName).map((lot) => (
+              <div key={`${lot.batchId}:${lot.dispensedByName}:${lot.quantity}`}>
+                Previously issued {lot.quantity} from batch {lot.lot} by {lot.dispensedByName}
+                {lot.dispensedByRole ? ` · ${lot.dispensedByRole}` : ""}
+                {lot.dispensedBySapcNumber ? ` · SAPC ${lot.dispensedBySapcNumber}` : ""}
+              </div>
+            ))}
+          </div>
+        ) : i.dispensedByName ? (
+          <div className="mt-0.5 text-[11.5px] text-text-secondary">
+            Dispensed by {i.dispensedByName}{i.dispensedByRole ? ` · ${i.dispensedByRole}` : ""}{i.dispensedBySapcNumber ? ` · SAPC ${i.dispensedBySapcNumber}` : ""}
+          </div>
+        ) : null}
       </td>
       <td className={cell}>{dir?.dose ?? i.dosage}</td>
       <td className={cell}>{dir?.route ?? "—"}</td>
@@ -521,54 +594,58 @@ function ItemLine({
         ) : i.usableLots.length === 0 ? (
           <span className="text-critical-600">No stock</span>
         ) : (
-          <div className="flex min-w-52 flex-col gap-1.5">
-            <select aria-label={`Batch for ${i.drugName}`} className={input} disabled={locked || line.notDispensed} value={line.batchId} onChange={(e) => onChange({ batchId: e.target.value })}>
-              {i.usableLots.map((l) => (
-                <option key={l.batchId} value={l.batchId}>
-                  {l.expiryDate ?? "no expiry"} - {l.lot} ({l.available} Qty)
-                </option>
-              ))}
-            </select>
-            {line.additionalAllocations.map((allocation, index) => {
-              const used = new Set([line.batchId, ...line.additionalAllocations.filter((_, otherIndex) => otherIndex !== index).map((other) => other.batchId)]);
-              return (
-                <div key={`${allocation.batchId}-${index}`} className="grid grid-cols-[minmax(0,1fr)_4.5rem_auto] gap-1">
-                  <select aria-label={`Batch allocation ${index + 2} for ${i.drugName}`} className={input} disabled={locked || line.notDispensed} value={allocation.batchId} onChange={(e) => onChange({ additionalAllocations: line.additionalAllocations.map((entry, entryIndex) => entryIndex === index ? { ...entry, batchId: e.target.value } : entry) })}>
-                    {i.usableLots.filter((lot) => !used.has(lot.batchId)).map((lot) => (
-                      <option key={lot.batchId} value={lot.batchId}>{lot.expiryDate ?? "no expiry"} - {lot.lot} ({lot.available} Qty)</option>
-                    ))}
-                    {i.usableLots.filter((lot) => lot.batchId === allocation.batchId).map((lot) => (
-                      <option key={lot.batchId} value={lot.batchId}>{lot.expiryDate ?? "no expiry"} - {lot.lot} ({lot.available} Qty)</option>
-                    ))}
-                  </select>
-                  <input aria-label={`Qty from batch ${index + 2} for ${i.drugName}`} type="number" min={1} max={i.usableLots.find((lot) => lot.batchId === allocation.batchId)?.available ?? i.remainingQuantity} className={input} disabled={locked || line.notDispensed} value={allocation.quantity} onChange={(e) => onChange({ additionalAllocations: line.additionalAllocations.map((entry, entryIndex) => entryIndex === index ? { ...entry, quantity: e.target.value } : entry) })} />
-                  <button type="button" aria-label={`Remove batch allocation ${index + 2} for ${i.drugName}`} disabled={locked} className="px-1 text-critical-600 disabled:opacity-50" onClick={() => onChange({ additionalAllocations: line.additionalAllocations.filter((_, entryIndex) => entryIndex !== index) })}>Remove</button>
-                </div>
-              );
-            })}
-            {!line.notDispensed && i.usableLots.some((lot) => lot.batchId !== line.batchId && !line.additionalAllocations.some((allocation) => allocation.batchId === lot.batchId)) && (
-              <button type="button" className="self-start text-[11.5px] font-medium text-brand-600 hover:underline" disabled={locked} onClick={onAddAllocation}>Add another batch</button>
+          <div className="flex min-w-[190px] flex-col gap-2">
+            {line.allocations.map((allocation, index) => (
+              <div key={`${allocation.batchId}-${index}`} className="flex items-center gap-1.5">
+                <select
+                  aria-label={`Batch ${index + 1} for ${i.drugName}`}
+                  className={input}
+                  disabled={locked || line.notDispensed}
+                  value={allocation.batchId}
+                  onChange={(e) => onAllocationChange(index, { batchId: e.target.value })}
+                >
+                  {i.usableLots.filter((lot) => lot.batchId === allocation.batchId || !selectedBatches.has(lot.batchId)).map((lot) => (
+                    <option key={lot.batchId} value={lot.batchId}>
+                      {lot.expiryDate ?? "no expiry"} - {lot.lot} ({lot.available} Qty)
+                    </option>
+                  ))}
+                </select>
+                {line.allocations.length > 1 && (
+                  <button type="button" aria-label={`Remove batch ${index + 1} for ${i.drugName}`} title="Remove batch"
+                    className="grid size-8 shrink-0 place-items-center rounded text-text-secondary hover:bg-surface-sunken"
+                    disabled={locked || line.notDispensed} onClick={() => onRemoveAllocation(index)}>
+                    <Trash2 className="size-3.5" aria-hidden />
+                  </button>
+                )}
+              </div>
+            ))}
+            {canAddAllocation && (
+              <button type="button" className="inline-flex min-h-8 items-center gap-1 self-start rounded px-1.5 text-[11.5px] font-medium text-brand-600 hover:bg-brand-50 disabled:opacity-50"
+                disabled={locked || line.notDispensed} onClick={onAddAllocation}>
+                <Plus className="size-3.5" aria-hidden /> Add batch
+              </button>
             )}
           </div>
         )}
       </td>
       <td className={`${cell} max-w-[160px]`}>{dir?.instructions ?? ""}</td>
-      <td className={`${cell} w-[84px]`}>
+      <td className={`${cell} w-[110px]`}>
         {finished ? (
           i.dispensedQuantity
         ) : (
-          <input
-            aria-label={`Qty issued for ${i.drugName}`}
-            type="number"
-            min={1}
-            max={i.remainingQuantity}
-            className={input}
-            disabled={locked || line.notDispensed}
-            value={line.quantity}
-            onChange={(e) => onChange({ quantity: e.target.value })}
-          />
+          <div className="flex flex-col gap-2">
+            {line.allocations.map((allocation, index) => {
+              const lot = i.usableLots.find((candidate) => candidate.batchId === allocation.batchId);
+              return (
+                <input key={`${allocation.batchId}-${index}`} aria-label={`Qty from batch ${index + 1} for ${i.drugName}`}
+                  type="number" min={1} max={lot?.available ?? 0} className={input}
+                  disabled={locked || line.notDispensed} value={allocation.quantity}
+                  onChange={(e) => onAllocationChange(index, { quantity: e.target.value })} />
+              );
+            })}
+            {line.allocations.length > 1 && <p className="text-[11px] text-text-secondary">Total: {qty}</p>}
+          </div>
         )}
-        {!finished && line.additionalAllocations.length > 0 && <p className="mt-1 text-[11px] text-text-secondary">Total: {qty}</p>}
       </td>
       <td className={`${cell} min-w-[150px]`}>
         {!finished && (

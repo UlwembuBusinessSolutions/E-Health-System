@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRightLeft, Building2, CalendarDays, ChevronLeft, ChevronRight, Clock3, Search, History } from "lucide-react";
 import { getPatientVisitHistory } from "@/shared/api/visits";
+import { ApiError } from "@/shared/api/client";
 import { Button } from "@/shared/components/Button";
 import { Card } from "@/shared/components/Card";
 import { useServiceStreams } from "@/shared/lib/useServiceStreams";
@@ -50,7 +51,7 @@ export function PatientVisitsTab({ patientId }: { patientId: string }) {
       </header>
 
       {query.isPending ? <div role="status" className="space-y-4 p-6"><p className="text-[14px] text-text-secondary">Loading visit history…</p>{[0, 1, 2].map(i => <div key={i} aria-hidden className="h-20 animate-pulse rounded-xl bg-surface-sunken motion-reduce:animate-none" />)}</div>
-        : query.isError ? <div role="alert" className="space-y-3 p-6"><p className="text-[14px] text-text-secondary">Visit history could not be loaded. Please try again.</p><Button variant="secondary" loading={query.isFetching} onClick={() => void query.refetch()}>Retry</Button></div>
+        : query.isError ? <div role="alert" className="space-y-3 p-6"><p className="text-[14px] text-text-secondary">{query.error instanceof ApiError ? query.error.message : "Visit history could not be loaded. Please try again."}</p>{!(query.error instanceof ApiError && query.error.status === 403) && <Button variant="secondary" loading={query.isFetching} onClick={() => void query.refetch()}>Retry</Button>}</div>
         : visits.length === 0 ? <div className="flex flex-col items-center px-6 py-14 text-center"><CalendarDays className="mb-3 size-8 text-text-secondary" aria-hidden /><h3 className="text-[15px] font-semibold text-text-primary">No visits recorded yet</h3><p className="mt-2 max-w-sm text-[13px] leading-relaxed text-text-secondary">When a visit is started for this patient, its date, facility and service will appear here.</p></div>
         : <>
           <dl className="grid grid-cols-2 gap-4 border-b border-border-subtle bg-surface/60 px-5 py-4 sm:px-6">

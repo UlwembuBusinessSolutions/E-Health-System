@@ -22,6 +22,9 @@ const purchaseReasonLabels: Record<PurchaseReason, string> = {
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-ZA", { day: "2-digit", month: "long", year: "numeric" });
 }
+function dispenserInitials(name: string): string {
+  return name.split(/\s+/).filter(Boolean).map((part) => part[0]).join("").toUpperCase();
+}
 
 export function PrescriptionPrintPage() {
   const { prescriptionId } = useParams<{ prescriptionId: string }>();
@@ -141,16 +144,19 @@ export function PrescriptionPrintPage() {
           {p.items.map((item, index) => (
             <p key={index}>
               <strong>{item.drugName}:</strong> {statusLabels[item.status]}
-              {item.status === "DISPENSED" && ` — ${[
-                item.dispensedByName && `Dispensed by ${item.dispensedByName}`,
-                item.dispensedByRole,
-                item.dispensedBySapcNumber && `SAPC ${item.dispensedBySapcNumber}`,
-                item.dispensedAt && formatDate(item.dispensedAt),
-              ].filter(Boolean).join(" · ")}`}
-              {item.dispensedLots && item.dispensedLots.length > 0 && ` — Lots: ${item.dispensedLots.map((lot) => {
-                const dispenser = [lot.dispensedByName, lot.dispensedByRole, lot.dispensedBySapcNumber && `SAPC ${lot.dispensedBySapcNumber}`].filter(Boolean).join(" · ");
-                return `${lot.lot} × ${lot.quantity}${lot.expiryDate ? ` (exp. ${lot.expiryDate})` : ""}${dispenser ? ` · ${dispenser}` : ""}`;
-              }).join("; ")}`}
+              {(item.dispensedLots.some((lot) => lot.dispensedByName) || item.dispensedByName) && ` — ${item.dispensedLots.some((lot) => lot.dispensedByName)
+                ? item.dispensedLots.filter((lot) => lot.dispensedByName).map((lot) => [
+                    `Dispensed by ${dispenserInitials(lot.dispensedByName!)} (${lot.dispensedByName})`,
+                    lot.dispensedByRole,
+                    lot.dispensedBySapcNumber && `SAPC ${lot.dispensedBySapcNumber}`,
+                    `Batch ${lot.lot} · qty ${lot.quantity}`,
+                  ].filter(Boolean).join(" · ")).join("; ")
+                : [
+                    item.dispensedByName && `Dispensed by ${dispenserInitials(item.dispensedByName)} (${item.dispensedByName})`,
+                    item.dispensedByRole,
+                    item.dispensedBySapcNumber && `SAPC ${item.dispensedBySapcNumber}`,
+                    item.dispensedAt && formatDate(item.dispensedAt),
+                  ].filter(Boolean).join(" · ")}`}
               {item.status === "OUT_OF_STOCK" && item.outOfStockNote && ` — ${item.outOfStockNote}`}
             </p>
           ))}

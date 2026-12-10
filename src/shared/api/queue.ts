@@ -44,6 +44,7 @@ export interface QueueToken {
   completedAt: string | null;
   cancelledAt: string | null;
   cancelReason: string | null;
+  counterId: string | null;
 }
 
 // What the manual token desk captured; null for a token issued when a visit
@@ -87,6 +88,33 @@ export interface QueuePageResult {
   timezone: string;
 }
 
+export interface QueueCounter {
+  id: string;
+  facilityId: string;
+  name: string;
+  waitingCount: number;
+  calledTodayCount: number;
+  calledTokenCode: string | null;
+}
+
+export interface QueueCountersResult {
+  items: QueueCounter[];
+  unassignedWaitingCount: number;
+}
+
+// Minimal patient identity used by the queue desk to issue a ticket without
+// granting access to the patient's full electronic record.
+export interface QueuePatientMatch {
+  id: string;
+  mpiNumber: string;
+  firstName: string;
+  lastName: string;
+  dateOfBirth: string;
+  gender: "MALE" | "FEMALE" | "OTHER";
+  idNumber: string | null;
+    archived: boolean;
+}
+
 export interface QueueFilters {
   search?: string;
   statuses?: TokenStatus[];
@@ -95,11 +123,32 @@ export interface QueueFilters {
   date?: string;
   page: number;
   pageSize: number;
+  unassignedOnly?: boolean;
 }
 
 export interface QueueReason {
   reasonCode: QueueActionReason;
   reasonNote?: string;
+}
+
+export async function listQueueCounters(facilityId: string): Promise<QueueCountersResult> {
+  const params = new URLSearchParams({ facilityId });
+  const response = await apiClient.get<QueueCountersResult>(`/api/v1/queue/counters?${params}`, {
+    headers: tenantAuthHeaders(),
+  });
+  return response;
+}
+
+export async function createQueueCounter(facilityId: string, name: string): Promise<QueueCounter> {
+  return apiClient.post<QueueCounter>("/api/v1/queue/counters", { facilityId, name }, {
+    headers: tenantAuthHeaders(),
+  });
+}
+
+export async function assignQueueCounter(tokenId: string, counterId: string | null): Promise<QueueEntry> {
+  return apiClient.patch<QueueEntry>(`/api/v1/queue/tokens/${tokenId}/counter`, { counterId }, {
+    headers: tenantAuthHeaders(),
+  });
 }
 
 // RECQ-US-007 — `search` matches token code/number, patient name, MPI or a
@@ -112,12 +161,29 @@ export async function listQueue(facilityId: string, filters: QueueFilters): Prom
   if (filters.priority) params.set("priority", filters.priority);
   if (filters.lane) params.set("lane", filters.lane);
   if (filters.date) params.set("date", filters.date);
+  if (filters.unassignedOnly) params.set("unassignedOnly", "true");
   params.set("page", String(filters.page));
   params.set("pageSize", String(filters.pageSize));
   return apiClient.get<QueuePageResult>(`/api/v1/queue?${params.toString()}`, {
     headers: tenantAuthHeaders(),
   });
 }
+
+export async function searchQueuePatients(query: string): Promise<QueuePatientMatch[]> {
+  const params = new URLSearchParams({ q: query });
+  const response = await apiClient.get<{ items: QueuePatientMatch[] }>(
+    `/api/v1/queue/patients/search?${params.toString()}`,
+    { headers: tenantAuthHeaders() },
+  );
+  return response.items;
+}
+
+export async function getQueuePatient(patientId: string): Promise<QueuePatientMatch> {
+  return apiClient.get<QueuePatientMatch>(`/api/v1/queue/patients/${patientId}`, {
+    headers: tenantAuthHeaders(),
+  });
+}
+
 
 // RECQ-US-003 — one token's full details, for printing/reprinting its ticket
 // (shared/lib/printTicket.ts). Not scoped to today: reprinting an older
@@ -170,8 +236,8 @@ export async function updateTokenPriority(
   );
 }
 
-export async function callToken(tokenId: string, reason?: QueueReason): Promise<QueueEntry> {
-  return apiClient.post<QueueEntry>(`/api/v1/queue/tokens/${tokenId}/call`, reason, {
+export async function callToken(tokenId: string, reason?: QueueReason, counterId?: string): Promise<QueueEntry> {
+  return apiClient.post<QueueEntry>(`/api/v1/queue/tokens/${tokenId}/call`, { ...reason, counterId }, {
     headers: tenantAuthHeaders(),
   });
 }
@@ -184,9 +250,10 @@ export async function reactivateToken(tokenId: string, reason: QueueReason): Pro
 
 // RECQ-US-004 — refuses (409) on an empty queue. With a lane, calls the next
 // person in that line only.
-export async function callNext(facilityId: string, lane?: QueueLane): Promise<QueueEntry> {
+export async function callNext(facilityId: string, lane?: QueueLane, counterId?: string): Promise<QueueEntry> {
   const params = new URLSearchParams({ facilityId });
   if (lane) params.set("lane", lane);
+  if (counterId) params.set("counterId", counterId);
   return apiClient.post<QueueEntry>(
     `/api/v1/queue/call-next?${params.toString()}`,
     undefined,
