@@ -10,6 +10,7 @@ import co.ehealth.platform.facility.FacilityType;
 import co.ehealth.platform.identity.Gender;
 import co.ehealth.platform.identity.PermissionLevel;
 import co.ehealth.platform.identity.PermissionService;
+import co.ehealth.platform.identity.NotAuthorizedException;
 import co.ehealth.platform.facility.FacilityNotFoundException;
 import co.ehealth.platform.facility.FacilityRepository;
 import co.ehealth.platform.patient.InvalidIdNumberException;
@@ -20,6 +21,9 @@ import co.ehealth.platform.patient.SouthAfricanIdNumber;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -37,6 +41,7 @@ import java.util.stream.Collectors;
 public class QueueService {
 
     private final QueueTokenRepository queueTokenRepository;
+    private QueueCounterRepository queueCounterRepository;
     private final QueueTokenEventRepository queueTokenEventRepository;
     private final QueueTokenIntakeRepository queueTokenIntakeRepository;
     private final VisitRepository visitRepository;
@@ -73,6 +78,11 @@ public class QueueService {
         this.facilityService = facilityService;
         this.smsGateway = smsGateway;
         this.patientClinicService = patientClinicService;
+    }
+
+    @Autowired
+    public void setQueueCounterRepository(QueueCounterRepository queueCounterRepository) {
+        this.queueCounterRepository = queueCounterRepository;
     }
 
     // RECQ-US-001's automatic path — VisitService.createVisit() calls this
@@ -182,7 +192,7 @@ public class QueueService {
         QueueToken token;
         QueueTokenIntake intake;
         if (command.patientId() != null) {
-            Patient patient = patientService.get(command.patientId());
+            Patient patient = getPatientForQueueAccess(command.patientId());
             if (patient.isArchived()) {
                 throw new InvalidManualTokenException(
                         patient.getFirstName() + " " + patient.getLastName() + "'s record is archived.");
@@ -256,7 +266,7 @@ public class QueueService {
         } catch (InvalidIdNumberException e) {
             throw new InvalidManualTokenException("That is not a valid South African ID number.");
         }
-        patientService.findByIdNumber(idNumber).ifPresent(existing -> {
+        findPatientByIdNumberForQueue(idNumber).ifPresent(existing -> {
             throw new InvalidManualTokenException("ID number " + idNumber + " is already registered to "
                     + existing.getFirstName() + " " + existing.getLastName() + " (MPI " + existing.getMpiNumber()
                     + "). Issue the token as a registered patient instead.");
@@ -311,7 +321,7 @@ public class QueueService {
         permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
         QueueToken token = findToken(tokenId);
         QueueTokenIntake intake = requireWalkIn(token);
-        Patient patient = patientService.get(patientId);
+        Patient patient = getPatientForQueueAccess(patientId);
         requireSamePerson(token, intake, patient);
         Visit visit = new Visit(patient.getId(), token.getFacilityId(), intake.getVisitReason().visitType(),
                 token.getServiceStream(), clock.instant(), staffUserId, null,
@@ -465,6 +475,12 @@ public class QueueService {
     public QueuePageView listQueueView(UUID facilityId, String search, Set<TokenStatus> statuses,
                                         TokenPriority priority, QueueLane lane, LocalDate date, int page,
                                         int pageSize) {
+        return listQueueView(facilityId, search, statuses, priority, lane, date, page, pageSize, false);
+    }
+
+    public QueuePageView listQueueView(UUID facilityId, String search, Set<TokenStatus> statuses,
+                                        TokenPriority priority, QueueLane lane, LocalDate date, int page,
+                                        int pageSize, boolean unassignedOnly) {
         permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.VIEW);
         ZoneId zone = facilityZone(facilityId);
         LocalDate today = clock.instant().atZone(zone).toLocalDate();
@@ -482,6 +498,10 @@ public class QueueService {
         List<QueueEntryView> views = tokens.stream().map(t -> toView(t, intakes.get(t.getId()))).toList();
         if (statuses != null && !statuses.isEmpty()) {
             views = views.stream().filter(v -> statuses.contains(v.token().getStatus())).toList();
+        }
+        if (unassignedOnly) {
+            views = views.stream().filter(v -> v.token().getStatus() == TokenStatus.ISSUED
+                    && v.token().getCounterId() == null).toList();
         }
         if (priority != null) {
             views = views.stream().filter(v -> v.token().getPriority() == priority).toList();
@@ -522,9 +542,25 @@ public class QueueService {
             return new QueueEntryView(token, null, name, null, null, intake);
         }
         Visit visit = visitRepository.findById(token.getVisitId()).orElseThrow(VisitNotFoundException::new);
-        Patient patient = patientService.get(visit.getPatientId());
+        Patient patient = getPatientForQueueAccess(visit.getPatientId());
         return new QueueEntryView(token, patient.getId(), patient.getFirstName() + " " + patient.getLastName(),
                 patient.getMpiNumber(), visit.getVisitNumber(), intake);
+    }
+
+    private Patient getPatientForQueueAccess(UUID patientId) {
+        try {
+            return patientService.get(patientId);
+        } catch (NotAuthorizedException deniedEprAccess) {
+            return patientService.getForQueue(patientId);
+        }
+    }
+
+    private Optional<Patient> findPatientByIdNumberForQueue(String idNumber) {
+        try {
+            return patientService.findByIdNumber(idNumber);
+        } catch (NotAuthorizedException deniedEprAccess) {
+            return patientService.findByIdNumberForQueue(idNumber);
+        }
     }
 
     // patientId — not previously exposed here — is what lets the queue
@@ -539,6 +575,71 @@ public class QueueService {
 
     public record QueuePageView(List<QueueEntryView> items, int page, int pageSize, int totalElements,
                                 int totalPages, LocalDate date, LocalDate today, String timezone) {
+    }
+
+    public record QueueCounterView(UUID id, UUID facilityId, String name, long waitingCount,
+                                   long calledTodayCount, String calledTokenCode) { }
+
+    public List<QueueCounterView> listCounters(UUID facilityId) {
+        permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.VIEW);
+        facilityRepository.findById(facilityId).orElseThrow(FacilityNotFoundException::new);
+        DayBounds today = dayBounds(facilityId, clock.instant().atZone(facilityZone(facilityId)).toLocalDate());
+        return queueCounterRepository.findByFacilityIdAndActiveTrueOrderByNameAsc(facilityId).stream()
+                .map(counter -> new QueueCounterView(counter.getId(), facilityId, counter.getName(),
+                        queueTokenRepository.countByCounterIdAndStatus(counter.getId(), TokenStatus.ISSUED),
+                        queueTokenRepository.countByFacilityIdAndCounterIdAndCalledAtBetween(
+                                facilityId, counter.getId(), today.startOfDay(), today.startOfNextDay()),
+                        queueTokenRepository.findFirstByFacilityIdAndCounterIdAndStatusOrderByCalledAtDesc(
+                                facilityId, counter.getId(), TokenStatus.CALLED)
+                                .map(QueueToken::getTokenCode).orElse(null)))
+                .toList();
+    }
+
+    public long countUnassignedWaiting(UUID facilityId) {
+        permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.VIEW);
+        facilityRepository.findById(facilityId).orElseThrow(FacilityNotFoundException::new);
+        return queueTokenRepository.countByFacilityIdAndCounterIdIsNullAndStatus(facilityId, TokenStatus.ISSUED);
+    }
+
+    @Transactional
+    public QueueCounterView createCounter(UUID facilityId, String name) {
+        permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
+        facilityRepository.findById(facilityId).orElseThrow(FacilityNotFoundException::new);
+        String cleanName = StringUtils.hasText(name) ? name.trim() : null;
+        if (cleanName == null || cleanName.length() > 80) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a counter name of at most 80 characters.");
+        }
+        if (queueCounterRepository.existsByFacilityIdAndNameIgnoreCase(facilityId, cleanName)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A counter with that name already exists here.");
+        }
+        QueueCounter counter = queueCounterRepository.save(new QueueCounter(facilityId, cleanName, clock.instant()));
+        return new QueueCounterView(counter.getId(), facilityId, counter.getName(), 0, 0, null);
+    }
+
+    @Transactional
+    public QueueEntryView assignCounter(UUID tokenId, UUID counterId, UUID staffUserId) {
+        permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
+        QueueToken token = findToken(tokenId);
+        if (counterId != null) requireCounter(token.getFacilityId(), counterId);
+        token.assignCounter(counterId);
+        queueTokenRepository.save(token);
+        auditLogService.append(staffUserId, token.getFacilityId(), "QUEUE_TOKEN_COUNTER_ASSIGNED", "QueueToken",
+                token.getId().toString(), null, counterId == null ? null : counterId.toString());
+        return toView(token);
+    }
+
+    private QueueCounter requireCounter(UUID facilityId, UUID counterId) {
+        return queueCounterRepository.findByIdAndFacilityIdAndActiveTrue(counterId, facilityId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "That counter is not active at this facility."));
+    }
+
+    public List<PatientService.QueuePatientMatch> searchPatientsForQueue(String query) {
+        return patientService.searchForQueue(query);
+    }
+
+    public PatientService.QueuePatientMatch getQueuePatientSummary(UUID patientId) {
+        return patientService.getForQueueSummary(patientId);
     }
 
     // RECQ-US-003's ticket print/reprint and a future "what happened to
@@ -557,19 +658,26 @@ public class QueueService {
     // pharmacy, or walk-ins waiting to register); without, of all of them.
     @Transactional
     public QueueEntryView callNext(UUID facilityId, QueueLane lane, UUID calledByUserId) {
+        return callNext(facilityId, lane, null, calledByUserId);
+    }
+
+    @Transactional
+    public QueueEntryView callNext(UUID facilityId, QueueLane lane, UUID counterId, UUID calledByUserId) {
         permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
+        QueueCounter counter = counterId == null ? null : requireCounter(facilityId, counterId);
         Instant now = clock.instant();
         DayBounds bounds = dayBounds(facilityId, now.atZone(facilityZone(facilityId)).toLocalDate());
-        QueueToken next = queueTokenRepository
-                .claimNextCallable(facilityId, bounds.startOfNextDay(),
-                        lane == null ? null : lane.name())
+        QueueToken next = (counter == null
+                ? queueTokenRepository.claimNextCallable(facilityId, bounds.startOfNextDay(), lane == null ? null : lane.name())
+                : queueTokenRepository.claimNextCallableForCounter(facilityId, bounds.startOfNextDay(),
+                        lane == null ? null : lane.name(), counterId))
                 .orElseThrow(EmptyQueueException::new);
-        next.call(now);
+        next.call(now, counterId);
         queueTokenRepository.save(next);
         auditLogService.append(calledByUserId, facilityId, "QUEUE_TOKEN_CALLED", "QueueToken",
                 next.getId().toString(), null, null);
         recordEvent(next.getId(), QueueTokenEventType.CALLED, TokenStatus.ISSUED, TokenStatus.CALLED, null, null,
-                null, null, calledByUserId, now);
+                null, counter == null ? null : "Called to " + counter.getName(), calledByUserId, now);
         return toView(next);
     }
 
@@ -600,8 +708,15 @@ public class QueueService {
 
     @Transactional
     public QueueEntryView callToken(UUID tokenId, QueueActionReason reasonCode, String reasonNote, UUID staffUserId) {
+        return callToken(tokenId, reasonCode, reasonNote, null, staffUserId);
+    }
+
+    @Transactional
+    public QueueEntryView callToken(UUID tokenId, QueueActionReason reasonCode, String reasonNote,
+                                    UUID counterId, UUID staffUserId) {
         permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
         QueueToken token = findToken(tokenId);
+        QueueCounter counter = counterId == null ? null : requireCounter(token.getFacilityId(), counterId);
         Instant now = clock.instant();
         DayBounds bounds = dayBounds(token.getFacilityId(), now.atZone(facilityZone(token.getFacilityId())).toLocalDate());
         // Each line has its own order (an A ticket isn't "skipping" a C ticket),
@@ -616,7 +731,7 @@ public class QueueService {
         if (bypassedOrder) {
             validateReason(reasonCode, reasonNote);
         }
-        token.call(now);
+        token.call(now, counterId);
         queueTokenRepository.save(token);
         auditLogService.append(staffUserId, token.getFacilityId(),
                 bypassedOrder ? "QUEUE_TOKEN_CALLED_OUT_OF_ORDER" : "QUEUE_TOKEN_CALLED", "QueueToken",
@@ -624,7 +739,7 @@ public class QueueService {
         recordEvent(token.getId(),
                 bypassedOrder ? QueueTokenEventType.CALLED_OUT_OF_ORDER : QueueTokenEventType.CALLED,
                 TokenStatus.ISSUED, TokenStatus.CALLED, null, null, bypassedOrder ? reasonCode : null,
-                bypassedOrder ? reasonNote : null, staffUserId, now);
+                bypassedOrder ? reasonNote : counter == null ? null : "Called to " + counter.getName(), staffUserId, now);
         return toView(token);
     }
 

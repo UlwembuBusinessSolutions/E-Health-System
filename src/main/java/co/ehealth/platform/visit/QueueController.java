@@ -2,6 +2,7 @@ package co.ehealth.platform.visit;
 
 import co.ehealth.platform.core.security.AuthenticatedPrincipal;
 import co.ehealth.platform.identity.Gender;
+import co.ehealth.platform.patient.PatientService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -50,10 +51,12 @@ public class QueueController {
                                                        @RequestParam(required = false) TokenPriority priority,
                                                        @RequestParam(required = false) QueueLane lane,
                                                        @RequestParam(required = false) LocalDate date,
+                                                       @RequestParam(defaultValue = "false") boolean unassignedOnly,
                                                        @RequestParam(defaultValue = "0") int page,
                                                        @RequestParam(defaultValue = "25") int pageSize) {
         QueueService.QueuePageView result =
-                queueService.listQueueView(facilityId, search, status, priority, lane, date, page, pageSize);
+                queueService.listQueueView(facilityId, search, status, priority, lane, date, page, pageSize,
+                        unassignedOnly);
         return ResponseEntity.ok(Map.of(
                 "items", result.items().stream().map(QueueEntryResponse::from).toList(),
                 "page", result.page(),
@@ -63,6 +66,36 @@ public class QueueController {
                 "date", result.date(),
                 "today", result.today(),
                 "timezone", result.timezone()));
+    }
+
+    @GetMapping("/api/v1/queue/counters")
+    public ResponseEntity<Map<String, Object>> counters(@RequestParam UUID facilityId) {
+        return ResponseEntity.ok(Map.of(
+                "items", queueService.listCounters(facilityId).stream().map(QueueCounterResponse::from).toList(),
+                "unassignedWaitingCount", queueService.countUnassignedWaiting(facilityId)));
+    }
+
+    @GetMapping("/api/v1/queue/patients/search")
+    public ResponseEntity<Map<String, Object>> searchPatientsForToken(@RequestParam(required = false) String q) {
+        return ResponseEntity.ok(Map.of("items", queueService.searchPatientsForQueue(q)));
+    }
+
+    @GetMapping("/api/v1/queue/patients/{id}")
+    public ResponseEntity<PatientService.QueuePatientMatch> getPatientForToken(@PathVariable UUID id) {
+        return ResponseEntity.ok(queueService.getQueuePatientSummary(id));
+    }
+
+    @PostMapping("/api/v1/queue/counters")
+    public ResponseEntity<QueueCounterResponse> createCounter(@Valid @RequestBody CreateCounterRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                QueueCounterResponse.from(queueService.createCounter(request.facilityId(), request.name())));
+    }
+
+    @PatchMapping("/api/v1/queue/tokens/{id}/counter")
+    public ResponseEntity<QueueEntryResponse> assignCounter(@PathVariable UUID id,
+            @RequestBody CounterAssignmentRequest request,
+            @AuthenticationPrincipal AuthenticatedPrincipal staff) {
+        return ResponseEntity.ok(QueueEntryResponse.from(queueService.assignCounter(id, request.counterId(), staff.userId())));
     }
 
     // RECQ-US-003 — one token's full details (patient name/MPI included),
@@ -124,9 +157,9 @@ public class QueueController {
     public ResponseEntity<QueueEntryResponse> callToken(@PathVariable UUID id,
                                                           @RequestBody(required = false) QueueReasonRequest request,
                                                           @AuthenticationPrincipal AuthenticatedPrincipal staff) {
-        QueueReasonRequest reason = request != null ? request : new QueueReasonRequest(null, null);
+        QueueReasonRequest reason = request != null ? request : new QueueReasonRequest(null, null, null);
         return ResponseEntity.ok(QueueEntryResponse.from(queueService.callToken(id, reason.reasonCode(),
-                reason.reasonNote(), staff.userId())));
+                reason.reasonNote(), reason.counterId(), staff.userId())));
     }
 
     @PostMapping("/api/v1/queue/tokens/{id}/reactivate")
@@ -144,8 +177,9 @@ public class QueueController {
     @PostMapping("/api/v1/queue/call-next")
     public ResponseEntity<QueueEntryResponse> callNext(@RequestParam UUID facilityId,
                                                          @RequestParam(required = false) QueueLane lane,
+                                                         @RequestParam(required = false) UUID counterId,
                                                          @AuthenticationPrincipal AuthenticatedPrincipal staff) {
-        QueueService.QueueEntryView called = queueService.callNext(facilityId, lane, staff.userId());
+        QueueService.QueueEntryView called = queueService.callNext(facilityId, lane, counterId, staff.userId());
         return ResponseEntity.ok(QueueEntryResponse.from(called));
     }
 
@@ -200,13 +234,22 @@ public class QueueController {
                                         String reasonNote) {
     }
 
-    public record QueueReasonRequest(QueueActionReason reasonCode, String reasonNote) {
-    }
+    public record QueueReasonRequest(QueueActionReason reasonCode, String reasonNote, UUID counterId) { }
 
     public record CancelTokenRequest(@NotBlank String reason) {
     }
 
     public record TransferTokenRequest(@NotNull UUID destinationFacilityId, String reason) {
+    }
+
+    public record CreateCounterRequest(@NotNull UUID facilityId, @NotBlank @Size(max = 80) String name) { }
+    public record CounterAssignmentRequest(UUID counterId) { }
+    public record QueueCounterResponse(UUID id, UUID facilityId, String name, long waitingCount,
+                                       long calledTodayCount, String calledTokenCode) {
+        static QueueCounterResponse from(QueueService.QueueCounterView counter) {
+            return new QueueCounterResponse(counter.id(), counter.facilityId(), counter.name(),
+                    counter.waitingCount(), counter.calledTodayCount(), counter.calledTokenCode());
+        }
     }
 
     // patientId/patientMpi are null for a walk-in awaiting registration;

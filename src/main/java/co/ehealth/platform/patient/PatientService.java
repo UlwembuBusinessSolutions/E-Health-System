@@ -218,11 +218,54 @@ public class PatientService {
         return patientRepository.findById(id).orElseThrow(PatientNotFoundException::new);
     }
 
+    // Queue desk lookup is deliberately limited to queue privileges. This lets a
+    // Queue Marshall find the patient needed for ticket routing without granting
+    // access to the full patient roster or EPR screens.
+    public Patient getForQueue(UUID id) {
+        permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
+        return patientRepository.findById(id).orElseThrow(PatientNotFoundException::new);
+    }
+
+    public List<QueuePatientMatch> searchForQueue(String query) {
+        permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
+        String trimmed = query == null ? "" : query.trim();
+        if (trimmed.length() < 3) return List.of();
+        return patientRepository.search(trimmed, parseSearchDate(trimmed)).stream().limit(5)
+                .map(p -> new QueuePatientMatch(p.getId(), p.getMpiNumber(), p.getFirstName(), p.getLastName(),
+                        p.getDateOfBirth(), p.getGender(), p.getIdNumber(), p.isArchived()))
+                .toList();
+    }
+
+    public QueuePatientMatch getForQueueSummary(UUID id) {
+        permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
+        Patient patient = patientRepository.findById(id).orElseThrow(PatientNotFoundException::new);
+        return new QueuePatientMatch(patient.getId(), patient.getMpiNumber(), patient.getFirstName(),
+                patient.getLastName(), patient.getDateOfBirth(), patient.getGender(), patient.getIdNumber(),
+                patient.isArchived());
+    }
+
+    public QueuePatientIdentity getQueueIdentity(UUID id) {
+        permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.VIEW);
+        Patient patient = patientRepository.findById(id).orElseThrow(PatientNotFoundException::new);
+        return new QueuePatientIdentity(patient.getId(), patient.getMpiNumber(), patient.getFirstName(),
+                patient.getLastName());
+    }
+
+    public record QueuePatientIdentity(UUID id, String mpiNumber, String firstName, String lastName) { }
+
+    public record QueuePatientMatch(UUID id, String mpiNumber, String firstName, String lastName,
+                                    LocalDate dateOfBirth, Gender gender, String idNumber, boolean archived) { }
+
     // The manual token desk's "is this walk-in actually registered already?"
     // check — an exact SA ID match, archived patients included (an archived
     // patient still owns their ID number).
     public Optional<Patient> findByIdNumber(String idNumber) {
         permissionService.requireAccess(ModuleCode.PREG, PermissionLevel.VIEW);
+        return patientRepository.findByIdNumber(idNumber);
+    }
+
+    public Optional<Patient> findByIdNumberForQueue(String idNumber) {
+        permissionService.requireAccess(ModuleCode.RECQ, PermissionLevel.MANAGE);
         return patientRepository.findByIdNumber(idNumber);
     }
 

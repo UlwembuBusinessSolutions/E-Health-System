@@ -13,6 +13,17 @@ public interface QueueTokenRepository extends JpaRepository<QueueToken, UUID> {
 
     List<QueueToken> findByVisitIdIn(List<UUID> visitIds);
 
+    long countByFacilityIdAndCounterIdAndStatus(UUID facilityId, UUID counterId, TokenStatus status);
+
+    long countByFacilityIdAndCounterIdAndCalledAtBetween(UUID facilityId, UUID counterId, Instant start, Instant end);
+
+    long countByCounterIdAndStatus(UUID counterId, TokenStatus status);
+
+    Optional<QueueToken> findFirstByFacilityIdAndCounterIdAndStatusOrderByCalledAtDesc(
+            UUID facilityId, UUID counterId, TokenStatus status);
+
+    long countByFacilityIdAndCounterIdIsNullAndStatus(UUID facilityId, TokenStatus status);
+
     // QueueService.nextTokenNumber()'s daily-reset-per-facility — counts
     // today's tokens for this facility so far, not a real sequence (this
     // entity's own why-note on that trade-off).
@@ -71,6 +82,17 @@ public interface QueueTokenRepository extends JpaRepository<QueueToken, UUID> {
     Optional<QueueToken> claimNextCallable(@Param("facilityId") UUID facilityId,
             @Param("endOfDay") Instant endOfDay,
             @Param("lane") String lane);
+
+    @Query(value = "SELECT * FROM queue_tokens WHERE facility_id = :facilityId AND status = 'ISSUED' "
+            + "AND issued_at < :endOfDay AND (CAST(:lane AS VARCHAR) IS NULL "
+            + "OR (CAST(:lane AS VARCHAR) = 'REGISTRATION' AND visit_id IS NULL) "
+            + "OR (CAST(:lane AS VARCHAR) = 'PHARMACY' AND token_type = 'PHARMACY') "
+            + "OR (token_type = 'STANDARD' AND visit_id IS NOT NULL AND service_stream = CAST(:lane AS VARCHAR))) "
+            + "AND (CAST(:counterId AS UUID) IS NULL OR counter_id = :counterId) "
+            + "ORDER BY CASE priority WHEN 'EMERGENCY' THEN 0 WHEN 'PRIORITY' THEN 1 ELSE 2 END, issued_at ASC "
+            + "LIMIT 1 FOR UPDATE SKIP LOCKED", nativeQuery = true)
+    Optional<QueueToken> claimNextCallableForCounter(@Param("facilityId") UUID facilityId,
+            @Param("endOfDay") Instant endOfDay, @Param("lane") String lane, @Param("counterId") UUID counterId);
 
     // Today includes unfinished tickets from earlier days. Historical dates
     // remain exact issue-date searches; completed/cancelled older tickets

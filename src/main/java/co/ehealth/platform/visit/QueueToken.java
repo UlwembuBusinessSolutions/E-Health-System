@@ -93,6 +93,9 @@ public class QueueToken {
     @Column(name = "issued_by_user_id")
     private UUID issuedByUserId;
 
+    @Column(name = "counter_id")
+    private UUID counterId;
+
     protected QueueToken() {
     }
 
@@ -162,6 +165,16 @@ public class QueueToken {
         requireStatus(TokenStatus.ISSUED, TokenStatus.CALLED);
         this.status = TokenStatus.CALLED;
         this.calledAt = at;
+    }
+
+    public void call(Instant at, UUID counterId) {
+        call(at);
+        if (counterId != null) this.counterId = counterId;
+    }
+
+    public void assignCounter(UUID counterId) {
+        requireStatus(TokenStatus.ISSUED, TokenStatus.ISSUED);
+        this.counterId = counterId;
     }
 
     // The patient didn't respond to the call — a nurse/marshall flags it
@@ -291,4 +304,6 @@ public class QueueToken {
     public UUID getIssuedByUserId() {
         return issuedByUserId;
     }
+
+    public UUID getCounterId() { return counterId; }
 }

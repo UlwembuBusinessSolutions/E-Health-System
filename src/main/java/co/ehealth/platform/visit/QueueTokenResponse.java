@@ -12,11 +12,12 @@ public record QueueTokenResponse(UUID id, UUID visitId, UUID facilityId, int tok
                                   String tokenCode, TokenType tokenType, String serviceStream,
                                   TokenPriority priority, TokenStatus status, boolean manual,
                                   boolean awaitingRegistration, Instant issuedAt, Instant calledAt,
-                                  Instant missedAt, Instant completedAt, Instant cancelledAt, String cancelReason) {
+                                  Instant missedAt, Instant completedAt, Instant cancelledAt, String cancelReason,
+                                  UUID counterId) {
     static QueueTokenResponse from(QueueToken t) {
         return new QueueTokenResponse(t.getId(), t.getVisitId(), t.getFacilityId(), t.getTokenNumber(),
                 t.getTokenPrefix(), t.getTokenCode(), t.getTokenType(), t.getServiceStream(), t.getPriority(),
                 t.getStatus(), t.isManual(), t.isAwaitingRegistration(), t.getIssuedAt(), t.getCalledAt(),
-                t.getMissedAt(), t.getCompletedAt(), t.getCancelledAt(), t.getCancelReason());
+                t.getMissedAt(), t.getCompletedAt(), t.getCancelledAt(), t.getCancelReason(), t.getCounterId());
     }
 }
